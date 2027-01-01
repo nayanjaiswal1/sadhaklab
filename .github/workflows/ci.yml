@@ -206,7 +206,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 scripts/gen-code-index.py --check
 
-  # Runs on PRs and master pushes: master has no branch protection (free plan), so a direct push must still be scanned.
+  # Runs on PRs and master pushes: master has no branch protection, so a direct push must still be scanned.
   # New CVEs in unchanged code are the nightly workflow's job.
   secrets:
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
