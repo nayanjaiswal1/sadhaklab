@@ -1,0 +1,96 @@
+package moderation
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/authz"
+	"github.com/nayanjaiswal1/kit/httputil"
+)
+
+const PermissionModerate = "content.moderate"
+
+type Handler struct {
+	service  *Service
+	authzSvc *authz.Service
+}
+
+var domainErrors = map[error]httputil.ErrSpec{
+	ErrNotFound:        {Status: http.StatusNotFound, Message: "Not found."},
+	ErrContentNotFound: {Status: http.StatusNotFound, Message: "That content no longer exists."},
+	ErrInvalid:         {Status: http.StatusUnprocessableEntity},
+}
+
+var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+
+func (h *Handler) CreateReport(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		ContentType string `json:"content_type"`
+		ContentID   string `json:"content_id"`
+		Reason      string `json:"reason"`
+		Description string `json:"description"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	report, err := h.service.CreateReport(r.Context(), claims.OrgID, claims.UserID, req.ContentType, req.ContentID, req.Reason, req.Description)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusCreated, report)
+}
+
+func (h *Handler) ListReports(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	status := httputil.QueryStrPtr(r, "status")
+	contentType := httputil.QueryStrPtr(r, "content_type")
+	reports, err := h.service.ListReports(r.Context(), claims.OrgID, status, contentType)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"reports": reports})
+}
+
+func (h *Handler) ReportCounts(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	counts, open, err := h.service.ReportCounts(r.Context(), claims.OrgID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"counts": counts, "open": open})
+}
+
+func (h *Handler) Resolve(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Status         string `json:"status"`
+		ResolutionNote string `json:"resolution_note"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	report, err := h.service.Resolve(r.Context(), claims.OrgID, chi.URLParam(r, "reportID"), req.Status, claims.UserID, req.ResolutionNote)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, report)
+}

@@ -1,0 +1,150 @@
+package labs
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+func TestHintCacheKey_Format(t *testing.T) {
+	const want = "ff4d71895a99170a9c5825f99177837564b96f9e3a54f9701cb783ba35dd3df4"
+	if got := hintCacheKey("session-1", "task-1", 1); got != want {
+		t.Fatalf("hintCacheKey = %q, want %q", got, want)
+	}
+}
+
+func TestBuildHintUserPrompt_IncludesContextAndNeverLeaksScript(t *testing.T) {
+	task := &TaskSnapshot{
+		Title:              "Fix the failing health check",
+		Description:        "The /health endpoint returns 500.",
+		VerificationScript: "SECRET_VERIFICATION_LOGIC_DO_NOT_LEAK",
+		HintContext:        "Check the DB connection pool settings.",
+		ExplanationContext: "unrelated",
+	}
+	prompt := buildHintUserPrompt(task, 2, 4)
+
+	for _, want := range []string{task.Title, task.Description, task.HintContext, "2 of 3", "attempt count so far: 4"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt missing expected content %q\nprompt:\n%s", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, task.VerificationScript) {
+		t.Fatal("prompt must never include the verification script")
+	}
+}
+
+func TestBuildHintUserPrompt_OmitsEmptyHintContext(t *testing.T) {
+	task := &TaskSnapshot{Title: "T", Description: "D", HintContext: ""}
+	prompt := buildHintUserPrompt(task, 1, 0)
+	if strings.Contains(prompt, "Instructor's hint context") {
+		t.Fatal("must not mention hint context section when none is authored")
+	}
+}
+
+type fakeRedis struct {
+	counters map[string]int64
+	exists   map[string]bool
+}
+
+func newFakeRedis() *fakeRedis {
+	return &fakeRedis{counters: map[string]int64{}, exists: map[string]bool{}}
+}
+
+func (f *fakeRedis) Exists(ctx context.Context, keys ...string) *redis.IntCmd {
+	cmd := redis.NewIntCmd(ctx)
+	var n int64
+	for _, k := range keys {
+		if f.exists[k] {
+			n++
+		}
+	}
+	cmd.SetVal(n)
+	return cmd
+}
+
+func (f *fakeRedis) Incr(ctx context.Context, key string) *redis.IntCmd {
+	cmd := redis.NewIntCmd(ctx)
+	f.counters[key]++
+	cmd.SetVal(f.counters[key])
+	return cmd
+}
+
+func (f *fakeRedis) Expire(ctx context.Context, key string, expiration time.Duration) *redis.BoolCmd {
+	cmd := redis.NewBoolCmd(ctx)
+	cmd.SetVal(true)
+	return cmd
+}
+
+func (f *fakeRedis) Set(ctx context.Context, key string, value any, expiration time.Duration) *redis.StatusCmd {
+	cmd := redis.NewStatusCmd(ctx)
+	f.exists[key] = true
+	cmd.SetVal("OK")
+	return cmd
+}
+
+func (f *fakeRedis) Del(ctx context.Context, keys ...string) *redis.IntCmd {
+	cmd := redis.NewIntCmd(ctx)
+	var n int64
+	for _, k := range keys {
+		if _, ok := f.counters[k]; ok {
+			delete(f.counters, k)
+			n++
+		}
+		delete(f.exists, k)
+	}
+	cmd.SetVal(n)
+	return cmd
+}
+
+func TestAICircuitBreaker_OpensAfterThreshold(t *testing.T) {
+	ctx := context.Background()
+	rdb := newFakeRedis()
+
+	if aiCircuitOpen(ctx, rdb) {
+		t.Fatal("circuit must start closed")
+	}
+	for i := 0; i < AICircuitFailureThreshold-1; i++ {
+		recordAIFailure(ctx, rdb)
+		if aiCircuitOpen(ctx, rdb) {
+			t.Fatalf("circuit opened after only %d failures, threshold is %d", i+1, AICircuitFailureThreshold)
+		}
+	}
+	recordAIFailure(ctx, rdb)
+	if !aiCircuitOpen(ctx, rdb) {
+		t.Fatalf("circuit did not open after %d consecutive failures", AICircuitFailureThreshold)
+	}
+}
+
+func TestAICircuitBreaker_SuccessResetsFailureCount(t *testing.T) {
+	ctx := context.Background()
+	rdb := newFakeRedis()
+
+	recordAIFailure(ctx, rdb)
+	recordAIFailure(ctx, rdb)
+	recordAISuccess(ctx, rdb)
+	recordAIFailure(ctx, rdb)
+	recordAIFailure(ctx, rdb)
+
+	if aiCircuitOpen(ctx, rdb) {
+		t.Fatal("circuit must not open when failures are not consecutive (a success reset the streak)")
+	}
+}
+
+func TestPenalizedPoints(t *testing.T) {
+	cases := []struct{ points, hints, pct, want int }{
+		{100, 0, 10, 100},
+		{100, 2, 0, 100},
+		{100, 1, 10, 90},
+		{100, 3, 10, 70},
+		{50, 2, 25, 25},
+		{100, 3, 50, 0},
+	}
+	for _, c := range cases {
+		if got := penalizedPoints(c.points, c.hints, c.pct); got != c.want {
+			t.Errorf("penalizedPoints(%d,%d,%d) = %d, want %d", c.points, c.hints, c.pct, got, c.want)
+		}
+	}
+}

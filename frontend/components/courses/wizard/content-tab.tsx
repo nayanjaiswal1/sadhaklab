@@ -1,0 +1,106 @@
+"use client";
+
+import { cn } from "@/lib/utils";
+import { BlockEditor } from "@/components/courses/block-editor";
+import type { DraftSection, DraftModule, ContentBlock } from "@/lib/courses/draft-types";
+
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+interface ContentTabProps {
+  sections:        DraftSection[];
+  activeModuleId:  string | null;
+  onSelectModule:  (id: string) => void;
+  onBlocksChange:  (sectionLocalId: string, moduleLocalId: string, blocks: ContentBlock[]) => void;
+  onFile:          (blockId: string, file: File) => void;
+}
+
+export function ContentTab({
+  sections, activeModuleId, onSelectModule, onBlocksChange, onFile,
+}: ContentTabProps) {
+  let activeSectionLocalId: string | null = null;
+  let activeModule: DraftModule | null = null;
+  let activeBlocks: ContentBlock[] = [];
+
+  for (const section of sections) {
+    const mod = section.modules.find((m) => m.localId === activeModuleId);
+    if (mod) {
+      activeSectionLocalId = section.localId;
+      activeModule = mod;
+      activeBlocks = mod.blocks;
+      break;
+    }
+  }
+
+  const totalModules = sections.reduce((n, s) => n + s.modules.length, 0);
+
+  return (
+    <div className="flex gap-6 min-h-[500px]">
+      <aside className="w-56 shrink-0 flex flex-col gap-3">
+        <p className="section-label">Lessons</p>
+        {totalModules === 0 ? (
+          <p className="text-xs text-muted-foreground">Add lessons in the Structure tab first.</p>
+        ) : (
+          sections.map((section) =>
+            section.modules.length === 0 ? null : (
+              <div className="flex flex-col gap-0.5" key={section.localId}>
+                <p className="px-2 section-label truncate">
+                  {section.title || "Untitled section"}
+                </p>
+                {section.modules.map((mod) => (
+                  <Button className={cn(
+                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors",
+                      mod.localId === activeModuleId
+                        ? "bg-primary/10 text-primary font-medium"
+                        : "text-foreground hover:bg-muted",
+                    )}
+                    key={mod.localId}
+                    type="button"
+                    variant="unstyled"
+                    onClick={() => onSelectModule(mod.localId)}
+                  >
+                    <span className="line-clamp-1">{mod.title || "Untitled lesson"}</span>
+                    {mod.blocks.length > 0 && (
+                      <span className="ms-auto shrink-0 text-xs text-muted-foreground">
+                        {mod.blocks.length}
+                      </span>
+                    )}
+                  </Button>
+                ))}
+              </div>
+            ),
+          )
+        )}
+      </aside>
+
+      <div className="flex-1 min-w-0">
+        {!activeModuleId || !activeSectionLocalId || !activeModule ? (
+          <div className="flex h-full items-center justify-center text-center">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Select a lesson to edit its content</p>
+              <p className="text-xs text-muted-foreground">
+                {totalModules === 0
+                  ? "Add sections and lessons in the Structure tab first."
+                  : "Click a lesson from the list on the left."}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex-between border-b border-border pb-3">
+              <div>
+                <p className="font-medium">{activeModule.title || "Untitled lesson"}</p>
+                <p className="text-xs text-muted-foreground capitalize">
+                  {activeModule.type} · {activeModule.estimated_minutes} min
+                </p>
+              </div>
+            </div>
+            <BlockEditor
+              blocks={activeBlocks}
+              onChange={(blocks) => onBlocksChange(activeSectionLocalId, activeModuleId, blocks)}
+              onFile={onFile}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,178 @@
+package systemdesign
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/mindforge/backend/internal/auth"
+	"github.com/nayanjaiswal1/kit/httputil"
+	"github.com/nayanjaiswal1/kit/pagination"
+)
+
+type Handler struct {
+	service *Service
+}
+
+func newHandler(service *Service) *Handler {
+	return &Handler{service: service}
+}
+
+var domainErrors = map[error]httputil.ErrSpec{
+	ErrNotFound:       {Status: http.StatusNotFound, Message: "System design question not found."},
+	ErrNotQuestion:    {Status: http.StatusNotFound, Message: "System design question not found."},
+	ErrNotOwner:       {Status: http.StatusForbidden, Message: "This attempt belongs to another user."},
+	ErrAIUnavailable:  {Status: http.StatusServiceUnavailable, Message: "AI provider is not configured."},
+	ErrEmptyMessage:   {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"content": "must not be empty"}},
+	ErrMessageTooLong: {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"content": "must not exceed 2000 characters"}},
+	ErrEmptyPrompt:    {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"prompt": "must not be empty"}},
+	ErrPromptTooLong:  {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"prompt": "must not exceed 500 characters"}},
+	ErrBadDiagram:     {Status: http.StatusBadGateway, Message: "The AI's drawing could not be used. Try again, or describe it differently."},
+	ErrEmptyScene:     {Status: http.StatusUnprocessableEntity, Message: "Add something to the canvas before requesting feedback."},
+}
+
+var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+
+func (h *Handler) ListAttempts(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	attempts, err := h.service.ListAttempts(r.Context(), claims.OrgID, claims.UserID, moduleID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, attempts)
+}
+
+func (h *Handler) CreateAttempt(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	attempt, err := h.service.CreateAttempt(r.Context(), claims.OrgID, claims.UserID, moduleID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusCreated, attempt)
+}
+
+func (h *Handler) GetAttempt(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	attemptID := chi.URLParam(r, "attemptID")
+	attempt, err := h.service.GetAttempt(r.Context(), claims.OrgID, claims.UserID, moduleID, attemptID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, attempt)
+}
+
+func (h *Handler) SaveScene(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	var req SaveSceneRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	attemptID := chi.URLParam(r, "attemptID")
+	attempt, err := h.service.SaveScene(r.Context(), claims.UserID, moduleID, attemptID, req.Scene)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, attempt)
+}
+
+func (h *Handler) GenerateFeedback(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	attemptID := chi.URLParam(r, "attemptID")
+	resp, err := h.service.GenerateFeedback(r.Context(), claims.OrgID, claims.UserID, moduleID, attemptID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) ListBoards(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	p, err := pagination.ParseParams(r.URL.Query())
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "Invalid cursor.")
+		return
+	}
+	page, err := h.service.ListBoards(r.Context(), claims.OrgID, claims.UserID, p)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, page)
+}
+
+func (h *Handler) Draw(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	var req DrawRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	diagram, err := h.service.Draw(r.Context(), claims.OrgID, claims.UserID, chi.URLParam(r, "moduleID"), chi.URLParam(r, "attemptID"), req.Prompt)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, diagram)
+}
+
+func (h *Handler) ListChat(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	messages, err := h.service.ListChat(r.Context(), claims.OrgID, claims.UserID, moduleID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, messages)
+}
+
+func (h *Handler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	var req SendChatMessageRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	moduleID := chi.URLParam(r, "moduleID")
+	messages, err := h.service.SendChatMessage(r.Context(), claims.OrgID, claims.UserID, moduleID, req.Content)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusCreated, messages)
+}

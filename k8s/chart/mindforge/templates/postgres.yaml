@@ -1,0 +1,139 @@
+{{- if .Values.postgres.inCluster }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: {{ .Release.Namespace }}
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      annotations:
+        {{- include "mindforge.secretRollAnnotations" $ | nindent 8 }}
+      labels:
+        app: postgres
+    spec:
+      automountServiceAccountToken: false
+      {{- if .Values.datastoreTLS.enabled }}
+      # Postgres refuses a key other users can read, and an fsGroup would also change the data directory's mode, which
+      # it refuses too. So the certificate is copied with the right owner instead of being mounted directly.
+      initContainers:
+        - name: tls
+          image: {{ .Values.postgres.image }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "mindforge.dropsRootSecurityContext" . | nindent 12 }}
+          resources:
+            requests: { cpu: "10m", memory: "16Mi" }
+            limits: { cpu: "250m", memory: "64Mi" }
+          command:
+            - sh
+            - -ec
+            - |
+              install -o postgres -g postgres -m 600 /cert/tls.key /cert/tls.crt /tls/
+              cat > /tls/pg_hba.conf <<HBA
+              local all all trust
+              host all all 127.0.0.1/32 trust
+              host all all ::1/128 trust
+              {{ ternary "host" "hostssl" .Values.datastoreTLS.plaintext }} all all all scram-sha-256
+              HBA
+              chown postgres:postgres /tls/pg_hba.conf
+          volumeMounts:
+            - { name: cert, mountPath: /cert, readOnly: true }
+            - { name: tls, mountPath: /tls }
+      volumes:
+        - name: cert
+          secret: { secretName: datastore-tls }
+        - name: tls
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+      {{- end }}
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "mindforge.dropsRootSecurityContext" . | nindent 12 }}
+          {{- $tls := list "-c" "ssl=on" "-c" "ssl_cert_file=/tls/tls.crt" "-c" "ssl_key_file=/tls/tls.key" "-c" "hba_file=/tls/pg_hba.conf" }}
+          {{- with concat .Values.postgres.args (ternary $tls list .Values.datastoreTLS.enabled) }}
+          args: {{ toJson . }}
+          {{- end }}
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: {{ .Values.secret.name }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            {{- if .Values.datastoreTLS.enabled }}
+            - { name: tls, mountPath: /tls, readOnly: true }
+            {{- end }}
+          # Probe exec commands are NOT subject to Kubernetes' $(VAR) command/args
+          # substitution (that only applies to Container.command/args) — running
+          # through `sh -c` lets the shell expand $POSTGRES_USER from the
+          # container's own env instead.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: { cpu: {{ include "mindforge.cpuRequest" (list . 250) }}, memory: "256Mi" }
+            limits: { cpu: "1", memory: "1Gi" }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-allow-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+        - podSelector:
+            matchLabels:
+              app: labproxy
+      ports:
+        - { protocol: TCP, port: 5432 }
+{{- end }}

@@ -1,0 +1,99 @@
+package assessment
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestTestTemplate_CreateAndList(t *testing.T) {
+	repo, orgID := seedGroupOrg(t)
+	ctx := context.Background()
+	creator := seedUser(t, repo.pool, orgID)
+
+	tmpl, err := repo.CreateTestTemplate(ctx, orgID, "Unit Test 1", 50, creator)
+	if err != nil {
+		t.Fatalf("create test template: %v", err)
+	}
+	if tmpl.Name != "Unit Test 1" || tmpl.MaxScore != 50 || tmpl.OrgID != orgID {
+		t.Fatalf("unexpected template: %+v", tmpl)
+	}
+
+	templates, err := repo.ListTestTemplates(ctx, orgID)
+	if err != nil {
+		t.Fatalf("list test templates: %v", err)
+	}
+	found := false
+	for _, tt := range templates {
+		if tt.ID == tmpl.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("created template %s not found in list %+v", tmpl.ID, templates)
+	}
+
+	otherOrgID := seedOrg(t, repo.pool)
+	otherTemplates, err := repo.ListTestTemplates(ctx, otherOrgID)
+	if err != nil {
+		t.Fatalf("list test templates (other org): %v", err)
+	}
+	for _, tt := range otherTemplates {
+		if tt.ID == tmpl.ID {
+			t.Fatalf("template %s leaked into unrelated org %s", tmpl.ID, otherOrgID)
+		}
+	}
+}
+
+func TestTestTemplate_InvalidMaxScoreRejected(t *testing.T) {
+	repo, orgID := seedGroupOrg(t)
+	ctx := context.Background()
+	creator := seedUser(t, repo.pool, orgID)
+
+	if _, err := repo.CreateTestTemplate(ctx, orgID, "Bad Template", 0, creator); !errors.Is(err, ErrInvalidScore) {
+		t.Fatalf("expected ErrInvalidScore for max_score=0, got %v", err)
+	}
+}
+
+func TestCreateOfflineTestScores_WithTemplateID(t *testing.T) {
+	repo, orgID := seedGroupOrg(t)
+	ctx := context.Background()
+	creator := seedUser(t, repo.pool, orgID)
+	student := seedUser(t, repo.pool, orgID)
+	group := seedGroup(t, repo.pool, orgID, creator, nil, "offline-group")
+
+	tmpl, err := repo.CreateTestTemplate(ctx, orgID, "Midterm", 100, creator)
+	if err != nil {
+		t.Fatalf("create test template: %v", err)
+	}
+
+	testDate, err := time.Parse("2006-01-02", "2026-03-01")
+	if err != nil {
+		t.Fatalf("parse test date: %v", err)
+	}
+	testID, err := repo.CreateOfflineTestScores(ctx, orgID, group, "Midterm", testDate, 100, creator,
+		[]OfflineTestScoreEntry{{UserID: student, Score: 88}}, &tmpl.ID)
+	if err != nil {
+		t.Fatalf("create offline test scores: %v", err)
+	}
+
+	var gotTemplateID *string
+	if err := repo.pool.QueryRow(ctx, `SELECT test_template_id FROM assessments WHERE id = $1`, testID).Scan(&gotTemplateID); err != nil {
+		t.Fatalf("read back test_template_id: %v", err)
+	}
+	if gotTemplateID == nil || *gotTemplateID != tmpl.ID {
+		t.Fatalf("expected test_template_id %s, got %v", tmpl.ID, gotTemplateID)
+	}
+
+	otherOrgID := seedOrg(t, repo.pool)
+	otherCreator := seedUser(t, repo.pool, otherOrgID)
+	otherTmpl, err := repo.CreateTestTemplate(ctx, otherOrgID, "Other Org Template", 100, otherCreator)
+	if err != nil {
+		t.Fatalf("create test template (other org): %v", err)
+	}
+	if _, err := repo.CreateOfflineTestScores(ctx, orgID, group, "Cross-Org Test", testDate, 100, creator,
+		[]OfflineTestScoreEntry{{UserID: student, Score: 50}}, &otherTmpl.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for cross-org template, got %v", err)
+	}
+}

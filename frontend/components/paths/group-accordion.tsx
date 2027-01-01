@@ -1,0 +1,61 @@
+"use client";
+
+import { Fragment, useState, type ReactNode } from "react";
+import { useRevealRow } from "@/hooks/use-reveal-row";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@nayanjaiswal1/kit/ui/accordion";
+import { useGroupExpandSignal } from "@/components/paths/group-expand-context";
+import { GroupCount } from "@/components/paths/group-count";
+import type { PathItem } from "@/lib/server/paths";
+import type { ItemGroup } from "@/lib/paths/group-items";
+import { GroupIcon } from "@/lib/paths/icons";
+import { cn } from "@/lib/utils";
+
+interface GroupAccordionProps {
+  groups: ItemGroup[];
+  children: (items: PathItem[], group: ItemGroup) => ReactNode;
+  defaultOpen?: string[];
+  countAtEnd?: boolean;
+  countVerb?: string;
+}
+
+export const groupAnchorId = (index: number) => `group-${index}`;
+
+export function GroupAccordion({ groups, children, defaultOpen, countAtEnd = false, countVerb }: GroupAccordionProps) {
+  const allLabels = groups.map((g) => g.label);
+  const [openGroups, setOpenGroups] = useState<string[]>(defaultOpen ?? allLabels);
+
+  const { signal } = useGroupExpandSignal();
+  const [handledSignalId, setHandledSignalId] = useState(0);
+  if (signal && signal.id !== handledSignalId) {
+    setHandledSignalId(signal.id);
+    setOpenGroups(signal.type === "expand" ? allLabels : []);
+  }
+
+  useRevealRow(groups, (label) => setOpenGroups((open) => (open.includes(label) ? open : [...open, label])));
+
+  return (
+    <Accordion className="flex flex-col gap-4" type="multiple" value={openGroups} onValueChange={setOpenGroups}>
+      {groups.map((group, i) => (
+        <Fragment key={group.label}>
+          {group.eyebrow && (
+            <p className="divider-label -mb-1 mt-2 text-sm font-semibold text-muted-foreground">{group.eyebrow}</p>
+          )}
+          <AccordionItem
+            className="card-base scroll-mt-24 overflow-hidden border-b-0 p-0"
+            id={groupAnchorId(i)}
+            value={group.label}
+          >
+            <AccordionTrigger headingLevel={2} className="bg-muted px-4 py-3 text-sm normal-case tracking-normal text-foreground">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <GroupIcon className="h-4 w-4 shrink-0 text-primary" name={group.icon} />
+                <span className="font-semibold">{group.label}</span>
+                <GroupCount className={cn("bg-background", countAtEnd && "ms-auto")} items={group.items} verb={countVerb} />
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="p-0">{children(group.items, group)}</AccordionContent>
+          </AccordionItem>
+        </Fragment>
+      ))}
+    </Accordion>
+  );
+}

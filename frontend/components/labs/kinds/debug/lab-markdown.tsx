@@ -1,0 +1,29 @@
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
+
+interface LabMarkdownProps {
+  children: string
+  dense?: boolean
+}
+
+const LAB_PROSE = [
+  "prose-content text-sm leading-6 [&>*+*]:mt-3",
+  "[&_p]:leading-6",
+  "[&>h1]:text-base [&>h1]:font-semibold [&>h1]:leading-snug",
+  "[&>h2]:mb-0 [&>h2]:mt-6 [&>h2]:border-0 [&>h2]:pb-0 [&>h2]:text-xs [&>h2]:font-semibold [&>h2]:leading-5 [&>h2]:text-muted-foreground",
+  "[&>h2+*]:mt-1.5",
+  "[&>h3]:mb-0 [&>h3]:mt-4 [&>h3]:text-sm [&>h3]:font-semibold [&>h3]:leading-6",
+  "[&_li]:leading-6 [&_ul]:space-y-1 [&_ol]:space-y-1",
+  "[&_code]:rounded-md [&_code]:border [&_code]:border-border [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-px [&_code]:text-[0.85em] [&_code]:font-medium [&_code]:break-words",
+  "[&_pre]:rounded-lg [&_pre]:p-3 [&_pre]:text-xs [&_pre]:leading-5 [&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-xs",
+].join(" ")
+
+const LAB_PROSE_DENSE = LAB_PROSE.replaceAll("leading-6", "leading-5").replace("text-sm", "text-xs")
+
+export function LabMarkdown({ children, dense = false }: LabMarkdownProps) {
+  return (
+    <div className={dense ? LAB_PROSE_DENSE : LAB_PROSE}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+    </div>
+  )
+}

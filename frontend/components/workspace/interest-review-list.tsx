@@ -1,0 +1,167 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import { Copy } from "lucide-react";
+import { parseAsStringEnum, useQueryState } from "nuqs";
+
+import { Badge } from "@nayanjaiswal1/kit/ui/badge";
+import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@nayanjaiswal1/kit/ui/tabs";
+import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
+import { AcceptInterestDialog } from "@/components/workspace/accept-interest-dialog";
+import { rejectInterestAction } from "@/lib/workspace/actions";
+import { apiFetchLoader, useInfinitePage } from "@/lib/use-infinite-page";
+import { INTEREST_STATUS_LABEL, INTEREST_STATUS_VARIANT } from "@/lib/workspace/roles";
+import type { Interest, InterestStatus, Page } from "@/lib/workspace/types";
+
+const STATUS_VALUES = ["new", "accepted", "rejected", "invite_expired", "joined"] as const;
+
+function useInterestFeed(workspaceId: string, status: InterestStatus, initialPage: Page<Interest>) {
+  const feed = useInfinitePage(initialPage, apiFetchLoader((cursor) => {
+    const params = new URLSearchParams({ status, cursor, limit: "20" });
+    return `/workspaces/${workspaceId}/interests?${params.toString()}`;
+  }));
+
+  function removeItem(id: string) {
+    feed.setItems((prev) => prev.filter((i) => i.id !== id));
+  }
+
+  return { ...feed, removeItem };
+}
+
+interface InterestReviewListProps {
+  workspaceId: string;
+  status: InterestStatus;
+  initialPage: Page<Interest>;
+  seatsUsed: number;
+  teamSizeMax: number;
+  joinUrl?: string;
+}
+
+export function InterestReviewList({ workspaceId, status, initialPage, seatsUsed, teamSizeMax, joinUrl }: InterestReviewListProps) {
+  const [, setStatus] = useQueryState("status", parseAsStringEnum<InterestStatus>([...STATUS_VALUES]).withDefault("new"));
+  const { items, hasMore, loading, fetchNext, removeItem } = useInterestFeed(workspaceId, status, initialPage);
+  const [pendingId, setPendingId] = React.useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = React.useState<Interest | null>(null);
+
+  async function handleReject(interest: Interest) {
+    setPendingId(interest.id);
+    const result = await rejectInterestAction(workspaceId, interest.id);
+    setPendingId(null);
+    setRejectTarget(null);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Interest rejected.");
+    removeItem(interest.id);
+  }
+
+  async function copyJoinUrl() {
+    if (!joinUrl) return;
+    await navigator.clipboard.writeText(joinUrl);
+    toast.success("Share link copied.");
+  }
+
+  return (
+    <Tabs value={status} onValueChange={(next) => void setStatus(next as InterestStatus)}>
+      <TabsList>
+        {STATUS_VALUES.map((value) => (
+          <TabsTrigger key={value} value={value}>
+            {INTEREST_STATUS_LABEL[value]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      <div className="mt-4">
+        {items.length === 0 ? (
+          <div className="empty-state">
+            <p className="font-medium text-muted-foreground">
+              {status === "new" ? "No new interest yet." : `No ${INTEREST_STATUS_LABEL[status].toLowerCase()} interest.`}
+            </p>
+            {status === "new" && joinUrl && (
+              <Button className="gap-2" size="sm" variant="outline" onClick={copyJoinUrl}>
+                <Copy aria-hidden className="h-4 w-4" />
+                Copy share link
+              </Button>
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {items.map((interest) => (
+              <li className="flex flex-col gap-2 px-4 py-3" key={interest.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{interest.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{interest.email}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {interest.ai_score !== null && (
+                      <Badge className="text-ai" variant="outline">
+                        {Math.round(interest.ai_score)}/100
+                      </Badge>
+                    )}
+                    <Badge variant={INTEREST_STATUS_VARIANT[interest.status]}>{INTEREST_STATUS_LABEL[interest.status]}</Badge>
+                  </div>
+                </div>
+                {interest.skills.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {interest.skills.map((skill) => (
+                      <Badge key={skill} variant="secondary">{skill}</Badge>
+                    ))}
+                  </div>
+                )}
+                {interest.message && <p className="text-sm text-muted-foreground">{interest.message}</p>}
+                {interest.portfolio_url && (
+                  <a
+                    className="text-sm text-primary hover:underline"
+                    href={interest.portfolio_url}
+                    rel="noopener noreferrer nofollow ugc"
+                    target="_blank"
+                  >
+                    Portfolio
+                  </a>
+                )}
+                {interest.ai_rationale && <p className="ai-surface rounded-md p-2 text-xs">{interest.ai_rationale}</p>}
+                {interest.status === "new" && (
+                  <div className="flex flex-wrap gap-2">
+                    <AcceptInterestDialog
+                      interest={interest}
+                      seatsUsed={seatsUsed}
+                      teamSizeMax={teamSizeMax}
+                      workspaceId={workspaceId}
+                      onAccepted={() => removeItem(interest.id)}
+                    />
+                    <Button
+                      disabled={pendingId === interest.id}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRejectTarget(interest)}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <InfiniteSentinel hasMore={hasMore} loading={loading} onVisible={fetchNext} />
+      </div>
+
+      <ConfirmDialog
+        destructive
+        confirmLabel="Reject"
+        description={rejectTarget ? `${rejectTarget.name} will not be invited. This can't be undone.` : ""}
+        open={rejectTarget !== null}
+        pending={rejectTarget !== null && pendingId === rejectTarget.id}
+        title={rejectTarget ? `Reject ${rejectTarget.name}'s interest?` : "Reject interest?"}
+        onConfirm={() => rejectTarget && handleReject(rejectTarget)}
+        onOpenChange={(open) => !open && setRejectTarget(null)}
+      />
+    </Tabs>
+  );
+}

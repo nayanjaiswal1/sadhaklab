@@ -1,0 +1,13 @@
+# No fixed redis:7-alpine is published. They are in busybox and OpenSSL QUIC, which the Redis server does not use.
+# Rules: docs/release.md, "Nightly image scan".
+vulnerabilities:
+  - id: CVE-2026-107494
+    expired_at: 2027-03-31
+  - id: CVE-2026-124709
+    expired_at: 2027-03-31
+  - id: CVE-2026-124747
+    expired_at: 2027-03-31
+  - id: CVE-2026-140044
+    expired_at: 2027-03-31
+  - id: CVE-2026-38754
+    expired_at: 2027-03-31

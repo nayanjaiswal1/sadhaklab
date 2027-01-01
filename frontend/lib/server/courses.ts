@@ -1,0 +1,415 @@
+import "server-only";
+
+import { apiAction, apiGet, apiGetPublic, apiPost } from "@/lib/server/api";
+import type { BundleRef } from "@/lib/server/bundles";
+import { fetchAllPages } from "@nayanjaiswal1/kit/lib/pagination";
+
+export interface InstructorPreview {
+  avatar_url: string | null;
+  headline: string | null;
+  bio: string | null;
+  profile_slug: string | null;
+  course_count: number;
+}
+
+export interface Course {
+  id: string;
+  org_id: string;
+  creator_id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  cover_url: string | null;
+  difficulty: string;
+  tags: string[];
+  status: string;
+  forked_from_id: string | null;
+  price_cents: number;
+  is_free: boolean;
+  is_public: boolean;
+  estimated_hours: number | null;
+  duration_days: number | null;
+  instructor_name: string;
+  instructor?: InstructorPreview;
+  avg_rating: number | null;
+  review_count: number;
+  enrollment_count?: number;
+  disable_code_run: boolean;
+  disable_knowledge_check: boolean;
+  ppp_enabled?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CourseModule {
+  id: string;
+  course_id: string;
+  section_id: string;
+  title: string;
+  type: string;
+  position: number;
+  is_free_preview: boolean;
+  storage_key: string | null;
+  duration_seconds: number | null;
+  content_body: string | null;
+  assessment_id: string | null;
+  estimated_minutes: number | null;
+  problems?: { id: string; title: string; difficulty: string }[];
+  lab_id?: string | null;
+  lab_is_required?: boolean;
+  knowledge_check?: unknown[];
+  copied_from_module_id?: string | null;
+  locked?: boolean;
+  lock_reason?: string;
+  unlocks_at?: string | null;
+}
+
+export interface CourseSection {
+  id: string;
+  course_id: string;
+  title: string;
+  position: number;
+  group_title: string | null;
+  modules: CourseModule[];
+}
+
+export interface CourseTree extends Course {
+  sections: CourseSection[];
+}
+
+interface EnrollmentProgress {
+  completed: number;
+  total: number;
+  pct: number;
+  last_activity_at: string | null;
+}
+
+export interface Enrollment {
+  id: string;
+  user_id: string;
+  course_id: string;
+  enrolled_at: string;
+  completed_at: string | null;
+  archived_at: string | null;
+  course: Course;
+  progress: EnrollmentProgress;
+}
+
+export interface ModuleProgress {
+  module_id: string;
+  status: "not_started" | "in_progress" | "completed";
+  last_position_seconds: number;
+  completed_at: string | null;
+  updated_at: string;
+}
+
+interface CourseProgressSummary {
+  completed: number;
+  total: number;
+  pct: number;
+  modules: ModuleProgress[];
+}
+
+export async function getPublicCourses(
+  limit = 12,
+): Promise<{ courses: Course[]; total: number }> {
+  try {
+    const data = await apiGetPublic<{ courses?: Course[] | null; total?: number }>(
+      `/api/public/courses?limit=${limit}`,
+      { revalidate: 60 },
+    );
+    return { courses: data?.courses ?? [], total: data?.total ?? 0 };
+  } catch {
+    return { courses: [], total: 0 };
+  }
+}
+
+export const OUTLINE_ONLY = "none";
+
+const lessonQuery = (lessonId?: string) => (lessonId ? `?lesson=${encodeURIComponent(lessonId)}` : "");
+
+export async function getPublicCourseTree(slug: string, lessonId?: string): Promise<CourseTree | null> {
+  try {
+    return await apiGetPublic<CourseTree>(`/api/public/courses/${slug}/tree${lessonQuery(lessonId)}`, { revalidate: 60 });
+  } catch {
+    return null;
+  }
+}
+
+export interface ModuleTranslation {
+  module_id: string;
+  locale: string;
+  content_body: string;
+  updated_at: string;
+}
+
+export async function getModuleTranslations(moduleId: string): Promise<ModuleTranslation[]> {
+  try {
+    const data = await apiGet<{ translations: ModuleTranslation[] }>(`/api/modules/${moduleId}/translations`);
+    return data.translations ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getPublicModuleTranslations(slug: string, moduleId: string): Promise<ModuleTranslation[]> {
+  try {
+    const data = await apiGetPublic<{ translations: ModuleTranslation[] }>(
+      `/api/public/courses/${slug}/modules/${moduleId}/translations`,
+      { revalidate: 60 },
+    );
+    return data.translations ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getCourses(query = ""): Promise<Course[]> {
+  const data = await apiGet<{ courses: Course[] }>(`/api/courses${query}`);
+  return data.courses ?? [];
+}
+
+export type RelatedReason = "similar" | "taken_together" | "same_topics" | "popular";
+
+export interface RelatedCourse extends Pick<Course, "id" | "slug" | "title" | "description" | "cover_url" | "difficulty"> {
+  score: number;
+  reason: RelatedReason;
+}
+
+export async function getRelatedCourses(courseID: string): Promise<RelatedCourse[]> {
+  const data = await apiGet<{ courses: RelatedCourse[] }>(`/api/courses/${courseID}/related`);
+  return data.courses ?? [];
+}
+
+export async function getCourseTree(courseID: string): Promise<CourseTree> {
+  return apiGet<CourseTree>(`/api/courses/${courseID}`);
+}
+
+interface RegionalPrice {
+  country: string;
+  percent: number;
+  original_cents: number;
+  amount_cents: number;
+}
+
+export interface CourseDetailForViewer extends CourseTree {
+  enforce_sequential?: boolean;
+  regional_price?: RegionalPrice;
+  is_enrolled: boolean;
+  progress: CourseProgressSummary | null;
+  my_rating: number | null;
+  my_comment: string;
+  bundles: BundleRef[];
+}
+
+export async function getCourseDetailBySlug(slug: string, lessonId?: string): Promise<CourseDetailForViewer> {
+  return apiGet<CourseDetailForViewer>(`/api/courses/by-slug/${slug}${lessonQuery(lessonId)}`);
+}
+
+export function getEnrollments(options: { archived?: boolean } = {}): Promise<Enrollment[]> {
+  return fetchAllPages<Enrollment>(apiGet, `/api/enrollments/me${options.archived ? "?archived=true" : ""}`);
+}
+
+export function findCourseBySlug(courses: Course[], enrollments: Enrollment[], slug: string): Course | undefined {
+  return courses.find((c) => c.slug === slug) ?? enrollments.find((e) => e.course.slug === slug)?.course;
+}
+
+export async function getCourseProgress(courseID: string): Promise<CourseProgressSummary> {
+  return apiGet<CourseProgressSummary>(`/api/courses/${courseID}/progress/me`);
+}
+
+export async function getMyCheckProgress(moduleID: string): Promise<string[]> {
+  const data = await apiGet<{ passed_question_ids: string[] }>(`/api/modules/${moduleID}/check-attempts/me`);
+  return data.passed_question_ids ?? [];
+}
+
+export async function getMyLessonNote(moduleID: string): Promise<string | null> {
+  const data = await apiGet<{ content: string | null }>(`/api/modules/${moduleID}/notes/me`);
+  return data.content;
+}
+
+export interface StudentProgressRow {
+  user_id: string;
+  name: string;
+  email: string;
+  completed: number;
+  total: number;
+  pct: number;
+}
+
+export async function getAllStudentProgress(courseID: string): Promise<StudentProgressRow[]> {
+  const data = await apiGet<{ progress: StudentProgressRow[] }>(`/api/courses/${courseID}/progress`);
+  return data.progress ?? [];
+}
+
+interface MCQOption {
+  id: string;
+  text: string;
+  is_correct?: boolean;
+}
+
+interface MCQContent {
+  prompt: string;
+  multiple: boolean;
+  options: MCQOption[];
+  explanation?: string;
+}
+
+interface TestCase {
+  id: string;
+  stdin: string;
+  expected: string;
+  hidden: boolean;
+  weight: number;
+}
+
+interface CodingContent {
+  prompt: string;
+  languages: string[];
+  starter_code: Record<string, string>;
+  time_limit_ms: number;
+  memory_limit_kb: number;
+  test_cases: TestCase[];
+}
+
+export interface FinalTestQuestion {
+  id: string;
+  type: "mcq" | "coding";
+  points: number;
+  mcq?: MCQContent;
+  coding?: CodingContent;
+}
+
+export interface StudentFinalTest {
+  id: string;
+  course_id: string;
+  questions: FinalTestQuestion[];
+  time_limit_minutes: number;
+  passing_score_percent: number;
+  max_attempts: number;
+  attempts_used: number;
+  already_passed: boolean;
+  cert_uuid?: string;
+}
+
+interface FinalTestAttempt {
+  id: string;
+  user_id: string;
+  assessment_id: string;
+  score: number;
+  total: number;
+  passed: boolean;
+  completed_at: string;
+}
+
+type CertificateIssueType = "final_test" | "manual" | "threshold";
+
+export interface Certificate {
+  id: string;
+  user_id: string;
+  course_id: string;
+  assessment_attempt_id?: string;
+  issued_at: string;
+  cert_uuid: string;
+  issue_type: CertificateIssueType;
+  issued_by: string | null;
+}
+
+export interface CertificateRule {
+  threshold_percent: number | null;
+}
+
+export interface SubmitFinalTestAttemptResult {
+  attempt: FinalTestAttempt;
+  certificate?: Certificate;
+}
+
+export async function getFinalTest(courseID: string): Promise<StudentFinalTest | null> {
+  try {
+    return await apiGet<StudentFinalTest>(`/api/courses/${courseID}/final-test`);
+  } catch {
+    return null;
+  }
+}
+
+export interface FinalTestConfig {
+  id: string;
+  course_id: string;
+  questions: FinalTestQuestion[];
+  time_limit_minutes: number;
+  passing_score_percent: number;
+  max_attempts: number;
+}
+
+export async function getFinalTestForEdit(courseID: string): Promise<FinalTestConfig | null> {
+  const res = await apiAction<FinalTestConfig>("GET", `/api/courses/${courseID}/final-test`);
+  if (res.status === 404 || res.status === 403) return null;
+  if (!res.ok || !res.data) throw new Error(res.error ?? "Could not load the final test.");
+  return res.data;
+}
+
+export async function getMyCertificateForCourse(courseID: string): Promise<Certificate | null> {
+  try {
+    return await apiGet<Certificate | null>(`/api/courses/${courseID}/certificates/me`);
+  } catch {
+    return null;
+  }
+}
+
+export interface CourseAccessRules {
+  prerequisites: { id: string; slug: string; title: string }[];
+  modules: { module_id: string; unlock_after_days: number | null; requires_module_id: string | null }[];
+}
+
+export function getCourseAccessRules(courseID: string): Promise<CourseAccessRules> {
+  return apiGet<CourseAccessRules>(`/api/courses/${courseID}/access-rules`);
+}
+
+export interface CourseSEO {
+  meta_title: string;
+  meta_description: string;
+  meta_keywords: string[];
+}
+
+export function getCourseSEO(courseID: string): Promise<CourseSEO> {
+  return apiGet<CourseSEO>(`/api/courses/${courseID}/seo`);
+}
+
+export async function getPublicCourseSEO(slug: string): Promise<CourseSEO | null> {
+  return apiGetPublic<CourseSEO>(`/api/public/courses/${slug}/seo`, { revalidate: 60 }).catch(() => null);
+}
+
+export interface CourseGeoRules {
+  allowed: string[];
+  blocked: string[];
+}
+
+export function getCourseGeoRules(courseID: string): Promise<CourseGeoRules> {
+  return apiGet<CourseGeoRules>(`/api/courses/${courseID}/geo-rules`);
+}
+
+export async function getCertificateRule(courseID: string): Promise<CertificateRule | null> {
+  try {
+    return await apiGet<CertificateRule>(`/api/courses/${courseID}/certificate-threshold`);
+  } catch {
+    return null;
+  }
+}
+
+export async function checkThresholdCertificate(courseID: string): Promise<Certificate | null> {
+  try {
+    return await apiPost<Certificate | null>(`/api/courses/${courseID}/certificates`);
+  } catch {
+    return null;
+  }
+}
+
+export async function getAttachableLabOptions(): Promise<{ label: string; value: string }[]> {
+  const page = await apiGet<{ items: { id: string; title: string }[] }>("/api/library?type=lab").catch(() => null);
+  return (page?.items ?? []).map((i) => ({ label: i.title, value: i.id }));
+}
+
+export async function getWishlistIds(): Promise<string[]> {
+  const res = await apiGet<{ course_ids: string[] }>("/api/wishlist").catch(() => null);
+  return res?.course_ids ?? [];
+}

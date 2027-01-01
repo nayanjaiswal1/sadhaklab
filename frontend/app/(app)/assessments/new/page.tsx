@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+
+import { Breadcrumb } from "@/components/shared/breadcrumb";
+import { CreateAssessmentForm } from "@/app/(app)/assessments/create-assessment-form";
+import ROUTES from "@/lib/routes";
+
+export const metadata: Metadata = {
+  title: "New assessment",
+};
+
+export default function NewAssessmentPage() {
+  return (
+    <div className="page-container">
+      <Breadcrumb items={[{ label: "Assessments", href: ROUTES.ASSESSMENTS }, { label: "New" }]} />
+      <header className="mb-6 flex flex-col gap-1">
+        <h1 className="page-title">New assessment</h1>
+        <p className="page-description">Configure the test, then add questions and assign it.</p>
+      </header>
+      <CreateAssessmentForm />
+    </div>
+  );
+}

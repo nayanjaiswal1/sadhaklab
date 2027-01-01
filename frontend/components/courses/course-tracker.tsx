@@ -1,0 +1,128 @@
+"use client";
+
+import { useMemo, type ReactNode } from "react";
+import Link from "next/link";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { CourseTrackerFilters, COURSE_STATUS_VALUES } from "@/components/courses/course-tracker-filters";
+import { CourseModuleRow } from "@/components/courses/course-module-row";
+import { CourseProgress } from "@/components/courses/course-progress";
+import { GroupAccordion } from "@/components/paths/group-accordion";
+import { GroupExpandProvider } from "@/components/paths/group-expand-context";
+import { GroupExpandToggle } from "@/components/paths/group-expand-toggle";
+import { CourseProgressProvider } from "@/components/courses/course-progress-provider";
+import { useOptimisticItems } from "@/components/paths/progress-sync-context";
+import { moduleKind } from "@/lib/courses/module-types";
+import { lockedIds, minutesLeft, nextUp, sectionGroups, toTrackerItems, trackerModules } from "@/lib/courses/tracker";
+import type { CourseSection, ModuleProgress } from "@/lib/server/courses";
+import ROUTES from "@/lib/routes";
+import { isDone } from "@/lib/paths/status";
+import { useI18n } from "@/lib/i18n/context";
+
+interface CourseTrackerProps {
+  courseId: string;
+  slug: string;
+  sections: CourseSection[];
+  progress: ModuleProgress[];
+  enforceSequential: boolean;
+  checksOn: boolean;
+  header: ReactNode;
+  cover: ReactNode;
+  details: ReactNode;
+  tabs: ReactNode;
+}
+
+export function CourseTracker(props: CourseTrackerProps) {
+  return (
+    <CourseProgressProvider courseId={props.courseId} slug={props.slug}>
+      <GroupExpandProvider>
+        <Body {...props} />
+      </GroupExpandProvider>
+    </CourseProgressProvider>
+  );
+}
+
+function Body({ slug, sections, progress, courseId, enforceSequential, checksOn, header, cover, details, tabs }: CourseTrackerProps) {
+  const { t } = useI18n();
+  const [status] = useQueryState("status", parseAsStringLiteral(COURSE_STATUS_VALUES).withDefault("all"));
+  const [type] = useQueryState("type", parseAsString.withDefault("all"));
+
+  const items = useMemo(() => toTrackerItems(courseId, sections, progress), [courseId, sections, progress]);
+  const extras = useMemo(() => trackerModules(sections, checksOn), [sections, checksOn]);
+  const types = useMemo(() => [...new Set(sections.flatMap((s) => s.modules.map((m) => moduleKind(m.type, Boolean(m.lab_id)))))], [sections]);
+
+  const live = useOptimisticItems(items);
+  const doneIds = useMemo(() => new Set(live.filter((i) => isDone(i.status)).map((i) => i.id)), [live]);
+  const locked = useMemo(() => lockedIds(sections, doneIds, enforceSequential), [sections, doneIds, enforceSequential]);
+  const next = nextUp(sections, doneIds, locked);
+
+  const visible = items.filter((item, i) => (status === "all" || (status === "done") === isDone(live[i].status)) && (type === "all" || item.metadata?.type === type));
+  const groups = useMemo(() => sectionGroups(sections, visible), [sections, visible]);
+  const openLabel = groups.find((g) => g.items.some((i) => i.id === next?.id))?.label ?? groups[0]?.label;
+
+  const started = doneIds.size > 0 || progress.some((p) => p.status !== "not_started");
+  const ctaLabel = started ? t("Continue") : t("Start");
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-8">
+      <div className="flex min-w-0 flex-col gap-1 lg:col-start-1 lg:row-start-1">{header}</div>
+
+      <aside className="card-base flex flex-col divide-y divide-border p-0 lg:sticky-rail lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:scrollbar-none lg:overflow-y-auto lg:overscroll-contain">
+        {cover}
+        <CourseProgress done={doneIds.size} minutesLeft={minutesLeft(sections, doneIds)} total={items.length} />
+        {details}
+        {next && (
+          <div className="p-5">
+            <Button asChild className="w-full" size="lg">
+              <Link href={ROUTES.courseLearnModule(slug, next.id)} prefetch={false}>
+                {started ? t("Continue learning") : t("Start learning")}
+              </Link>
+            </Button>
+          </div>
+        )}
+      </aside>
+
+      <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
+        {tabs}
+        <div className="flex flex-wrap items-center gap-2">
+          <CourseTrackerFilters status={status} type={type} types={types} />
+          <GroupExpandToggle />
+        </div>
+
+        {groups.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
+            <p>{items.length === 0 ? t("Curriculum coming soon.") : t("Nothing matches this filter.")}</p>
+            {items.length > 0 && (
+              <Button asChild size="sm" variant="outline">
+                <Link href="?" replace scroll={false}>
+                  {t("Clear filters")}
+                </Link>
+              </Button>
+            )}
+          </div>
+        ) : (
+          <GroupAccordion countAtEnd countVerb={t("done")} defaultOpen={openLabel ? [openLabel] : []} groups={groups} key={`${status}-${type}`}>
+            {(rows) => (
+              <ul className="divide-y divide-border">
+                {rows.map((item) => {
+                  const mod = extras.get(item.id);
+                  if (!mod) return null;
+                  return (
+                    <CourseModuleRow
+                      cta={item.id === next?.id ? ctaLabel : undefined}
+                      href={ROUTES.courseLearnModule(slug, item.id)}
+                      item={item}
+                      key={item.id}
+                      locked={locked.has(item.id)}
+                      module={mod}
+                    />
+                  );
+                })}
+              </ul>
+            )}
+          </GroupAccordion>
+        )}
+      </div>
+    </div>
+  );
+}

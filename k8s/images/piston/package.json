@@ -1,0 +1,18 @@
+{
+  "name": "piston-api",
+  "version": "3.1.1",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "body-parser": "^1.20.0",
+    "chownr": "^2.0.0",
+    "express": "^4.21.0",
+    "express-ws": "^5.0.2",
+    "is-docker": "^2.1.1",
+    "logplease": "^1.2.15",
+    "nocamel": "https://codeload.github.com/HexF/nocamel/tar.gz/89a5bfbbd07c72c302d968b967d0f4fe54846544",
+    "node-fetch": "^2.7.0",
+    "semver": "^7.7.0",
+    "uuid": "^11.1.1"
+  }
+}

@@ -1,0 +1,131 @@
+package auth
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/mindforge/backend/internal/config"
+	"github.com/nayanjaiswal1/kit/mailer"
+)
+
+const (
+	VerifyEmailSubject   = "Verify your MindForge account"
+	PasswordResetSubject = "Reset your MindForge password"
+)
+
+func SendVerification(cfg *config.Config, to, token, code string) error {
+	if !cfg.ShouldSendRealEmail(to) {
+		slog.Info("DEV EMAIL: verification email suppressed (dev)", "to", to)
+		return nil
+	}
+	link := cfg.FrontendURL + "/verify-email?token=" + token
+	if code == "" {
+		return sendSMTP(cfg, to, VerifyEmailSubject,
+			"Click the link below to verify your email address:\n\n"+link+
+				"\n\nThis link expires in 24 hours.")
+	}
+	body := "Your MindForge verification code is:\n\n    " + code +
+		"\n\nEnter it on the verification page. It expires in 30 minutes." +
+		"\n\nOr verify in one tap by opening this link:\n\n" + link +
+		"\n\nThe link expires in 24 hours. If you did not create an account, ignore this email."
+	return sendSMTP(cfg, to, code+" is your MindForge verification code", body)
+}
+
+func SendPasswordReset(cfg *config.Config, to, token string) error {
+	if !cfg.ShouldSendRealEmail(to) {
+		slog.Info("DEV EMAIL: password-reset email suppressed (dev)", "to", to)
+		return nil
+	}
+	subject := PasswordResetSubject
+	link := cfg.FrontendURL + "/reset-password?token=" + token
+	body := "Click the link below to reset your password:\n\n" + link +
+		"\n\nThis link expires in 30 minutes. If you did not request a reset, ignore this email."
+	return sendSMTP(cfg, to, subject, body)
+}
+
+func SendCalendarInvite(cfg *config.Config, to, eventTitle, token string) error {
+	if !cfg.ShouldSendRealEmail(to) {
+		slog.Info("DEV EMAIL: calendar invite suppressed (dev)", "to", to)
+		return nil
+	}
+	subject := "You're invited to a MindForge calendar event"
+	link := cfg.FrontendURL + "/calendar/invite/" + token
+	body := "You have been invited to \"" + eventTitle + "\".\n\n" +
+		"Sign in to MindForge with this email address, then open the link below to accept:\n\n" + link +
+		"\n\nThis link expires in 7 days and only works for " + to + "."
+	return sendSMTP(cfg, to, subject, body)
+}
+
+func DuplicateRegistrationMessage(cfg *config.Config) (subject, body string) {
+	subject = "You already have a MindForge account"
+	body = "Someone just tried to create a MindForge account with this email address.\n\n" +
+		"If this was you, you already have an account. Simply sign in, or reset your " +
+		"password at " + cfg.FrontendURL + "/forgot-password if you've forgotten it.\n\n" +
+		"If this wasn't you, no action is needed; no new account was created."
+	return subject, body
+}
+
+func PasskeyCloneAlertMessage(cfg *config.Config) (subject, body string) {
+	subject = "Unusual passkey activity on your MindForge account"
+	body = "We noticed unusual activity from a passkey on your account, which can happen if " +
+		"the passkey was copied or restored from a backup.\n\n" +
+		"If this was you, no action is needed. If you don't recognize this, review your " +
+		"passkeys at " + cfg.FrontendURL + "/settings/security and remove any you don't recognize."
+	return subject, body
+}
+
+func SessionEvictedMessage(cfg *config.Config) (subject, body string) {
+	subject = "A MindForge session was signed out"
+	body = "A new sign-in to your MindForge account reached your limit on signed-in sessions, " +
+		"so the session used least recently was signed out.\n\n" +
+		"If the new sign-in was you, no action is needed; sign in again on the other device " +
+		"when you need it. If it was not you, reset your password at " +
+		cfg.FrontendURL + "/forgot-password and review your sessions at " +
+		cfg.FrontendURL + "/settings/security."
+	return subject, body
+}
+
+func SendSecurityNotice(cfg *config.Config, to, change string) error {
+	if !cfg.ShouldSendRealEmail(to) {
+		slog.Info("DEV EMAIL: Security notice", "to", to, "change", change)
+		return nil
+	}
+	subject := "Security change on your MindForge account"
+	body := "Your MindForge account changed: " + change + ".\n\n" +
+		"If this was you, no action is needed. If it was not, reset your password at " +
+		cfg.FrontendURL + "/forgot-password and review your passkeys at " +
+		cfg.FrontendURL + "/settings/security."
+	return sendSMTP(cfg, to, subject, body)
+}
+
+func sendSMTP(cfg *config.Config, to, subject, body string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	var err error
+	if cfg.BrevoAPIKey != "" {
+		err = mailer.SendViaBrevoAPI(ctx, cfg.BrevoAPIKey, cfg.EmailFrom, cfg.EmailFromName, to, subject, body)
+	} else {
+		msg := buildMessage(cfg.EmailFromHeader(), to, subject, body)
+		err = mailer.SendRaw(ctx, cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.EmailFrom, to, []byte(msg))
+	}
+	if err != nil {
+		return fmt.Errorf("auth: send email to %s: %w", to, err)
+	}
+	return nil
+}
+
+func buildMessage(from, to, subject, body string) string {
+	var sb strings.Builder
+	sb.WriteString("From: " + from + "\r\n")
+	sb.WriteString("To: " + to + "\r\n")
+	sb.WriteString("Subject: " + subject + "\r\n")
+	sb.WriteString("MIME-Version: 1.0\r\n")
+	sb.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
+	sb.WriteString("\r\n")
+	sb.WriteString(body)
+	return sb.String()
+}

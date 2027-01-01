@@ -1,0 +1,184 @@
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Suspense } from "react";
+import Link from "next/link";
+import { Ticket as TicketIcon } from "lucide-react";
+import { Badge } from "@nayanjaiswal1/kit/ui/badge";
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { Skeleton } from "@nayanjaiswal1/kit/ui/skeleton";
+import { Can } from "@/components/auth/can";
+import { UserLink } from "@/components/shared/user-link";
+import { PERMISSIONS } from "@/lib/auth/permission-codes";
+import { ClaimTicketButton } from "@/components/mentoring/claim-ticket-button";
+import { CloseTicketButton } from "@/components/mentoring/close-ticket-button";
+import { AssignTicketControl } from "@/components/mentoring/assign-ticket-control";
+import { ChangeRequestReviewControls } from "@/components/mentoring/change-request-review-controls";
+import { getTicketQueue } from "@/lib/server/tickets";
+import { getMentors, getMentorChangeRequests } from "@/lib/server/mentoring";
+import { getCurrentUser } from "@/lib/server/auth";
+import { ESCALATION_LABEL, formatDate } from "@/lib/tickets/format";
+import { TICKET_KIND } from "@/lib/constants";
+import ROUTES from "@/lib/routes";
+import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
+
+async function TicketQueueContent() {
+  const [tickets, mentors, currentUser] = await Promise.all([
+    getTicketQueue(TICKET_KIND.MENTORSHIP),
+    getMentors(),
+    getCurrentUser(),
+  ]);
+
+  const openAndAssigned = tickets.filter((t) => t.status !== "closed");
+  const mentorOptions = mentors.map((m) => ({ user_id: m.user_id, name: m.name }));
+
+  if (openAndAssigned.length === 0) {
+    return (
+      <div className="empty-state py-16">
+        <TicketIcon aria-hidden className="h-12 w-12 text-muted-foreground" />
+        <p className="mt-3 text-sm text-muted-foreground">No open or assigned tickets right now.</p>
+      </div>
+    );
+  }
+
+  return (
+    <ResponsiveTable>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="whitespace-nowrap border-b border-border text-start text-xs text-muted-foreground">
+            <th className="pb-2 font-medium">Student</th>
+            <th className="pb-2 font-medium">Course</th>
+            <th className="pb-2 font-medium">Status</th>
+            <th className="pb-2 font-medium">Mentor</th>
+            <th className="pb-2 font-medium">Opened</th>
+            <th className="pb-2 text-end font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {openAndAssigned.map((ticket) => {
+            const isOwnTicket = ticket.assigned_to === currentUser?.id;
+
+            return (
+              <tr className="whitespace-nowrap" key={ticket.id}>
+                <td className="py-2.5 pe-4 text-foreground">
+                  <UserLink className="hover:underline" userId={ticket.requester_id}>
+                    {ticket.requester_name ?? "Unknown student"}
+                  </UserLink>
+                </td>
+                <td className="py-2.5 pe-4 text-muted-foreground">
+                  {ticket.course_title ?? "-"}
+                </td>
+                <td className="py-2.5 pe-4">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={ticket.status} />
+                    {ticket.status === "open" && ticket.escalation_level > 0 && (
+                      <Badge variant="destructive">{ESCALATION_LABEL[ticket.escalation_level]}</Badge>
+                    )}
+                  </div>
+                </td>
+                <td className="py-2.5 pe-4 text-muted-foreground">
+                  {ticket.assigned_to ? (
+                    <UserLink className="hover:text-foreground hover:underline" userId={ticket.assigned_to}>
+                      {ticket.assignee_name ?? "Unknown mentor"}
+                    </UserLink>
+                  ) : (
+                    "-"
+                  )}
+                </td>
+                <td className="py-2.5 pe-4 text-muted-foreground">
+                  {formatDate(ticket.created_at)}
+                </td>
+                <td className="py-2.5">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Can permission={PERMISSIONS.MENTORING.ASSIGN_TICKETS}>
+                      <Link href={ROUTES.mentoringTicketDetail(ticket.id)}>
+                        <Button size="sm" variant="ghost">Details</Button>
+                      </Link>
+                    </Can>
+                    {ticket.status === "open" && (
+                      <>
+                        <ClaimTicketButton ticketId={ticket.id} />
+                        <Can permission={PERMISSIONS.MENTORING.ASSIGN_TICKETS}>
+                          <AssignTicketControl mentors={mentorOptions} ticketId={ticket.id} />
+                        </Can>
+                      </>
+                    )}
+                    {ticket.status === "assigned" && isOwnTicket && (
+                      <Link href={ROUTES.mentoringTicketChat(ticket.id)}>
+                        <Button size="sm" variant="outline">Chat</Button>
+                      </Link>
+                    )}
+                    {ticket.status === "assigned" && (
+                      isOwnTicket ? (
+                        <CloseTicketButton ticketId={ticket.id} />
+                      ) : (
+                        <Can permission={PERMISSIONS.MENTORING.ASSIGN_TICKETS}>
+                          <CloseTicketButton ticketId={ticket.id} />
+                        </Can>
+                      )
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </ResponsiveTable>
+  );
+}
+
+async function ChangeRequestsContent() {
+  const requests = await getMentorChangeRequests("pending");
+
+  if (requests.length === 0) return null;
+
+  return (
+    <div className="mb-8 flex flex-col gap-3">
+      <h2 className="section-title">Pending mentor change requests</h2>
+      <ResponsiveTable>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="whitespace-nowrap border-b border-border text-start text-xs text-muted-foreground">
+              <th className="pb-2 font-medium">Student</th>
+              <th className="pb-2 font-medium">Reason</th>
+              <th className="pb-2 font-medium">Requested</th>
+              <th className="pb-2 font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {requests.map((req) => (
+              <tr className="whitespace-nowrap" key={req.id}>
+                <td className="py-2.5 pe-4 text-foreground">
+                  <UserLink className="hover:underline" userId={req.student_id}>
+                    {req.student_name ?? "Unknown student"}
+                  </UserLink>
+                </td>
+                <td className="max-w-xs py-2.5 pe-4 text-foreground">{req.reason}</td>
+                <td className="py-2.5 pe-4 text-muted-foreground">
+                  {formatDate(req.created_at)}
+                </td>
+                <td className="py-2.5">
+                  <ChangeRequestReviewControls requestId={req.id} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ResponsiveTable>
+    </div>
+  );
+}
+
+export function MentorTicketQueue() {
+  return (
+    <>
+      <Can permission={PERMISSIONS.MENTORING.ASSIGN_TICKETS}>
+        <Suspense fallback={<Skeleton className="mb-8 h-32 rounded-lg" />}>
+          <ChangeRequestsContent />
+        </Suspense>
+      </Can>
+      <Suspense fallback={<Skeleton className="h-64 rounded-lg" />}>
+        <TicketQueueContent />
+      </Suspense>
+    </>
+  );
+}

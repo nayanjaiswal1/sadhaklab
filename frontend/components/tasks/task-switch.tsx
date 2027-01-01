@@ -1,0 +1,38 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CalendarClock, Compass, Repeat, StickyNote, type LucideIcon } from "lucide-react";
+import ROUTES from "@/lib/routes";
+import { AccessGate } from "@/components/shared/access-gate";
+import { FEATURES } from "@/lib/features";
+
+function SwitchIconLink({ href, icon: Icon, label }: { href: string; icon: LucideIcon; label: string }) {
+  return (
+    <Link
+      aria-label={label}
+      className="touch-target rounded-md border border-border bg-background text-foreground shadow-card transition-colors duration-fast ease-smooth hover:bg-accent"
+      href={href}
+      title={label}
+    >
+      <Icon aria-hidden className="h-5 w-5" />
+    </Link>
+  );
+}
+
+export function TaskSwitch() {
+  const pathname = usePathname();
+  const onPlan = pathname === ROUTES.PLAN;
+  const target = onPlan ? ROUTES.NOW : ROUTES.PLAN;
+  const label = onPlan ? "Switch to What Now?" : "Switch to Plan Day";
+  const Icon = onPlan ? Compass : CalendarClock;
+  const switchLink = <SwitchIconLink href={target} icon={Icon} label={label} />;
+
+  return (
+    <div className="absolute end-4 top-4 z-raised flex items-center gap-2 sm:end-6 sm:top-6">
+      <SwitchIconLink href={ROUTES.HABITS} icon={Repeat} label="Open Habits" />
+      <SwitchIconLink href={pathname === ROUTES.NOW ? ROUTES.NOW_FOCUS_WALL : ROUTES.FOCUS_WALL} icon={StickyNote} label="Open Focus Wall" />
+      {onPlan ? <AccessGate feature={FEATURES.WHAT_NOW} mode="hide">{switchLink}</AccessGate> : switchLink}
+    </div>
+  );
+}

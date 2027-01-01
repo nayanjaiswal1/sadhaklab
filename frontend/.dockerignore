@@ -1,0 +1,13 @@
+node_modules
+.next
+*.tsbuildinfo
+*.log
+.git
+.env*
+.pnpm-store
+.vercel
+.vscode
+AGENTS.md
+CLAUDE.md
+Dockerfile
+.dockerignore

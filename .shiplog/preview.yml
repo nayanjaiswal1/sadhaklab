@@ -1,0 +1,67 @@
+# Live previews of MindForge in shiplog (docs: github.com/nayanjaiswal1/shiplog, docs/tasks/config.md).
+# No image: the runner's default toolchain image has Go, Bun, Node, git and psql.
+version: 1
+
+prepare:
+  run:
+    - (cd backend && go mod download)
+    - go install github.com/air-verse/air@v1.61.7
+    # The cache beside node_modules is hard-linked, so packages are not stored twice.
+    - (cd frontend && BUN_INSTALL_CACHE_DIR="$PWD/.bun-cache" bun install --frozen-lockfile && rm -rf .bun-cache)
+    # The backend embeds the lab blocks, which live in the private content repo. Previews run without them.
+    - echo '-- no lab blocks in previews' > backend/db/fixtures/lab-blocks.generated.sql
+    # Compile once here: a cold build takes far longer than ready_timeout. GOFLAGS must match the backend's.
+    - (cd backend && GOCACHE=/code/.gocache GOFLAGS=-gcflags=all=-dwarf=false go build -o /dev/null ./cmd/server)
+  watch: [backend/go.sum, frontend/bun.lock]
+  # bun fetches kit over ssh: shiplog's GitHub App gives prepare a short-lived, read-only token instead.
+  private_repos: [nayanjaiswal1/kit]
+
+services:
+  backend:
+    dir: backend
+    run: air -c .air.toml # polls, so reload does not depend on file events
+    port: 8080
+    ready: /ready
+    ready_timeout: 600s # links the server on a busy machine
+    env:
+      GOCACHE: /code/.gocache # filled by prepare
+      GOFLAGS: -gcflags=all=-dwarf=false # no debug info: half the cache
+      ENV: development
+      DATABASE_URL: ${postgres.url}
+      REDIS_URL: ${redis.url}
+      FRONTEND_URL: ${preview.url}
+      CORS_EXTRA_ORIGINS: ${preview.url}
+      MINIO_ENDPOINT: ${minio.endpoint}
+      MINIO_BUCKET: ${minio.bucket}
+      MINIO_ACCESS_KEY: ${minio.access_key}
+      MINIO_SECRET_KEY: ${minio.secret_key}
+      JWT_SECRET: ${random.jwt}
+      COOKIE_SECRET: ${random.cookie}
+      ENCRYPTION_KEY: ${random.encryption}
+      LAB_TOKEN_SECRET: ${random.lab}
+      PRESENCE_ID_SECRET: ${random.presence}
+      DIGEST_UNSUBSCRIBE_SECRET: ${random.digest}
+      LLM_PROVIDER: disabled
+  frontend:
+    dir: frontend
+    run: bun run dev -H 0.0.0.0 -p 3000
+    port: 3000
+    public: true
+    env:
+      BACKEND_URL: ${services.backend.url}
+      NEXT_ALLOWED_DEV_ORIGINS: ${preview.host}
+
+data:
+  postgres:
+    version: 17
+    extensions: [btree_gist, citext, pg_stat_statements, pg_trgm, pgcrypto]
+    # migrate loads the whole config, so it needs these set; it only uses the database.
+    migrate: >-
+      (cd backend && k=$(openssl rand -hex 16) && ENV=development REDIS_URL=redis://unused:6379
+      JWT_SECRET=jwt-$k LAB_TOKEN_SECRET=lab-$k COOKIE_SECRET=$k ENCRYPTION_KEY=$k PRESENCE_ID_SECRET=$k
+      DIGEST_UNSUBSCRIBE_SECRET=$k GOCACHE=/code/.gocache GOFLAGS=-gcflags=all=-dwarf=false
+      go run ./cmd/server migrate)
+    seed: [backend/db/fixtures/dev_seed.sql]
+    watch: [backend/db] # migrations and fixtures; a change makes a new template
+  redis: { version: 7 }
+  minio: {}

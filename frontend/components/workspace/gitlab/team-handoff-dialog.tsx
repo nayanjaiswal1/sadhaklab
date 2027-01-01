@@ -1,0 +1,143 @@
+"use client";
+
+import * as React from "react";
+import { parseAsBoolean, useQueryState } from "nuqs";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
+import { ArrowRightLeft } from "lucide-react";
+
+import { Badge } from "@nayanjaiswal1/kit/ui/badge";
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@nayanjaiswal1/kit/ui/form";
+import { FormInputField } from "@nayanjaiswal1/kit/ui/form-input-field";
+import { RadioGroup, RadioGroupItem } from "@nayanjaiswal1/kit/ui/radio-group";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@nayanjaiswal1/kit/ui/dialog";
+import { requestWorkspaceHandoffAction } from "@/lib/workspace/gitlab-actions";
+import { HANDOFF_MODE_OPTIONS } from "@/lib/constants";
+import type { ProjectHandoff } from "@/lib/workspace/project-types";
+
+const Schema = z.object({
+  mode: z.enum(["fork", "transfer"]),
+  target_namespace_id: z.string().refine((v) => v !== "" && Number(v) > 0, "Enter the target GitLab namespace ID."),
+  target_namespace_path: z.string().optional(),
+});
+type FormData = z.infer<typeof Schema>;
+
+interface TeamHandoffDialogProps {
+  workspaceId: string;
+  title: string;
+  memberCount: number;
+}
+
+export function TeamHandoffDialog({ workspaceId, title, memberCount }: TeamHandoffDialogProps) {
+  const [open, setOpen] = useQueryState("handoff", parseAsBoolean);
+  const isOpen = open === true;
+  const [result, setResult] = React.useState<ProjectHandoff | null>(null);
+
+  const defaultMode = memberCount > 1 ? "fork" : "transfer";
+  const form = useForm<FormData>({
+    resolver: zodResolver(Schema),
+    defaultValues: {
+      mode: defaultMode,
+      target_namespace_id: "",
+      target_namespace_path: "",
+    },
+  });
+
+  const onSubmit = async (data: FormData) => {
+    const response = await requestWorkspaceHandoffAction(workspaceId, {
+      mode: data.mode,
+      target_namespace_id: Number(data.target_namespace_id),
+      target_namespace_path: data.target_namespace_path?.trim() ?? "",
+    });
+    if (response.error) {
+      toast.error(response.error);
+      return;
+    }
+    toast.success("Handoff started. It is running in the background.");
+    if (response.data) setResult(response.data);
+  };
+
+  function handleOpenChange(next: boolean) {
+    void setOpen(next ? true : null);
+    if (!next) {
+      setResult(null);
+      form.reset();
+    }
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          <ArrowRightLeft aria-hidden className="me-1.5 h-3.5 w-3.5" />
+          Hand off
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="modal-responsive">
+        <DialogHeader>
+          <DialogTitle>Hand off {title}</DialogTitle>
+        </DialogHeader>
+
+        {result ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">Pending</Badge>
+              <span className="text-sm text-muted-foreground capitalize">{result.mode}</span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              You&apos;ll get a notification once the {result.mode} finishes. Check the bell icon in the header.
+            </p>
+            {result.target_namespace_path && <p className="text-sm text-muted-foreground">Target: {result.target_namespace_path}</p>}
+            <Button variant="outline" onClick={() => handleOpenChange(false)}>
+              Close
+            </Button>
+          </div>
+        ) : (
+          <Form {...form}>
+            <form className="form-stack" onSubmit={form.handleSubmit(onSubmit)}>
+              <FormField
+                control={form.control}
+                name="mode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Mode</FormLabel>
+                    <FormControl>
+                      <RadioGroup className="grid-cols-1" value={field.value} onValueChange={field.onChange}>
+                        {HANDOFF_MODE_OPTIONS.map((opt) => (
+                          <label className="flex items-center gap-2 rounded-md border border-border p-3 text-sm" htmlFor={`handoff-mode-${opt.value}`} key={opt.value}>
+                            <RadioGroupItem id={`handoff-mode-${opt.value}`} value={opt.value} />
+                            {opt.label}
+                          </label>
+                        ))}
+                      </RadioGroup>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormInputField
+                control={form.control}
+                description="The numeric ID of the GitLab group/user namespace to hand off into."
+                label="Target namespace ID"
+                name="target_namespace_id"
+                type="number"
+              />
+              <FormInputField
+                control={form.control}
+                description="Optional, shown for reference only."
+                label="Target namespace path (optional)"
+                name="target_namespace_path"
+              />
+              <Button disabled={form.formState.isSubmitting} type="submit">
+                {form.formState.isSubmitting ? "Starting…" : "Start handoff"}
+              </Button>
+            </form>
+          </Form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

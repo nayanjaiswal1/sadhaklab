@@ -1,0 +1,64 @@
+import { notFound } from "next/navigation";
+import { Breadcrumb } from "@/components/shared/breadcrumb";
+import { TicketThread } from "@/components/tickets/ticket-thread";
+import { TicketComposer } from "@/components/tickets/ticket-composer";
+import { BookSessionDialog } from "@/components/sessions/book-session-dialog";
+import { AccessGate } from "@/components/shared/access-gate";
+import { FEATURES } from "@/lib/features";
+import { getBookingConfig } from "@/lib/server/sessions";
+import { getTicket } from "@/lib/server/tickets";
+import { getCurrentUser } from "@/lib/server/auth";
+import { truncateId } from "@/lib/tickets/format";
+import ROUTES from "@/lib/routes";
+
+export const metadata = { title: "Mentor chat" };
+
+interface Props {
+  params: Promise<{ ticketId: string }>;
+}
+
+export default async function MentorTicketChatPage({ params }: Props) {
+  const { ticketId } = await params;
+
+  const [ticket, currentUser, bookingConfig] = await Promise.all([
+    getTicket(ticketId).catch(() => null),
+    getCurrentUser(),
+    getBookingConfig().catch(() => null),
+  ]);
+
+  if (ticket === null) notFound();
+
+  return (
+    <div className="page-container-sm">
+      <Breadcrumb
+        items={[
+          { label: "Mentoring Tickets", href: ROUTES.MENTORING_TICKETS },
+          { label: `Ticket ${truncateId(ticketId)}`, href: ROUTES.mentoringTicketDetail(ticketId) },
+          { label: "Chat" },
+        ]}
+      />
+
+      <div className="mb-6 flex-between gap-3">
+        <h1 className="page-title">Mentor chat</h1>
+        {ticket.assigned_to && currentUser?.id === ticket.assigned_to && (
+          <AccessGate feature={FEATURES.SESSION_BOOKING} mode="hide">
+            <BookSessionDialog
+              balance={bookingConfig?.balance ?? 0}
+              mentorId={ticket.assigned_to}
+              mentorName="you"
+              requireCredits={false}
+              studentId={ticket.requester_id}
+              triggerLabel="Schedule session"
+            />
+          </AccessGate>
+        )}
+      </div>
+
+      <div className="mb-6">
+        <TicketThread currentUserId={currentUser?.id} messages={ticket.messages} />
+      </div>
+
+      <TicketComposer placeholder="Write a message…" ticketId={ticketId} />
+    </div>
+  );
+}

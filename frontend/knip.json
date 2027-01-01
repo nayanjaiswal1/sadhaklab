@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    "public/**",
+    "vendor/**"
+  ],
+  "ignoreDependencies": [
+    "server-only",
+    "vite",
+    "clsx",
+    "tailwind-merge",
+    "@radix-ui/react-label"
+  ],
+  "ignoreBinaries": [],
+  "ignoreIssues": {
+    "components/ui/**": [
+      "exports",
+      "types"
+    ]
+  }
+}

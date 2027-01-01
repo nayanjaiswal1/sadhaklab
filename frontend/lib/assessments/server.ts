@@ -1,0 +1,160 @@
+import "server-only";
+
+import { apiGet, apiGetPage, apiPost } from "@/lib/server/api";
+import { fetchAllPages, type Page } from "@nayanjaiswal1/kit/lib/pagination";
+import type { PublicCandidate } from "@/lib/server/public";
+import type {
+  AssignedAssessment,
+  AssessmentResult,
+  Assessment,
+  Question,
+  Category,
+  QuestionUsage,
+  AttemptPayload,
+  ReviewItem,
+  GradingQueue,
+  Attempt,
+  AssessmentAnalytics,
+  AttemptRow,
+  FullEvaluation,
+  StudentProgress,
+  SkillTrend,
+  ReviewQueueItem,
+} from "@/lib/assessments/types";
+
+export interface ProctoringEvent {
+  event_type: string;
+  severity: "info" | "warning" | "critical";
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export async function getMyAssessments(): Promise<AssignedAssessment[]> {
+  return fetchAllPages<AssignedAssessment>(apiGet, "/api/my/assessments");
+}
+
+export async function getAttemptResult(
+  attemptId: string,
+): Promise<{
+  attempt: Attempt;
+  show_review: boolean;
+  review?: ReviewItem[];
+  assessment_title?: string;
+  course?: { slug: string; title: string };
+}> {
+  return apiGet(`/api/attempts/${attemptId}/result`);
+}
+
+export async function getMyAnalytics(): Promise<{
+  completed: number;
+  passed: number;
+  avg_percentage: number;
+  total_time_sec: number;
+}> {
+  return apiGet("/api/my/analytics");
+}
+
+export async function getMyResults(): Promise<Page<AssessmentResult>> {
+  return apiGetPage<AssessmentResult>("/api/my/assessment-results");
+}
+
+export async function getAssessments(query = ""): Promise<Assessment[]> {
+  const data = await apiGet<{ assessments: Assessment[] }>(`/api/assessments${query}`);
+  return data.assessments;
+}
+
+export async function getAssessment(
+  id: string,
+  query = "",
+): Promise<{ assessment: Assessment; questions: AssessmentQuestionFull[] }> {
+  return apiGet(`/api/assessments/${id}${query}`);
+}
+
+export interface AssessmentQuestionFull {
+  id: string;
+  question_id: string;
+  position: number;
+  points: number;
+  type: "mcq" | "coding";
+  title: string;
+  difficulty: string;
+  tags: string[];
+  content: unknown;
+}
+
+export async function getQuestions(query = ""): Promise<{ questions: Question[]; total: number }> {
+  return apiGet(`/api/questions${query}`);
+}
+
+export async function getCategories(): Promise<Category[]> {
+  const data = await apiGet<{ categories: Category[] }>("/api/categories");
+  return data.categories;
+}
+
+export async function getQuestionUsage(): Promise<QuestionUsage[]> {
+  const data = await apiGet<{ usage: QuestionUsage[] }>("/api/questions/usage");
+  return data.usage;
+}
+
+export async function getQuestionTags(): Promise<string[]> {
+  const data = await apiGet<{ tags: string[] }>("/api/questions/tags");
+  return data.tags;
+}
+
+export async function getAssessmentAnalytics(id: string): Promise<AssessmentAnalytics> {
+  return apiGet(`/api/assessments/${id}/analytics`);
+}
+
+export async function getAssessmentAttempts(id: string, cursor?: string): Promise<Page<AttemptRow>> {
+  return apiGetPage<AttemptRow>(`/api/assessments/${id}/attempts`, cursor);
+}
+
+export async function getMyAssessmentAttempts(id: string): Promise<Page<AttemptRow>> {
+  return apiGetPage<AttemptRow>(`/api/my/assessments/${id}/attempts`);
+}
+
+export async function getAssessmentCandidates(id: string): Promise<Page<PublicCandidate>> {
+  return apiGetPage<PublicCandidate>(`/api/assessments/${id}/candidates`);
+}
+
+export async function getAttemptProctoringLog(
+  attemptId: string,
+): Promise<{ attempt: Attempt; events: ProctoringEvent[]; review: ReviewItem[]; assessment_title: string }> {
+  return apiGet(`/api/attempts/${attemptId}/proctoring`);
+}
+
+export async function getOrgAnalytics(): Promise<{
+  total_assessments: number;
+  total_questions: number;
+  total_attempts: number;
+  avg_pass_rate: number;
+}> {
+  return apiGet("/api/analytics/overview");
+}
+
+export async function startAttempt(assessmentId: string): Promise<AttemptPayload> {
+  return apiPost<AttemptPayload>(`/api/assessments/${assessmentId}/attempts`);
+}
+
+export async function getEvaluation(attemptId: string): Promise<FullEvaluation> {
+  return apiGet(`/api/attempts/${attemptId}/evaluation`);
+}
+
+export async function getStudentProgress(): Promise<StudentProgress> {
+  return apiGet("/api/interview/progress");
+}
+
+export async function getSkillTrends(): Promise<{ skill_trends: SkillTrend[] }> {
+  return apiGet("/api/interview/skills");
+}
+
+export async function getReviewQueue(
+  limit = 50,
+  offset = 0,
+): Promise<{ items: ReviewQueueItem[] }> {
+  return apiGet(`/api/interview/review-queue?limit=${limit}&offset=${offset}`);
+}
+
+export async function getGradingQueue(limit: number): Promise<GradingQueue> {
+  return apiGet<GradingQueue>(`/api/assessments/grading-queue?limit=${limit}`);
+}

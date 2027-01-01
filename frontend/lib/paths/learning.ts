@@ -1,0 +1,49 @@
+import type { JSONContent } from "@tiptap/react";
+import { LEARNING_LIMITS } from "@/lib/constants";
+import { parseIsoDate, toIsoDate } from "@/lib/paths/plan";
+import type { PathItem } from "@/lib/server/paths";
+
+const DAY_MS = 86_400_000;
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((parseIsoDate(to).getTime() - parseIsoDate(from).getTime()) / DAY_MS);
+}
+
+export function overloadedDays(
+  items: Pick<PathItem, "day_offset" | "estimated_minutes">[],
+  limit: number = LEARNING_LIMITS.dayMinutesSoft,
+): { day: number; minutes: number }[] {
+  const totals = new Map<number, number>();
+  for (const { day_offset, estimated_minutes } of items) {
+    if (typeof day_offset === "number") totals.set(day_offset, (totals.get(day_offset) ?? 0) + (estimated_minutes ?? 0));
+  }
+  return [...totals]
+    .filter(([, minutes]) => minutes > limit)
+    .sort(([a], [b]) => a - b)
+    .map(([offset, minutes]) => ({ day: offset + 1, minutes }));
+}
+
+export function activeDays(items: Pick<PathItem, "solved_at">[], today: Date, window: number = LEARNING_LIMITS.activityWindowDays): number {
+  const todayIso = toIsoDate(today);
+  const days = new Set<string>();
+  for (const { solved_at } of items) {
+    if (!solved_at) continue;
+    const day = toIsoDate(new Date(solved_at));
+    const ago = daysBetween(day, todayIso);
+    if (ago >= 0 && ago < window) days.add(day);
+  }
+  return days.size;
+}
+
+export function plainNote(notes: JSONContent | null | undefined): string | null {
+  const blocks = notes?.content ?? [];
+  if (blocks.length === 0) return "";
+  if (blocks.length > 1 || blocks[0].type !== "paragraph") return null;
+  const inline = blocks[0].content ?? [];
+  return inline.every((n) => n.type === "text" && !n.marks?.length) ? inline.map((n) => n.text ?? "").join("") : null;
+}
+
+export function noteDoc(text: string): JSONContent {
+  const value = text.trim();
+  return { type: "doc", content: value ? [{ type: "paragraph", content: [{ type: "text", text: value }] }] : [] };
+}

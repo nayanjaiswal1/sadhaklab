@@ -1,0 +1,37 @@
+name: prune-images
+
+# Every release build pushes a sha-tagged image per package (deploy.yml, which also adds the vX.Y.Z tag), so GHCR grows
+# without bound. scripts/prune-ghcr.sh keeps release and latest tags plus the 3 newest other versions. deploy.yml pushes
+# the packages with GITHUB_TOKEN, so the same token manages them; this repo needs the Admin role in each package's
+# settings. A manual run only lists, unless "apply" is ticked.
+
+on:
+  schedule:
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete the images instead of listing them
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: prune-images
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [mindforge-frontend, mindforge-backend, mindforge-labproxy]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: bash scripts/prune-ghcr.sh ${{ (github.event_name == 'schedule' || inputs.apply) && '--apply' || '' }} ${{ matrix.package }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_OWNER: ${{ github.repository_owner }}

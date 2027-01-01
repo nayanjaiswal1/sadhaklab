@@ -1,0 +1,469 @@
+package labbuild
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+
+	"github.com/mindforge/backend/internal/labbundle"
+
+	"github.com/mindforge/backend/internal/labkinds"
+	"github.com/mindforge/backend/internal/labs"
+)
+
+var infraChecks = map[string]bool{"setup": true, "application starts": true, "integrity": true}
+
+var errRunBusy = errors.New("labbuild: clean-room capacity busy")
+
+func (s *Service) RunVerify(ctx context.Context, buildID string) error {
+	b, err := s.repo.GetBuild(ctx, buildID)
+	if errors.Is(err, ErrBuildNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("labbuild.RunVerify: %w", err)
+	}
+	if b.Status != StatusVerifying {
+		return nil
+	}
+	kind, ok := labkinds.Get(b.Snapshot.LabKind)
+	if !ok {
+		return s.failBuild(ctx, b, Report{Error: "unknown lab kind " + b.Snapshot.LabKind})
+	}
+	variants, err := s.repo.ListVariants(ctx, b.ID)
+	if err != nil {
+		return fmt.Errorf("labbuild.RunVerify: %w", err)
+	}
+	if len(variants) == 0 {
+		return s.failBuild(ctx, b, Report{Error: "the build has no variants"})
+	}
+
+	rep := Report{RecipeHash: b.RecipeHash, RuntimeID: b.RuntimeID}
+	if b.DerivedDifficulty != nil {
+		rep.Difficulty = *b.DerivedDifficulty
+	}
+	rep.VariantCount = len(variants)
+	prior := priorVariantReports(b.Report)
+	allPassed, deferred := true, false
+	var infraErr error
+	for _, v := range variants {
+		vr, err := s.verifyVariant(ctx, b, kind, v, prior[v.Key])
+		if err != nil {
+			infraErr = err
+			vr = &VariantReport{Key: v.Key}
+			vr.Runs = append(vr.Runs, RunReport{Name: "infrastructure", Error: err.Error()})
+		}
+		allPassed = allPassed && vr.Passed
+		deferred = deferred || len(vr.Pending) > 0
+		rep.Variants = append(rep.Variants, *vr)
+		if serr := s.repo.SaveReport(ctx, b.ID, rep); serr != nil {
+			slog.Warn("labbuild: save live report", "build_id", b.ID, "error", serr)
+		}
+	}
+	if infraErr != nil {
+		return fmt.Errorf("labbuild.Service.RunVerify: %w", infraErr)
+	}
+	if deferred {
+		return s.deferBuild(ctx, b, rep, errNoCapacity)
+	}
+
+	status := StatusFailed
+	if allPassed {
+		status = StatusVerified
+	}
+	if _, err := s.repo.Finish(ctx, b.ID, status, rep); err != nil {
+		return fmt.Errorf("labbuild.RunVerify: %w", err)
+	}
+	return nil
+}
+
+type variantBundles struct {
+	view     *labkinds.VariantView
+	overlays map[string][]byte
+}
+
+func (s *Service) downloadVerified(ctx context.Context, key, wantSHA string) ([]byte, error) {
+	data, err := s.store.Download(ctx, key)
+	if err != nil {
+		return nil, fmt.Errorf("download %s: %w", key, err)
+	}
+	sum := sha256.Sum256(data)
+	if !strings.EqualFold(hex.EncodeToString(sum[:]), wantSHA) {
+		return nil, fmt.Errorf("bundle %s failed its checksum", key)
+	}
+	return data, nil
+}
+
+func (s *Service) loadVariantBundles(ctx context.Context, v VariantRow) (*variantBundles, error) {
+	ws, err := s.downloadVerified(ctx, v.WorkspaceKey, v.WorkspaceSHA)
+	if err != nil {
+		return nil, fmt.Errorf("labbuild.loadVariantBundles: %w", err)
+	}
+	gr, err := s.downloadVerified(ctx, v.GraderKey, v.GraderSHA)
+	if err != nil {
+		return nil, fmt.Errorf("labbuild.loadVariantBundles: %w", err)
+	}
+	var vb VerifyBundle
+	if err := json.Unmarshal(v.Payload, &vb); err != nil || vb.Key == "" {
+		return nil, fmt.Errorf("variant %s has no verification overlay bundle", v.Key)
+	}
+	raw, err := s.downloadVerified(ctx, vb.Key, vb.SHA)
+	if err != nil {
+		return nil, fmt.Errorf("labbuild.loadVariantBundles: %w", err)
+	}
+	overlays, err := overlaysFromVerifyTar(raw)
+	if err != nil {
+		return nil, fmt.Errorf("labbuild.loadVariantBundles: %w", err)
+	}
+	return &variantBundles{
+		view: &labkinds.VariantView{BuildID: v.BuildID, VariantKey: v.Key, WorkspaceBundle: ws, GraderBundle: gr,
+			BriefMD: v.BriefMD, ProtectedManifest: v.ProtectedManifest, AppPorts: v.AppPorts, Payload: v.Payload},
+		overlays: overlays,
+	}, nil
+}
+
+func overlaysFromVerifyTar(raw []byte) (map[string][]byte, error) {
+	files, err := readTar(raw)
+	if err != nil {
+		return nil, fmt.Errorf("labbuild.overlaysFromVerifyTar: %w", err)
+	}
+	overlays := map[string][]byte{}
+	for name, data := range files {
+		overlays[strings.TrimPrefix(name, "overlays/")] = data
+	}
+	return overlays, nil
+}
+
+func overlayFile(sel string) string {
+	return strings.ReplaceAll(sel, ":", "-") + ".tgz"
+}
+
+func (s *Service) verifyVariant(ctx context.Context, b *Build, kind labkinds.Kind, v VariantRow, prior *VariantReport) (*VariantReport, error) {
+	bundles, err := s.loadVariantBundles(ctx, v)
+	if err != nil {
+		return nil, fmt.Errorf("labbuild.verifyVariant: %w", err)
+	}
+	matrix := kind.VerifyMatrix(kind.VerifyInput(v.Payload))
+
+	var p struct {
+		Captures []string `json:"captures"`
+	}
+	_ = json.Unmarshal(v.Payload, &p)
+	captureNames := p.Captures
+	box := newCaptureBox(captureNames)
+
+	done := map[string]RunReport{}
+	if prior != nil {
+		for _, r := range prior.Runs {
+			if r.Error == "" && len(r.Seeds) > 0 {
+				done[r.Name] = r
+			}
+		}
+		for k, val := range prior.Captured {
+			box.got[k] = val
+		}
+	}
+	var pending []int
+	for i, run := range matrix {
+		if _, ok := done[run.Name]; !ok {
+			pending = append(pending, i)
+		}
+	}
+
+	var mu sync.Mutex
+	var runErr error
+	for len(pending) > 0 && runErr == nil {
+		var wg sync.WaitGroup
+		var next []int
+		progressed := 0
+		for _, i := range pending {
+			lease, err := s.acquirePod(ctx, b.Snapshot.OrgID)
+			if err != nil {
+				runErr = err
+				break
+			}
+			if lease == nil {
+				next = append(next, i)
+				continue
+			}
+			wg.Add(1)
+			go func(i int, run labkinds.VerifyRun) {
+				defer wg.Done()
+				defer lease.Release()
+				var runBox *captureBox
+				if run.Capture && len(captureNames) > 0 {
+					runBox = box
+				}
+				rr, err := executeRun(lease.Ctx, s.runtime, s.labs.GradeModesInCleanRoom, b.ID, b.Snapshot.OrgID, kind, bundles, run, runBox)
+				mu.Lock()
+				defer mu.Unlock()
+				switch {
+				case errors.Is(err, errRunBusy):
+					next = append(next, i)
+				case err != nil:
+					runErr = err
+				default:
+					done[run.Name] = rr
+					progressed++
+				}
+			}(i, matrix[i])
+		}
+		wg.Wait()
+		if progressed == 0 {
+			pending = next
+			break
+		}
+		pending = next
+	}
+	if runErr != nil {
+		return nil, runErr
+	}
+
+	vr := &VariantReport{Key: v.Key, Passed: true, Captured: box.snapshot()}
+	for _, run := range matrix {
+		if r, ok := done[run.Name]; ok {
+			vr.Runs = append(vr.Runs, r)
+			vr.Passed = vr.Passed && r.Passed
+		} else {
+			vr.Pending = append(vr.Pending, run.Name)
+		}
+	}
+	if len(vr.Pending) > 0 {
+		vr.Passed = false
+		return vr, nil
+	}
+	if vr.Passed && len(captureNames) > 0 {
+		if err := s.fillCaptures(ctx, b, v, bundles, box); err != nil {
+			var ce *contentError
+			if errors.As(err, &ce) {
+				vr.Passed, vr.CaptureNote = false, ce.msg
+			} else {
+				return nil, err
+			}
+		} else {
+			vr.BriefFilled = true
+		}
+	}
+	return vr, nil
+}
+
+func priorVariantReports(raw json.RawMessage) map[string]*VariantReport {
+	out := map[string]*VariantReport{}
+	var rep Report
+	if len(raw) == 0 || json.Unmarshal(raw, &rep) != nil {
+		return out
+	}
+	for i := range rep.Variants {
+		out[rep.Variants[i].Key] = &rep.Variants[i]
+	}
+	return out
+}
+
+func (s *Service) fillCaptures(ctx context.Context, b *Build, v VariantRow, bundles *variantBundles, box *captureBox) error {
+	brief, ws, err := finalizeBrief(v.BriefMD, bundles.view.WorkspaceBundle, box)
+	if err != nil {
+		return err
+	}
+	key, sha, err := labbundle.Put(ctx, s.store, ws)
+	if err != nil {
+		return fmt.Errorf("labbuild.fillCaptures: %w", err)
+	}
+	return s.repo.UpdateVariantBrief(ctx, b.ID, v.Key, key, sha, brief)
+}
+
+func finalizeBrief(brief string, workspace []byte, box *captureBox) (string, []byte, error) {
+	box.mu.Lock()
+	got, errs := box.got, append([]string(nil), box.errs...)
+	box.mu.Unlock()
+	filled, missing := substituteCaptures(brief, got)
+	if len(missing) > 0 {
+		return "", nil, contentErrf("could not capture %s from the broken run: %s", strings.Join(missing, ", "), strings.Join(errs, "; "))
+	}
+	ws, err := replaceTarEntry(workspace, "TICKET.md", []byte(filled))
+	if err != nil {
+		return "", nil, fmt.Errorf("labbuild.finalizeBrief: %w", err)
+	}
+	return filled, ws, nil
+}
+
+type gradeFunc func(ctx context.Context, target labs.GradeTarget, v *labkinds.VariantView, editableTar []byte, modes []string, seed string) (map[string]*labs.GradeResult, error)
+
+func executeRun(ctx context.Context, rt labs.ContainerRuntime, grade gradeFunc, buildID, orgID string, kind labkinds.Kind, bundles *variantBundles, run labkinds.VerifyRun, box *captureBox) (RunReport, error) {
+	rr := RunReport{Name: run.Name, Description: run.Description, Overlay: run.Overlay, Passed: true}
+	var overlay []byte
+	if run.Overlay != labkinds.OverlayNone {
+		var ok bool
+		if overlay, ok = bundles.overlays[overlayFile(run.Overlay)]; !ok {
+			rr.Passed, rr.Error = false, "the renderer produced no overlay "+run.Overlay
+			return rr, nil
+		}
+	}
+	seeds := max(run.Seeds, 1)
+	image := kind.Image()
+	for i := 0; i < seeds; i++ {
+		seed := runSeed(buildID, bundles.view.VariantKey, run.Name, i)
+		var hook func(context.Context, string) error
+		if box != nil && i == 0 {
+			hook = box.hook(rt)
+		}
+		results, err := grade(ctx, labs.GradeTarget{Image: image, OrgID: orgID, AfterGrade: hook},
+			bundles.view, overlay, run.Modes, seed)
+		if errors.Is(err, labs.ErrGradeBusy) || errors.Is(err, labs.ErrUnschedulable) {
+			return rr, errRunBusy
+		}
+		if err != nil {
+			return rr, fmt.Errorf("run %s: %w", run.Name, err)
+		}
+		sr := SeedResult{Seed: seed, Modes: map[string]ModeResult{}}
+		for mode, res := range results {
+			mr := ModeResult{Passed: res.Passed, Error: res.Error}
+			for _, c := range res.Checks {
+				mr.Checks = append(mr.Checks, CheckResult{Name: c.Name, Passed: c.Passed, Message: c.Message})
+			}
+			sr.Modes[mode] = mr
+			if !res.Passed {
+				for _, c := range res.Checks {
+					if !c.Passed && c.Message != "" {
+						rr.Messages = append(rr.Messages, c.Message)
+					}
+				}
+			}
+			if res.SetupSeconds > rr.SetupSeconds {
+				rr.SetupSeconds = res.SetupSeconds
+			}
+			if res.StderrTail != "" && rr.StderrTail == "" {
+				rr.StderrTail = res.StderrTail
+			}
+		}
+		rr.Seeds = append(rr.Seeds, sr)
+	}
+	evaluate(&rr, kind, run)
+	return rr, nil
+}
+
+func evaluate(rr *RunReport, kind labkinds.Kind, run labkinds.VerifyRun) {
+	modeOf := map[string]string{}
+	optional := map[string]bool{}
+	for _, t := range kind.Tasks() {
+		if t.Grader == "script" {
+			modeOf[t.Key] = t.Mode
+			optional[t.Key] = t.IsOptional
+		}
+	}
+	fail := func(format string, a ...any) { rr.Failures = append(rr.Failures, fmt.Sprintf(format, a...)) }
+
+	for _, sr := range rr.Seeds {
+		for _, key := range run.ExpectTasksPass {
+			rr.addExpectation(fmt.Sprintf("task %s passes", key))
+			m, ok := sr.Modes[modeOf[key]]
+			if !ok {
+				fail("task %s was not graded", key)
+			} else if !m.Passed {
+				fail("task %s should pass but %s", key, describeFailure(m))
+			}
+		}
+		for _, key := range run.ExpectTasksFail {
+			rr.addExpectation(fmt.Sprintf("task %s fails on a real check", key))
+			m, ok := sr.Modes[modeOf[key]]
+			switch {
+			case !ok:
+				fail("task %s was not graded", key)
+			case m.Error != "":
+				fail("task %s could not be graded: %s", key, m.Error)
+			case !hasRealFailure(m, nil):
+				fail("task %s should fail on a probe or test, but %s", key, describeFailure(m))
+			}
+		}
+		if run.ExpectAnyRequiredFail {
+			rr.addExpectation("at least one required task fails")
+			failed := false
+			for key, mode := range modeOf {
+				if optional[key] {
+					continue
+				}
+				if m, ok := sr.Modes[mode]; ok && !m.Passed && m.Error == "" {
+					failed = true
+				}
+			}
+			if !failed {
+				fail("the overlay passes every required task (the grader accepts a cheat)")
+			}
+		}
+		sym := sr.Modes[modeOf["symptom"]]
+		for _, i := range run.ExpectIssuesFail {
+			rr.addExpectation(fmt.Sprintf("issue %d still fails", i+1))
+			if !hasRealFailure(sym, func(name string) bool { return labkinds.IssueOfCheck(name) == i }) {
+				fail("issue %d should still fail, but no probe of it failed", i+1)
+			}
+		}
+		for _, i := range run.ExpectIssuesPass {
+			rr.addExpectation(fmt.Sprintf("issue %d passes", i+1))
+			if sym.Error != "" || failedAny(sym, func(name string) bool { return labkinds.IssueOfCheck(name) == i }) {
+				fail("issue %d should pass but %s", i+1, describeFailure(sym))
+			}
+		}
+	}
+	if run.MaxSetupSeconds > 0 {
+		rr.addExpectation(fmt.Sprintf("sandbox setup <= %ds", run.MaxSetupSeconds))
+		if rr.SetupSeconds > float64(run.MaxSetupSeconds) {
+			fail("sandbox setup took %.1fs (limit %ds)", rr.SetupSeconds, run.MaxSetupSeconds)
+		}
+	}
+	rr.Failures = dedupe(rr.Failures)
+	rr.Expectations = dedupe(rr.Expectations)
+	rr.Passed = len(rr.Failures) == 0
+}
+
+func (r *RunReport) addExpectation(s string) { r.Expectations = append(r.Expectations, s) }
+
+func hasRealFailure(m ModeResult, match func(string) bool) bool {
+	for _, c := range m.Checks {
+		if !c.Passed && !infraChecks[c.Name] && (match == nil || match(c.Name)) {
+			return true
+		}
+	}
+	return false
+}
+
+func failedAny(m ModeResult, match func(string) bool) bool {
+	for _, c := range m.Checks {
+		if !c.Passed && (match == nil || match(c.Name)) {
+			return true
+		}
+	}
+	return false
+}
+
+func describeFailure(m ModeResult) string {
+	if m.Error != "" {
+		return "the grader reported: " + m.Error
+	}
+	var names []string
+	for _, c := range m.Checks {
+		if !c.Passed {
+			names = append(names, c.Name)
+		}
+	}
+	if len(names) == 0 {
+		return "it did not pass"
+	}
+	return "failing checks: " + strings.Join(names, ", ")
+}
+
+func dedupe(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}

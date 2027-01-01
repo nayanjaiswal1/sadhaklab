@@ -1,0 +1,197 @@
+package highlights
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/mindforge/backend/internal/ai"
+	"github.com/mindforge/backend/internal/jobs"
+	"github.com/nayanjaiswal1/kit/llm"
+	"github.com/nayanjaiswal1/kit/pagination"
+)
+
+var (
+	ErrAIUnavailable = errors.New("highlights: AI provider not available")
+	ErrInvalidSource = errors.New("highlights: invalid source type")
+	ErrTextTooShort  = errors.New("highlights: selected text must be at least 3 characters")
+	ErrTextTooLong   = errors.New("highlights: selected text exceeds 2000 characters")
+	ErrNoteTooLong   = errors.New("highlights: note exceeds 1000 characters")
+)
+
+const maxNoteLength = 1000
+
+type Service struct {
+	repo         *Repo
+	provider     llm.LLMProvider
+	jobsRegistry *jobs.Registry
+}
+
+func NewService(repo *Repo, provider llm.LLMProvider, jobsRegistry *jobs.Registry) *Service {
+	return &Service{repo: repo, provider: provider, jobsRegistry: jobsRegistry}
+}
+
+func (s *Service) queueCardPolish(ctx context.Context, userID, highlightID string) {
+	if err := jobs.EnqueueAnnotationCard(ctx, s.repo.pool, s.jobsRegistry, userID, highlightID); err != nil {
+		slog.WarnContext(ctx, "highlights: queue card polish", "highlight_id", highlightID, "error", err)
+	}
+}
+
+func (s *Service) Create(ctx context.Context, userID string, req CreateRequest) (Highlight, error) {
+	if err := validateRequest(req.SourceType, req.SelectedText); err != nil {
+		return Highlight{}, fmt.Errorf("highlights.Create: %w", err)
+	}
+	if req.Note != nil && len(strings.TrimSpace(*req.Note)) > maxNoteLength {
+		return Highlight{}, ErrNoteTooLong
+	}
+	textHash := computeHash(req.SelectedText, string(req.SourceType), req.SourceID)
+	h, err := s.repo.Create(ctx, userID, textHash, req)
+	if err != nil {
+		return Highlight{}, err
+	}
+	if req.SaveForRevision {
+		s.queueCardPolish(ctx, userID, h.ID)
+	}
+	return h, nil
+}
+
+func (s *Service) Explain(ctx context.Context, userID string, req ExplainRequest) (ExplainResponse, error) {
+	if err := validateRequest(req.SourceType, req.SelectedText); err != nil {
+		return ExplainResponse{}, fmt.Errorf("highlights.Explain: %w", err)
+	}
+
+	textHash := computeHash(req.SelectedText, string(req.SourceType), req.SourceID)
+
+	h, err := s.repo.Create(ctx, userID, textHash, CreateRequest{
+		SourceType:   req.SourceType,
+		SourceID:     req.SourceID,
+		SelectedText: req.SelectedText,
+	})
+	if err != nil {
+		return ExplainResponse{}, fmt.Errorf("highlights.Explain: %w", err)
+	}
+
+	existing, found, err := s.repo.GetExplanationByHash(ctx, textHash)
+	if err != nil {
+		return ExplainResponse{}, fmt.Errorf("highlights.Explain: %w", err)
+	}
+	if found {
+		if err := s.repo.IncrementServeCount(ctx, textHash); err != nil {
+			return ExplainResponse{}, fmt.Errorf("highlights.Explain: %w", err)
+		}
+		existing.ServeCount++
+		existing.FromCache = true
+		return ExplainResponse{HighlightID: h.ID, Explanation: &existing}, nil
+	}
+
+	if !s.provider.Available() {
+		return ExplainResponse{}, ErrAIUnavailable
+	}
+
+	userPrompt := buildExplainUserPrompt(req)
+
+	resp, err := s.provider.Complete(ctx, llm.CompletionRequest{
+		Feature:      "highlights.Explain",
+		SystemPrompt: ai.HighlightExplainSystemPrompt,
+		UserPrompt:   userPrompt,
+		MaxTokens:    700,
+		Temperature:  0.3,
+		JSONMode:     true,
+	})
+	if err != nil {
+		return ExplainResponse{}, fmt.Errorf("highlights: call AI: %w", err)
+	}
+
+	var parsed struct {
+		Explanation string `json:"explanation"`
+		Diagram     string `json:"diagram"`
+	}
+	if err := json.Unmarshal([]byte(resp.Content), &parsed); err != nil {
+		return ExplainResponse{}, fmt.Errorf("highlights: parse explanation: %w", err)
+	}
+
+	var diagram *string
+	if trimmed := strings.TrimSpace(parsed.Diagram); trimmed != "" {
+		diagram = &trimmed
+	}
+
+	explanation, err := s.repo.InsertExplanation(ctx, textHash, req.SelectedText, string(req.SourceType), parsed.Explanation, resp.Model, diagram)
+	if err != nil {
+		return ExplainResponse{}, fmt.Errorf("highlights.Explain: %w", err)
+	}
+	explanation.FromCache = false
+
+	return ExplainResponse{HighlightID: h.ID, Explanation: &explanation}, nil
+}
+
+func (s *Service) ToggleRevision(ctx context.Context, userID, highlightID string, save bool, note *string) (Highlight, error) {
+	if note != nil && len(strings.TrimSpace(*note)) > maxNoteLength {
+		return Highlight{}, ErrNoteTooLong
+	}
+	h, created, err := s.repo.ToggleRevision(ctx, highlightID, userID, save, note)
+	if err != nil {
+		return Highlight{}, err
+	}
+	if created {
+		s.queueCardPolish(ctx, userID, h.ID)
+	}
+	return h, nil
+}
+
+func (s *Service) List(ctx context.Context, userID string, f ListFilter, p pagination.Params) (pagination.Page[Highlight], error) {
+	if f.SourceType != nil && !validSourceType(SourceType(*f.SourceType)) {
+		return pagination.Page[Highlight]{}, ErrInvalidSource
+	}
+	return s.repo.List(ctx, userID, f, p)
+}
+
+func (s *Service) TopExplanations(ctx context.Context, limit int) ([]AnalyticsEntry, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	return s.repo.TopExplanations(ctx, limit)
+}
+
+func computeHash(text, sourceType, sourceID string) string {
+	normalized := strings.ToLower(strings.TrimSpace(text))
+	h := sha256.Sum256([]byte(normalized + "|" + sourceType + "|" + sourceID))
+	return fmt.Sprintf("%x", h)
+}
+
+func buildExplainUserPrompt(req ExplainRequest) string {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Context: this text appears in a %s.\n", sourceLabel(req.SourceType))
+	fmt.Fprintf(&sb, "\nHighlighted text:\n%s", llm.SanitizeTopic(req.SelectedText, 2000))
+	return sb.String()
+}
+
+func validateRequest(sourceType SourceType, text string) error {
+	if !validSourceType(sourceType) {
+		return ErrInvalidSource
+	}
+	trimmed := strings.TrimSpace(text)
+	if len(trimmed) < 3 {
+		return ErrTextTooShort
+	}
+	if len(trimmed) > 2000 {
+		return ErrTextTooLong
+	}
+	return nil
+}
+
+func sourceLabel(s SourceType) string {
+	switch s {
+	case SourceTypeWikiPage:
+		return "wiki article"
+	case SourceTypeLesson:
+		return "course lesson"
+	case SourceTypeProblem:
+		return "coding problem description"
+	default:
+		return "learning resource"
+	}
+}

@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import { getDayPlanAction, getPlanInboxAction } from "@/lib/server/tasks";
+import { getTodayItems } from "@/lib/server/paths";
+import { PlanDayApp } from "@/components/tasks/plan-day-app";
+import { TaskSwitch } from "@/components/tasks/task-switch";
+import { isoDateParam } from "@/lib/tasks/day-math";
+import { TimeBlockingGuide } from "@/app/(app)/plan/time-blocking-guide";
+
+export const metadata: Metadata = {
+  title: "Plan day",
+  description: "Rank what matters, then block time for it.",
+};
+
+interface PlanPageProps {
+  searchParams: Promise<{ date?: string }>;
+}
+
+function parseAnchor(date?: string): Date {
+  return date && !Number.isNaN(Date.parse(`${date}T00:00:00`))
+    ? new Date(`${date}T00:00:00`)
+    : new Date();
+}
+
+export default async function PlanPage({ searchParams }: PlanPageProps) {
+  const params = await searchParams;
+  const anchor = parseAnchor(params.date);
+  const date = isoDateParam(anchor);
+
+  const [planResult, inboxResult, pathsToday] = await Promise.all([
+    getDayPlanAction(date),
+    getPlanInboxAction(),
+    getTodayItems().catch(() => null),
+  ]);
+
+  return (
+    <div className="relative">
+      <div className="page-container">
+        <div className="mb-6 flex flex-col gap-1">
+          <h1 className="page-title">Plan day</h1>
+          <p className="page-description">Rank what matters, then block time for it.</p>
+        </div>
+        <div className="mb-6">
+          <TimeBlockingGuide />
+        </div>
+        <PlanDayApp
+          initialDate={date}
+          initialDateExplicit={Boolean(params.date)}
+          initialError={planResult.error}
+          initialInbox={inboxResult.data ?? []}
+          pathsToday={pathsToday}
+          initialPlan={planResult.data ?? { date, scheduled: [], unscheduled: [] }}
+        />
+      </div>
+      <TaskSwitch />
+    </div>
+  );
+}

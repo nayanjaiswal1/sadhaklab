@@ -1,0 +1,40 @@
+/* Native SVG stroke-draw reveal: pathLength=1 on every line/arc normalizes
+   its length to 1 regardless of actual pixel length, so a single
+   dasharray/dashoffset pair animates every element identically without
+   measuring anything in JS.
+   Per-element stagger comes from inline animationDelay in the component —
+   inert under prefers-reduced-motion (see below: animations are killed, so
+   delays never run). */
+.gridLine {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw var(--duration-slow) var(--ease-smooth) forwards;
+}
+
+.fadeIn {
+  opacity: 0;
+  animation: fade var(--duration-slow) var(--ease-smooth) forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fade {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gridLine {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .fadeIn {
+    animation: none;
+    opacity: 1;
+  }
+}

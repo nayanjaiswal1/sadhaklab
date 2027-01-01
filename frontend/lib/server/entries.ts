@@ -1,0 +1,91 @@
+import "server-only";
+
+import { apiGet } from "@/lib/server/api";
+
+export interface DiaryEntryPreview {
+  id: string;
+  entry_date: string;
+  preview: string;
+}
+
+interface DiaryHistoryPage {
+  entries: DiaryEntryPreview[];
+  next_cursor: string | null;
+}
+
+interface DiaryHistoryFilter {
+  from?: string;
+  to?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export async function getDiaryHistory(filter?: DiaryHistoryFilter): Promise<DiaryHistoryPage> {
+  const params = new URLSearchParams();
+  if (filter?.from) params.set("from", filter.from);
+  if (filter?.to) params.set("to", filter.to);
+  if (filter?.cursor) params.set("cursor", filter.cursor);
+  if (filter?.limit) params.set("limit", String(filter.limit));
+  const query = params.toString();
+  return apiGet<DiaryHistoryPage>(`/api/entries/diary${query ? `?${query}` : ""}`);
+}
+
+export interface JournalEntry {
+  id: string;
+  user_id: string;
+  entry_date: string;
+  category: string;
+  subcategory: string;
+  title: string;
+  content: string;
+  created_at: string;
+  updated_at: string;
+  source: "entry" | "task" | "note";
+  source_task_id?: string;
+}
+
+export interface CreateJournalEntryResult {
+  entry: JournalEntry;
+  similar_entries: JournalEntry[];
+}
+
+export interface MergeJournalEntriesResult {
+  entry: JournalEntry;
+  removed: JournalEntry;
+}
+
+export interface CreateJournalEntryInput {
+  entry_date?: string;
+  category: string;
+  subcategory: string;
+  title: string;
+  content: string;
+}
+
+export interface UpdateJournalEntryInput {
+  entry_date?: string;
+  category?: string;
+  subcategory?: string;
+  title?: string;
+  content?: string;
+}
+
+export interface JournalCategoryNode {
+  category: string;
+  subcategories: string[];
+}
+
+export interface StructureJournalEntryResult {
+  category: string;
+  subcategory: string;
+  title: string;
+  content: string;
+}
+
+export async function getJournalCategories(): Promise<JournalCategoryNode[]> {
+  return apiGet<JournalCategoryNode[]>("/api/entries/categories");
+}
+
+export async function getJournalEntry(id: string): Promise<JournalEntry> {
+  return apiGet<JournalEntry>(`/api/entries/${encodeURIComponent(id)}`);
+}

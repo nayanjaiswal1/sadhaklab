@@ -1,0 +1,133 @@
+@reference "tailwindcss";
+/* Auto Expand Board — Stitch design tokens, scoped under .ae so nothing
+   leaks into the app shell. The board ships its own light identity (slate +
+   blue dashboard, Material-3 blue issues view), like What Now? / Habits do.
+   Components reference these as Tailwind var classes: bg-card,
+   text-foreground, bg-(--mc-bg) … */
+
+.ae {
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+
+  /* Dashboard — aliased to design tokens (globals.css). No parallel palette:
+     structural surfaces/ink/lines follow the app theme automatically. */
+  --ae-bg: hsl(var(--background));
+  --ae-card: hsl(var(--card));
+  --ae-ink: hsl(var(--foreground));
+  --ae-text: hsl(var(--foreground));
+  --ae-body: hsl(var(--foreground) / 0.85);
+  --ae-dim: hsl(var(--muted-foreground));
+  --ae-muted: hsl(var(--muted-foreground));
+  --ae-faint: hsl(var(--muted-foreground) / 0.7);
+  --ae-line-strong: hsl(var(--border));
+  --ae-line: hsl(var(--border));
+  --ae-soft: hsl(var(--muted));
+  --ae-hover: hsl(var(--accent));
+  --ae-brand: hsl(var(--primary));
+  --ae-brand-hover: hsl(var(--primary));
+  --ae-brand-500: hsl(var(--primary));
+  --ae-brand-300: hsl(var(--primary) / 0.5);
+  --ae-brand-200: hsl(var(--primary) / 0.3);
+  --ae-brand-100: hsl(var(--primary) / 0.15);
+  --ae-brand-soft: hsl(var(--primary) / 0.1);
+  --ae-danger: hsl(var(--destructive));
+  --ae-danger-soft: hsl(var(--destructive) / 0.7);
+  --ae-success: hsl(var(--success));
+
+  /* Issues — aliased to design tokens. Tones below (data-tone/data-mtone)
+     are categorical status tints, same role as --habit-* / --note-* in globals. */
+  --m-primary: hsl(var(--primary));
+  --m-primary-container: hsl(var(--primary));
+  --m-on-primary-container: hsl(var(--primary-foreground));
+  --m-primary-fixed: hsl(var(--primary) / 0.15);
+  --m-on-primary-fixed: hsl(var(--primary));
+  --m-secondary: hsl(var(--ai));
+  --m-secondary-fixed: hsl(var(--ai) / 0.15);
+  --m-on-secondary-fixed: hsl(var(--ai));
+  --m-tertiary: hsl(var(--success));
+  --m-tertiary-fixed: hsl(var(--success) / 0.15);
+  --m-on-tertiary-fixed: hsl(var(--success));
+  --m-error: hsl(var(--destructive));
+  --m-error-container: hsl(var(--destructive) / 0.12);
+  --m-on-error-container: hsl(var(--destructive));
+  --m-surface: hsl(var(--background));
+  --m-sc-lowest: hsl(var(--card));
+  --m-sc-low: hsl(var(--muted));
+  --m-sc: hsl(var(--muted));
+  --m-sc-high: hsl(var(--muted));
+  --m-sc-highest: hsl(var(--accent));
+  --m-on-surface: hsl(var(--foreground));
+  --m-on-surface-variant: hsl(var(--muted-foreground));
+  --m-outline: hsl(var(--border));
+  --m-outline-variant: hsl(var(--border));
+  --m-inverse-surface: hsl(var(--terminal-chrome));
+  --m-shadow: var(--shadow-card);
+
+  background: var(--ae-bg);
+  color: var(--ae-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ae ::selection {
+  background: hsl(var(--primary) / 0.15);
+  color: hsl(var(--primary));
+}
+
+/* Scrollbar: single definition lives in globals.css:407-417 — no scoped duplicate. */
+
+.ae-mono { font-family: var(--font-mono), ui-monospace, monospace; }
+
+/* ── Dashboard tones — categorical status tints (same role as --habit-* /
+   --note-* in globals.css). Expressed as color-mix over design tokens so
+   they follow light/dark automatically. ─────────────────────────── */
+
+.ae [data-tone="blue"]    { --t-50:hsl(var(--primary) / 0.08); --t-100:hsl(var(--primary) / 0.12); --t-200:hsl(var(--primary) / 0.25); --t-300:hsl(var(--primary) / 0.4); --t-dot:hsl(var(--primary)); --t-500:hsl(var(--primary)); --t-600:hsl(var(--primary)); --t-sub:hsl(var(--primary)); --t-700:hsl(var(--primary)); --t-900:hsl(var(--foreground)); }
+.ae [data-tone="emerald"] { --t-50:hsl(var(--success) / 0.08); --t-100:hsl(var(--success) / 0.12); --t-200:hsl(var(--success) / 0.25); --t-300:hsl(var(--success) / 0.4); --t-dot:hsl(var(--success)); --t-500:hsl(var(--success)); --t-600:hsl(var(--success)); --t-sub:hsl(var(--success)); --t-700:hsl(var(--success)); --t-900:hsl(var(--foreground)); }
+.ae [data-tone="purple"]  { --t-50:hsl(var(--ai) / 0.08); --t-100:hsl(var(--ai) / 0.12); --t-200:hsl(var(--ai) / 0.25); --t-300:hsl(var(--ai) / 0.4); --t-dot:hsl(var(--ai)); --t-500:hsl(var(--ai)); --t-600:hsl(var(--ai)); --t-700:hsl(var(--ai)); --t-900:hsl(var(--foreground)); --t-sub:hsl(var(--ai)); }
+.ae [data-tone="rose"]    { --t-50:hsl(var(--destructive) / 0.08); --t-100:hsl(var(--destructive) / 0.12); --t-200:hsl(var(--destructive) / 0.25); --t-300:hsl(var(--destructive) / 0.4); --t-dot:hsl(var(--destructive)); --t-500:hsl(var(--destructive)); --t-600:hsl(var(--destructive)); --t-sub:hsl(var(--destructive)); --t-700:hsl(var(--destructive)); --t-900:hsl(var(--foreground)); }
+.ae [data-tone="amber"]   { --t-50:hsl(var(--warning) / 0.08); --t-100:hsl(var(--warning) / 0.12); --t-200:hsl(var(--warning) / 0.25); --t-300:hsl(var(--warning) / 0.4); --t-dot:hsl(var(--warning)); --t-500:hsl(var(--warning)); --t-600:hsl(var(--warning)); --t-sub:hsl(var(--warning)); --t-700:hsl(var(--warning)); --t-900:hsl(var(--foreground)); }
+.ae [data-tone="slate"]   { --t-50:hsl(var(--muted)); --t-100:hsl(var(--muted)); --t-200:hsl(var(--border)); --t-300:hsl(var(--border)); --t-dot:hsl(var(--muted-foreground)); --t-500:hsl(var(--muted-foreground)); --t-600:hsl(var(--muted-foreground)); --t-sub:hsl(var(--muted-foreground)); --t-700:hsl(var(--foreground)); --t-900:hsl(var(--foreground)); }
+
+/* ── Issues tones (labels, avatars, progress) ──────────────────────────── */
+
+.ae [data-mtone="primary"]        { --mc:var(--m-primary);           --mc-bg:var(--m-sc-high);          --mc-fg:var(--m-primary);            --av-bg:var(--m-primary);   --av-fg:#fff; }
+.ae [data-mtone="primary-soft"]   { --mc:var(--m-primary);           --mc-bg:var(--m-sc-high);          --mc-fg:var(--m-primary);            --av-bg:var(--m-sc-high);   --av-fg:var(--m-primary); }
+.ae [data-mtone="secondary"]      { --mc:var(--m-secondary);         --mc-bg:var(--m-secondary-fixed);  --mc-fg:var(--m-on-secondary-fixed);  --av-bg:var(--m-secondary); --av-fg:#fff; }
+.ae [data-mtone="secondary-soft"] { --mc:var(--m-secondary);         --mc-bg:var(--m-sc-high);          --mc-fg:var(--m-secondary);          --av-bg:var(--m-sc-high);   --av-fg:var(--m-secondary); }
+.ae [data-mtone="tertiary"]       { --mc:var(--m-tertiary);          --mc-bg:var(--m-tertiary-fixed);   --mc-fg:var(--m-on-tertiary-fixed);  --av-bg:var(--m-tertiary);  --av-fg:#fff; }
+.ae [data-mtone="error"]          { --mc:var(--m-error);             --mc-bg:var(--m-error-container);  --mc-fg:var(--m-error);              --av-bg:var(--m-error);     --av-fg:#fff; }
+.ae [data-mtone="error-strong"]   { --mc:var(--m-error);             --mc-bg:var(--m-error-container);  --mc-fg:var(--m-on-error-container); --av-bg:var(--m-error);     --av-fg:#fff; }
+.ae [data-mtone="neutral"]        { --mc:var(--m-on-surface-variant); --mc-bg:var(--m-sc-high);         --mc-fg:var(--m-on-surface);         --av-bg:var(--m-sc);        --av-fg:var(--m-on-surface-variant); }
+.ae [data-mtone="muted"]          { --mc:var(--m-on-surface-variant); --mc-bg:var(--m-sc-highest);      --mc-fg:var(--m-on-surface-variant); --av-bg:var(--m-sc);        --av-fg:var(--m-on-surface-variant); }
+.ae [data-mtone="outline"]        { --mc:var(--m-outline);           --mc-bg:var(--m-sc-highest);       --mc-fg:var(--m-outline);            --av-bg:var(--m-sc);        --av-fg:var(--m-outline); }
+
+/* ── Markdown preview (issue drawer) — reuses the global prose system. ── */
+
+.ae-md { @apply text-xs; }
+.ae-md code { font-family: var(--font-mono), ui-monospace, monospace; }
+.ae-md pre { background: hsl(var(--terminal-chrome)); color: hsl(var(--terminal-foreground)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ae *, .ae *::before, .ae *::after { transition: none !important; animation: none !important; }
+}
+
+/* ── Type scale — maps to Tailwind text tokens (no px duplicates). ── */
+
+.ae .m-headline-xl { @apply text-xl font-semibold tracking-tight leading-8; }
+.ae .m-headline-lg { @apply text-lg font-semibold tracking-tight leading-7; }
+.ae .m-headline-md { @apply text-base font-semibold tracking-tight leading-6; }
+.ae .m-headline-sm { @apply text-sm font-semibold leading-5; }
+.ae .m-body-sm { @apply text-[13px] leading-[18px]; }
+.ae .m-label-md { @apply font-mono text-xs leading-4 font-medium tracking-tight; }
+.ae .m-label-sm { @apply font-mono text-xs leading-[14px] font-medium; }
+.ae .m-shadow { box-shadow: var(--m-shadow); }
+
+/* Issue drawer (native <dialog>) backdrop — token-based scrim. */
+.ae-drawer::backdrop { background: color-mix(in oklab, hsl(var(--foreground)) 40%, transparent); backdrop-filter: blur(2px); }
+
+/* The app's base layer gives every <p> leading-7 + text-foreground; Stitch
+   relies on Tailwind preflight (inherit). Same layer, higher specificity,
+   so utility classes still win. */
+@layer base {
+  .ae p { --tw-leading: initial; line-height: inherit; color: inherit; }
+}

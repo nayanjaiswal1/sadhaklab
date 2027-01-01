@@ -1,0 +1,39 @@
+import "server-only";
+
+import { apiGet } from "@/lib/server/api";
+
+interface UsageStatus {
+  feature_key: string;
+  used: number;
+  limit: number;
+  period: string;
+}
+
+interface MyUsage {
+  tier_id: string;
+  tier_name: string;
+  usage: UsageStatus[];
+}
+
+export async function getMyUsage(): Promise<MyUsage> {
+  try {
+    return await apiGet<MyUsage>("/api/me/usage");
+  } catch {
+    return { tier_id: "", tier_name: "", usage: [] };
+  }
+}
+
+export interface PlanLimit {
+  tier_id: string;
+  feature_key: string;
+  kind: "gate" | "quota" | "unlimited";
+  bool_value?: boolean;
+  numeric_value?: number;
+  period?: string;
+  updated_at: string;
+}
+
+export async function getAdminPlanLimits(tierId: string): Promise<PlanLimit[]> {
+  const { limits } = await apiGet<{ limits: PlanLimit[] }>(`/api/admin/plan-limits/${tierId}`);
+  return limits;
+}

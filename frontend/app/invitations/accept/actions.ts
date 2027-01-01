@@ -1,0 +1,16 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { apiAction } from "@/lib/server/api";
+import type { ActionResult } from "@/lib/server/api";
+import ROUTES from "@/lib/routes";
+
+export async function acceptGroupInvitationAction(token: string): Promise<ActionResult> {
+  const result = await apiAction("POST", "/api/invitations/accept", { token });
+  if (result.error) return result;
+  redirect(ROUTES.ORG_SELECT);
+}
+
+export async function declineGroupInvitationAction(token: string): Promise<ActionResult> {
+  return apiAction("POST", "/api/invitations/decline", { token });
+}

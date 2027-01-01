@@ -1,0 +1,46 @@
+package workspace
+
+import (
+	"net/http"
+
+	"github.com/nayanjaiswal1/kit/httputil"
+)
+
+func (h *Handler) GetBrief(w http.ResponseWriter, r *http.Request) {
+	pc, ok := projectCtxOr500(w, r)
+	if !ok {
+		return
+	}
+	view, err := h.service.GetBrief(r.Context(), pc)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, view)
+}
+
+func (h *Handler) CreateBriefPage(w http.ResponseWriter, r *http.Request) {
+	pc, ok := projectCtxOr500(w, r)
+	if !ok {
+		return
+	}
+	view, err := h.service.CreateBriefPage(r.Context(), pc)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusCreated, view)
+}
+
+func (h *Handler) ApproveBrief(w http.ResponseWriter, r *http.Request) {
+	pc, ok := projectCtxOr500(w, r)
+	if !ok {
+		return
+	}
+	view, err := h.service.ApproveBrief(r.Context(), pc)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, view)
+}

@@ -1,0 +1,102 @@
+"use client"
+
+import { CheckCircle2, XCircle, AlertCircle } from "lucide-react"
+import { IconMessage } from "@nayanjaiswal1/kit/ui/icon-message"
+import type { LabRunResult, LabSubmitResult, LabTask } from "@/lib/labs"
+
+interface SandboxTestsPanelProps {
+  tasks: LabTask[]
+  runResult: LabRunResult | null
+  submitResult: LabSubmitResult | null
+  error: string | null
+}
+
+export function SandboxTestsPanel({ tasks, runResult, submitResult, error }: SandboxTestsPanelProps) {
+  const titleFor = (taskId: string) =>
+    tasks.find((t) => t.task_id === taskId)?.title ?? taskId
+
+  if (!runResult && !submitResult && !error) {
+    return (
+      <div className="empty-state h-full">
+        <p className="text-sm text-muted-foreground">
+          Run your sample tests or submit for grading. Results appear here.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      {error && (
+        <IconMessage icon={AlertCircle} role="alert" tone="destructive">
+          {error}
+        </IconMessage>
+      )}
+
+      {submitResult && (
+        <section aria-label="Submission results" className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <h4>Submission</h4>
+            <span className="text-xs text-muted-foreground">
+              Score: {submitResult.score}
+            </span>
+            {submitResult.session_completed && (
+              <span className="flex items-center gap-1 text-xs font-medium text-success">
+                <CheckCircle2 aria-hidden className="h-3.5 w-3.5" />
+                Completed
+              </span>
+            )}
+          </div>
+          <ul className="flex flex-col gap-1">
+            {submitResult.results.map((r) => (
+              <li className="flex items-start gap-2 text-sm" key={r.task_id}>
+                {r.passed ? (
+                  <CheckCircle2 aria-hidden className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                ) : (
+                  <XCircle aria-hidden className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <span className={r.passed ? "text-foreground" : "text-destructive"}>
+                    {titleFor(r.task_id)}
+                  </span>
+                  {!r.passed && (r.stdout || r.stderr) && (
+                    <pre className="text-xs text-muted-foreground font-mono whitespace-pre-wrap break-words">
+                      {[r.stdout, r.stderr].filter(Boolean).join("\n")}
+                    </pre>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {runResult && (
+        <section aria-label="Run output" className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <h4>Run output</h4>
+            <span
+              className={
+                runResult.exit_code === 0
+                  ? "text-xs font-medium text-success"
+                  : "text-xs font-medium text-destructive"
+              }
+            >
+              exit {runResult.exit_code}
+            </span>
+          </div>
+          {(runResult.stdout || runResult.stderr) ? (
+            <pre className="rounded-md bg-muted p-3 text-xs font-mono whitespace-pre-wrap break-words overflow-x-auto">
+              {runResult.stdout}
+              {runResult.stderr && (
+                <span className="text-destructive">{runResult.stderr}</span>
+              )}
+            </pre>
+          ) : (
+            <p className="text-xs text-muted-foreground">No output.</p>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

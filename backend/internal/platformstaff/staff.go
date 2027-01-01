@@ -1,0 +1,188 @@
+package platformstaff
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/mindforge/backend/internal/auth"
+	apimiddleware "github.com/mindforge/backend/internal/middleware"
+	"github.com/mindforge/backend/internal/platformaudit"
+	"github.com/nayanjaiswal1/kit/httputil"
+)
+
+const (
+	actionPromoted = "platform_admin.promoted"
+	actionDemoted  = "platform_admin.demoted"
+	actionOwnerOff = "platform_owner.demoted"
+)
+
+var (
+	ErrNotFound        = errors.New("user not found")
+	ErrSelf            = errors.New("cannot change your own platform role")
+	ErrOwner           = errors.New("cannot demote the last platform owner")
+	ErrNotActive       = errors.New("user is not active")
+	ErrEmailUnverified = errors.New("user has not verified their email")
+)
+
+var writeDomainError = httputil.DomainErrorWriter(map[error]httputil.ErrSpec{
+	ErrNotFound:        {Status: http.StatusNotFound, Message: "User not found."},
+	ErrSelf:            {Status: http.StatusForbidden, Message: "You cannot change your own platform role."},
+	ErrOwner:           {Status: http.StatusConflict, Message: "The platform needs at least one other active owner first."},
+	ErrNotActive:       {Status: http.StatusConflict, Message: "That account is not active."},
+	ErrEmailUnverified: {Status: http.StatusConflict, Message: "That user must verify their email before becoming a platform admin."},
+}, "Something went wrong.")
+
+type Member struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	PlatformRole string `json:"platform_role"`
+}
+
+type Router struct {
+	pool *pgxpool.Pool
+}
+
+func New(pool *pgxpool.Pool) *Router { return &Router{pool: pool} }
+
+func (rt *Router) RegisterPlatformRoutes(r chi.Router) {
+	r.Route("/api/admin/platform/staff", func(r chi.Router) {
+		r.Use(apimiddleware.RequirePlatformRole(rt.pool, apimiddleware.PlatformRoleSuperAdmin))
+		r.Get("/", rt.list)
+		r.Put("/{userID}", rt.setRole)
+	})
+}
+
+func (rt *Router) list(w http.ResponseWriter, r *http.Request) {
+	rows, err := rt.pool.Query(r.Context(),
+		`SELECT id, name, email, platform_role FROM users
+		  WHERE platform_role IN ('platform_admin', 'super_admin')
+		  ORDER BY (platform_role = 'super_admin') DESC, name, id`)
+	if err != nil {
+		writeDomainError(w, fmt.Errorf("platformstaff: list: %w", err))
+		return
+	}
+	staff, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Member])
+	if err != nil {
+		writeDomainError(w, fmt.Errorf("platformstaff: list scan: %w", err))
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"items": staff})
+}
+
+func (rt *Router) setRole(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.GetClaims(r.Context())
+	if !ok {
+		httputil.WriteError(w, http.StatusUnauthorized, "Authentication required.")
+		return
+	}
+	targetID := chi.URLParam(r, "userID")
+	if _, err := uuid.Parse(targetID); err != nil {
+		writeDomainError(w, ErrNotFound)
+		return
+	}
+	var req struct {
+		Role string `json:"role"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	if req.Role != apimiddleware.PlatformRoleAdmin && req.Role != apimiddleware.PlatformRoleUser {
+		httputil.WriteFieldErrors(w, http.StatusUnprocessableEntity, map[string]string{"role": "Role must be platform_admin or user."})
+		return
+	}
+	m, err := rt.SetRole(r.Context(), claims.UserID, targetID, req.Role)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, m)
+}
+
+func (rt *Router) SetRole(ctx context.Context, actorID, targetID, role string) (*Member, error) {
+	if actorID == targetID {
+		return nil, ErrSelf
+	}
+	tx, err := rt.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("platformstaff: begin: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+
+	rows, err := tx.Query(ctx,
+		`SELECT id::text FROM users WHERE platform_role = 'super_admin' AND status = 'active' ORDER BY id FOR UPDATE`)
+	if err != nil {
+		return nil, fmt.Errorf("platformstaff: lock owners: %w", err)
+	}
+	owners, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("platformstaff: lock owners: %w", err)
+	}
+
+	var (
+		m        Member
+		status   string
+		verified bool
+	)
+	err = tx.QueryRow(ctx,
+		`SELECT id, name, email, platform_role, status, email_verified FROM users WHERE id = $1 FOR UPDATE`, targetID,
+	).Scan(&m.ID, &m.Name, &m.Email, &m.PlatformRole, &status, &verified)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("platformstaff: lock user: %w", err)
+	}
+	if m.PlatformRole == apimiddleware.PlatformRoleSuperAdmin {
+		others := 0
+		for _, id := range owners {
+			if id != m.ID {
+				others++
+			}
+		}
+		if others == 0 {
+			return nil, ErrOwner
+		}
+	}
+	switch {
+	case status != "active" && m.PlatformRole != apimiddleware.PlatformRoleSuperAdmin:
+		return nil, ErrNotActive
+	case role == apimiddleware.PlatformRoleAdmin && !verified:
+		return nil, ErrEmailUnverified
+	}
+
+	if m.PlatformRole != role {
+		action := actionPromoted
+		switch {
+		case m.PlatformRole == apimiddleware.PlatformRoleSuperAdmin:
+			action = actionOwnerOff
+		case role == apimiddleware.PlatformRoleUser:
+			action = actionDemoted
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE users SET platform_role = $2, session_version = session_version + 1, updated_at = now() WHERE id = $1`,
+			targetID, role,
+		); err != nil {
+			return nil, fmt.Errorf("platformstaff: update role: %w", err)
+		}
+		if err := platformaudit.Record(ctx, tx, platformaudit.Entry{
+			ActorID: actorID, Action: action,
+			TargetType: platformaudit.TargetUser, TargetID: targetID,
+			Before: map[string]string{"platform_role": m.PlatformRole}, After: map[string]string{"platform_role": role},
+		}); err != nil {
+			return nil, fmt.Errorf("platformstaff: audit: %w", err)
+		}
+		m.PlatformRole = role
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("platformstaff: commit: %w", err)
+	}
+	return &m, nil
+}

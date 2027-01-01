@@ -1,0 +1,123 @@
+package mistakes
+
+import (
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/knowledge"
+	"github.com/nayanjaiswal1/kit/httputil"
+)
+
+type Handler struct {
+	repo *Repo
+	svc  *Service
+}
+
+func NewHandler(repo *Repo, svc *Service) *Handler {
+	return &Handler{repo: repo, svc: svc}
+}
+
+var domainErrors = map[error]httputil.ErrSpec{
+	ErrNotFound: {Status: http.StatusNotFound, Message: "Not found."},
+}
+
+var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+
+func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	f := ListFilter{}
+	q := r.URL.Query()
+	if v := q.Get("category"); v != "" {
+		f.Category = &v
+	}
+	if v := q.Get("context_tag"); v != "" {
+		f.ContextTag = &v
+	}
+	if v := q.Get("path_id"); v != "" {
+		f.PathID = &v
+	}
+	if v := q.Get("topic_tag"); v != "" {
+		f.TopicTag = &v
+	}
+	if v := q.Get("from"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			f.From = &t
+		}
+	}
+	if v := q.Get("to"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			f.To = &t
+		}
+	}
+	if v := q.Get("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			f.Limit = n
+		}
+	}
+
+	entries, err := h.repo.List(r.Context(), claims.UserID, f)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"entries": entries})
+}
+
+func (h *Handler) HandleCreate(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	var req LogRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+
+	fields := map[string]string{}
+	if category, err := NormalizeCategory(req.Category); err != nil {
+		fields["category"] = err.Error()
+	} else {
+		req.Category = category
+	}
+	if !knowledge.ValidErrType(req.ErrType) {
+		fields["err_type"] = "err_type is not a known error class."
+	}
+	if req.SubTopic == "" {
+		fields["sub_topic"] = "sub_topic is required."
+	}
+	if req.OriginalText == "" {
+		fields["original_text"] = "original_text is required."
+	}
+	if req.CorrectedText == "" {
+		fields["corrected_text"] = "corrected_text is required."
+	}
+	if len(fields) > 0 {
+		httputil.WriteFieldErrors(w, http.StatusUnprocessableEntity, fields)
+		return
+	}
+
+	entry, err := h.svc.LogMistake(r.Context(), claims.UserID, req)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusCreated, entry)
+}
+
+func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	summary, err := h.repo.Summary(r.Context(), claims.UserID, ListFilter{})
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"categories": summary})
+}

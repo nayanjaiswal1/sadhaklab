@@ -1,0 +1,8 @@
+apiVersion: v2
+name: mindforge
+description: >-
+  MindForge platform (backend, labproxy, frontend, redis, minio, piston,
+  gateway)
+type: application
+version: 0.12.0
+appVersion: 0.12.0

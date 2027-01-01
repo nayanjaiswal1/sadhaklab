@@ -1,0 +1,140 @@
+"use client";
+
+import { BarChart3 } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { callTreeAt, isRecursive } from "@/lib/algo-visualizer/core/call-stack";
+import {
+  classifyStructure,
+  type StructureKind,
+} from "@/lib/algo-visualizer/core/narrate";
+import {
+  arrayLocals,
+  detectPointers,
+  type PointerInfo,
+  type PrimitiveArrayValue,
+} from "@/lib/algo-visualizer/core/pointer-detect";
+import type { Step } from "@/lib/algo-visualizer/core/types";
+import { ArraySection } from "./array-chart";
+import { CallStackView } from "./call-stack-view";
+import { StructureView } from "./structure-view";
+
+interface LivePreviewPanelProps {
+  steps: Step[];
+  stepIndex: number;
+  locals: Record<string, unknown>;
+  prevLocals: Record<string, unknown> | undefined;
+  pointerNames: readonly string[];
+  phase: string;
+  caption: string;
+  footer?: ReactNode;
+}
+
+export function LivePreviewPanel({
+  steps,
+  stepIndex,
+  locals,
+  prevLocals,
+  pointerNames,
+  phase,
+  caption,
+  footer,
+}: LivePreviewPanelProps) {
+  const colorMap = useMemo(() => {
+    const map = new Map<string, PointerInfo["color"]>();
+    for (let i = 0; i < stepIndex; i++) {
+      detectPointers(steps[i]?.locals ?? {}, pointerNames, map);
+    }
+    return map;
+  }, [steps, stepIndex, pointerNames]);
+  const arrays = arrayLocals(locals);
+  const recursive = useMemo(() => isRecursive(steps), [steps]);
+  const calls = useMemo(
+    () => (recursive ? callTreeAt(steps, stepIndex) : []),
+    [recursive, steps, stepIndex],
+  );
+
+  const kinds = useMemo(() => {
+    const names = new Set<string>();
+    for (const step of steps) {
+      for (const [name] of arrayLocals(step.locals)) names.add(name);
+    }
+    const map = new Map<string, StructureKind>();
+    for (const name of names) map.set(name, classifyStructure(steps, name));
+    return map;
+  }, [steps]);
+
+  if (arrays.length === 0 && !recursive) {
+    return (
+      <div className="live-preview-card flex h-full flex-col gap-3 p-4">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+          <BarChart3 aria-hidden className="h-8 w-8" />
+          <p className="text-sm font-medium text-foreground">
+            {steps.length > 0 && kinds.size === 0 ? "No list or array to draw" : "Press play to start"}
+          </p>
+          <p className="max-w-xs text-xs">
+            {steps.length > 0 && kinds.size === 0
+              ? "This code makes no list or array, so there is nothing to chart. Its output is in the console."
+              : "Lists and arrays appear here as bars, stacks or queues once the code creates one."}
+          </p>
+        </div>
+        {footer && <div className="border-t border-border pt-3">{footer}</div>}
+      </div>
+    );
+  }
+
+  const pointers = detectPointers(locals, pointerNames, new Map(colorMap));
+  const prevArrays = prevLocals
+    ? new Map(arrayLocals(prevLocals))
+    : new Map<string, PrimitiveArrayValue[]>();
+
+  return (
+    <div className="live-preview-card flex h-full flex-col gap-3 p-4">
+      <div className="flex-between">
+        <div className="flex items-center gap-2 section-label text-muted-foreground">
+          Live preview
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-pill bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
+            {phase}
+          </span>
+          <span className="font-mono text-xs text-muted-foreground">
+            Step {stepIndex + 1} / {steps.length}
+          </span>
+        </div>
+      </div>
+
+      <p className="border-l-2 border-primary pl-3 text-sm leading-snug text-foreground">
+        {caption}
+      </p>
+
+      <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/60 overflow-auto">
+        {recursive && (
+          <section className="py-3 first:pt-0">
+            <CallStackView nodes={calls} />
+          </section>
+        )}
+        {arrays.map(([name, values]) => {
+          const kind = kinds.get(name) ?? "array";
+          return (
+            <section
+              className="flex flex-1 flex-col py-3 first:pt-0 last:pb-0"
+              key={name}
+            >
+              {kind === "array" ? (
+                <ArraySection
+                  name={name}
+                  pointers={pointers}
+                  prevValues={prevArrays.get(name)}
+                  values={values}
+                />
+              ) : (
+                <StructureView kind={kind} name={name} values={values} />
+              )}
+            </section>
+          );
+        })}
+      </div>
+      {footer && <div className="border-t border-border pt-3">{footer}</div>}
+    </div>
+  );
+}

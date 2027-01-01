@@ -1,0 +1,132 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { apiAction } from "@/lib/server/api";
+import ROUTES from "@/lib/routes";
+import { formString } from "@nayanjaiswal1/kit/lib/form-data";
+
+export interface SaveStepState {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+async function patchOnboarding(
+  orgId: string,
+  data: Record<string, unknown>,
+): Promise<{ ok: boolean; error?: string }> {
+  const result = await apiAction("PATCH", `/api/orgs/${orgId}/onboarding`, data);
+  if (!result.ok) {
+    return { ok: false, error: result.error ?? "Something went wrong. Please try again." };
+  }
+  return { ok: true };
+}
+
+export async function saveStep1Action(
+  _prev: SaveStepState,
+  formData: FormData,
+): Promise<SaveStepState> {
+  const orgId = formString(formData, "org_id").trim();
+  const name = formString(formData, "name").trim();
+  const slug = formString(formData, "slug").trim();
+  const description = formString(formData, "description").trim();
+
+  if (!orgId) return { error: "Organization ID is missing." };
+  if (name.length < 2 || name.length > 100) {
+    return { fieldErrors: { name: "Name must be between 2 and 100 characters." } };
+  }
+
+  const result = await patchOnboarding(orgId, {
+    step: 1,
+    name,
+    slug: slug || undefined,
+    description: description || null,
+  });
+
+  if (!result.ok) return { error: result.error };
+  redirect(ROUTES.orgSetup(orgId, 2));
+}
+
+export async function saveStep2Action(
+  _prev: SaveStepState,
+  formData: FormData,
+): Promise<SaveStepState> {
+  const orgId = formString(formData, "org_id").trim();
+  const allowedDomains = formString(formData, "allowed_domains")
+    .split(",")
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const ssoEnabled = formData.get("sso_enabled") === "true";
+
+  if (!orgId) return { error: "Organization ID is missing." };
+
+  const result = await patchOnboarding(orgId, {
+    step: 2,
+    allowed_domains: allowedDomains,
+    sso_enabled: ssoEnabled,
+  });
+
+  if (!result.ok) return { error: result.error };
+  redirect(ROUTES.orgSetup(orgId, 3));
+}
+
+export async function saveStep3Action(
+  _prev: SaveStepState,
+  formData: FormData,
+): Promise<SaveStepState> {
+  const orgId = formString(formData, "org_id").trim();
+  const seatLimitRaw = formString(formData, "seat_limit").trim();
+
+  if (!orgId) return { error: "Organization ID is missing." };
+
+  const seatLimit = seatLimitRaw ? parseInt(seatLimitRaw, 10) : null;
+  if (seatLimit !== null && (isNaN(seatLimit) || seatLimit < 1)) {
+    return { fieldErrors: { seat_limit: "Seat limit must be a positive number." } };
+  }
+
+  const result = await patchOnboarding(orgId, {
+    step: 3,
+    seat_limit: seatLimit,
+  });
+
+  if (!result.ok) return { error: result.error };
+  redirect(ROUTES.orgSetup(orgId, 4));
+}
+
+export async function saveStep4Action(
+  _prev: SaveStepState,
+  formData: FormData,
+): Promise<SaveStepState> {
+  const orgId = formString(formData, "org_id").trim();
+  if (!orgId) return { error: "Organization ID is missing." };
+
+  const invites: { email: string; role: string }[] = [];
+  let i = 0;
+  while (formData.has(`invite_email_${i}`)) {
+    const email = formString(formData, `invite_email_${i}`).trim();
+    const role = formString(formData, `invite_role_${i}`) || "learner";
+    if (email) invites.push({ email, role });
+    i++;
+  }
+
+  const errors: string[] = [];
+  for (const invite of invites) {
+    const result = await apiAction("POST", `/api/orgs/${orgId}/invites`, invite);
+    if (!result.ok) {
+      errors.push(`${invite.email}: ${result.error ?? "failed"}`);
+    }
+  }
+
+  if (errors.length > 0) {
+    return { error: `Some invites could not be sent: ${errors.join("; ")}` };
+  }
+
+  const result = await patchOnboarding(orgId, { step: 4 });
+  if (!result.ok) return { error: result.error };
+
+  const activated = await apiAction("POST", `/api/orgs/${orgId}/activate`, {});
+  if (!activated.ok && activated.status !== 409) {
+    return { error: activated.error ?? "Could not activate the organization. Please try again." };
+  }
+
+  redirect(ROUTES.ORG_SETTINGS);
+}

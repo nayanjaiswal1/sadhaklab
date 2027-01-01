@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(backend/db/fixtures/lab-blocks.generated.sql)",
+      "Read(lab-images/**/*.tar)",
+      "Read(frontend/public/monaco-vs/**)",
+      "Read(frontend/public/**/*.png)",
+      "Read(frontend/public/**/*.wasm)",
+      "Read(**/bun.lock)",
+      "Read(**/package-lock.json)",
+      "Read(**/go.sum)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/post-edit.sh",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

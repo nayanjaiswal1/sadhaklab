@@ -1,0 +1,65 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { Moon } from "lucide-react";
+import { Skeleton } from "@nayanjaiswal1/kit/ui/skeleton";
+import { latestMetadataEntry, latestSleepTimes, sleepSeriesForMonth, type MetadataByKey } from "@/lib/habits/summaries";
+import type { Habit } from "@/lib/server/habits";
+
+const SleepQualityChartInner = dynamic(() => import("@/components/habits/sleep-quality-chart-inner"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[220px] w-full" />,
+});
+
+interface SleepQualityCardProps {
+  habits: Habit[];
+  month: string;
+  today: string;
+  metadata: MetadataByKey;
+}
+
+export function SleepQualityCard({ habits, month, today, metadata }: SleepQualityCardProps) {
+  const habit = habits.find((h) => h.type === "sleep");
+  if (!habit) return null;
+
+  const points = sleepSeriesForMonth(habit, month, metadata, today);
+  const times = latestSleepTimes(habit, month, metadata, today);
+  const hasData = points.some((p) => p.hours !== null);
+  const latestEntry = latestMetadataEntry(habit, month, metadata, today);
+  const wakes = typeof latestEntry?.night_wakes === "number" ? latestEntry.night_wakes : null;
+
+  return (
+    <section className="rounded-lg border border-border p-6">
+      <h2 className="subsection-title mb-4">
+        Sleep
+      </h2>
+      {hasData ? (
+        <>
+          <SleepQualityChartInner points={points} />
+          {times && (
+            <div className="mt-4 flex-between border-t border-border px-2 pt-4">
+              <div className="flex flex-col">
+                <span className="section-label text-primary">Sleep Start</span>
+                <span className="text-sm">{times.sleptAt}</span>
+              </div>
+              <div className="flex flex-col text-end">
+                <span className="section-label text-primary">Wake Up</span>
+                <span className="text-sm">{times.wokeUp}</span>
+              </div>
+            </div>
+          )}
+          {wakes !== null && (
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/30 px-2 py-1 text-xs text-muted-foreground">
+              <Moon aria-hidden className="size-3" />
+              {wakes} {wakes === 1 ? "wake" : "wakes"} last night
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="empty-state py-8">
+          <p className="text-sm text-muted-foreground">Click {habit.name} on the grid to log tonight&apos;s sleep.</p>
+        </div>
+      )}
+    </section>
+  );
+}

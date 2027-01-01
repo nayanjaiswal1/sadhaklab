@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+
+import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
+import { Badge } from "@nayanjaiswal1/kit/ui/badge";
+import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
+import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
+import { orgStatusLabel, orgStatusVariant, type PlatformOrgSummary } from "@/lib/platform-orgs";
+import ROUTES from "@/lib/routes";
+import { formatDate } from "@/lib/tickets/format";
+import { useInfinitePage } from "@/lib/use-infinite-page";
+import { loadMorePlatformOrgsAction } from "./actions";
+
+interface OrgsTableProps {
+  page: Page<PlatformOrgSummary>;
+  query: string;
+}
+
+export function OrgsTable({ page, query }: OrgsTableProps) {
+  const { items, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
+    loadMorePlatformOrgsAction(query, cursor),
+  );
+
+  return (
+    <>
+      <ResponsiveTable>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
+              <th className="pb-2 pe-6 font-medium">Organization</th>
+              <th className="pb-2 pe-6 font-medium">Plan</th>
+              <th className="pb-2 pe-6 text-end font-medium">Members</th>
+              <th className="pb-2 pe-6 font-medium">Created</th>
+              <th className="pb-2 font-medium">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((org) => (
+              <tr className="whitespace-nowrap border-b border-border last:border-0 hover:bg-muted/50" key={org.id}>
+                <td className="min-w-0 py-3 pe-6">
+                  <Link className="font-medium hover:underline" href={ROUTES.platformOrg(org.id)}>
+                    {org.name}
+                  </Link>
+                  <span className="ms-2 break-all font-mono text-xs text-muted-foreground">{org.slug}</span>
+                </td>
+                <td className="py-3 pe-6">{org.tier_name}</td>
+                <td className="py-3 pe-6 text-end tabular-nums">{org.member_count}</td>
+                <td className="py-3 pe-6 text-muted-foreground">{formatDate(org.created_at)}</td>
+                <td className="py-3">
+                  <Badge variant={orgStatusVariant(org.status)}>{orgStatusLabel(org.status)}</Badge>
+                  {org.delete_after && (
+                    <span className="ms-2 text-xs text-muted-foreground">until {formatDate(org.delete_after)}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ResponsiveTable>
+      <InfiniteSentinel hasMore={hasMore} loading={loading} onVisible={fetchNext} />
+    </>
+  );
+}

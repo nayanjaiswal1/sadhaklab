@@ -1,0 +1,65 @@
+# No fixed postgres:16-alpine is published. All but one are in gosu, which only drops root when the container starts and opens no connection.
+# Rules: docs/release.md, "Nightly image scan".
+vulnerabilities:
+  - id: CVE-2025-61726
+    expired_at: 2027-03-31
+  - id: CVE-2025-61729
+    expired_at: 2027-03-31
+  - id: CVE-2025-68121
+    expired_at: 2027-03-31
+  - id: CVE-2026-111943
+    expired_at: 2027-03-31
+  - id: CVE-2026-124747
+    expired_at: 2027-03-31
+  - id: CVE-2026-25679
+    expired_at: 2027-03-31
+  - id: CVE-2026-27145
+    expired_at: 2027-03-31
+  - id: CVE-2026-32280
+    expired_at: 2027-03-31
+  - id: CVE-2026-32281
+    expired_at: 2027-03-31
+  - id: CVE-2026-32283
+    expired_at: 2027-03-31
+  - id: CVE-2026-33811
+    expired_at: 2027-03-31
+  - id: CVE-2026-33814
+    expired_at: 2027-03-31
+  - id: CVE-2026-33818
+    expired_at: 2027-03-31
+  - id: CVE-2026-39820
+    expired_at: 2027-03-31
+  - id: CVE-2026-39821
+    expired_at: 2027-03-31
+  - id: CVE-2026-39822
+    expired_at: 2027-03-31
+  - id: CVE-2026-39836
+    expired_at: 2027-03-31
+  - id: CVE-2026-42499
+    expired_at: 2027-03-31
+  - id: CVE-2026-42504
+    expired_at: 2027-03-31
+  - id: CVE-2026-56853
+    expired_at: 2027-03-31
+  - id: CVE-2026-56858
+    expired_at: 2027-03-31
+  - id: CVE-2026-56859
+    expired_at: 2027-03-31
+  - id: CVE-2026-56860
+    expired_at: 2027-03-31
+  - id: CVE-2026-56862
+    expired_at: 2027-03-31
+  - id: CVE-2026-78667
+    expired_at: 2027-03-31
+  - id: CVE-2026-78669
+    expired_at: 2027-03-31
+  - id: CVE-2026-97031
+    expired_at: 2027-03-31
+  - id: CVE-2026-97044
+    expired_at: 2027-03-31
+  - id: CVE-2026-97048
+    expired_at: 2027-03-31
+  - id: CVE-2026-97049
+    expired_at: 2027-03-31
+  - id: CVE-2026-97053
+    expired_at: 2027-03-31

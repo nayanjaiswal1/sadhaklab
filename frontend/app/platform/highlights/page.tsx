@@ -1,0 +1,60 @@
+import { getHighlightAnalytics } from "@/lib/server/highlights";
+import { HighlightsTabs } from "@/components/platform/highlights-tabs";
+import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
+import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
+
+export const metadata = { title: "Confusing content · Platform" };
+
+function fmt(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    month:  "short",
+    day:    "numeric",
+    hour:   "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export default async function PlatformHighlightsPage() {
+  const entries = await getHighlightAnalytics(200);
+
+  return (
+    <div className="page-container">
+      <PageHeader title="Confusing content" description="Text snippets students ask AI to explain most often, across all organizations." />
+
+      <HighlightsTabs active="all" />
+
+      {entries.length === 0 ? (
+        <div className="empty-state py-16">
+          <p className="text-muted-foreground">No highlight explanations served yet.</p>
+        </div>
+      ) : (
+        <ResponsiveTable className="mt-8">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
+                <th className="pb-2 pe-6 font-medium">Selected text</th>
+                <th className="pb-2 pe-4 font-medium">Source</th>
+                <th className="pb-2 pe-4 font-medium">Served</th>
+                <th className="pb-2 pe-4 font-medium">Model</th>
+                <th className="pb-2 font-medium">Last served</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr className="whitespace-nowrap border-b border-border last:border-0 hover:bg-muted/30 transition-colors" key={entry.text_hash}>
+                  <td className="py-3 pe-6 max-w-md">
+                    <span className="line-clamp-2">{entry.selected_text}</span>
+                  </td>
+                  <td className="py-3 pe-4 text-muted-foreground">{entry.source_type}</td>
+                  <td className="py-3 pe-4 text-foreground font-medium">{entry.serve_count}</td>
+                  <td className="py-3 pe-4 text-muted-foreground font-mono text-xs">{entry.model_used}</td>
+                  <td className="py-3 text-muted-foreground">{fmt(entry.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ResponsiveTable>
+      )}
+    </div>
+  );
+}

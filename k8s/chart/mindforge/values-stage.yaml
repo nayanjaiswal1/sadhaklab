@@ -1,0 +1,23 @@
+# Used by scripts/staging.sh, which passes the names, image and size settings of the box it runs on (docs/staging.md).
+domain: stage.sadhaklab.in
+image:
+  registry: ghcr.io/nayanjaiswal1
+# Own namespaces next to scripts/deploy-k8s.sh's mindforge-stage, so staging can share a cluster with production.
+namespaces:
+  labs: mindforge-stage-labs
+  piston: mindforge-stage-piston
+# Cluster-scoped and owned by one release; on a cluster without production, set it to true.
+sysbox:
+  runtimeClass: false
+# The same store as the live site, without the MinIO that only runs there as the way back.
+objectStore:
+  engine: rustfs
+rustfs:
+  enabled: true
+minio:
+  enabled: false
+# The copy lives a few minutes next to the live site: reserve little, and let the live site win when CPU is short.
+cpuRequestPercent: 30
+replicas: { backend: 1, frontend: 1, labproxy: 1 }
+config:
+  ENV: staging

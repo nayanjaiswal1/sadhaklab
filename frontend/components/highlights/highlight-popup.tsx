@@ -1,0 +1,125 @@
+"use client"
+
+import { useState } from "react"
+import { createPortal } from "react-dom"
+import { BookmarkPlus, BookmarkCheck, Sparkles, X, Loader2, FileText } from "lucide-react"
+import { Button } from "@nayanjaiswal1/kit/ui/button"
+import { Textarea } from "@nayanjaiswal1/kit/ui/textarea"
+import { useClickOutside } from "@nayanjaiswal1/kit/hooks/use-click-outside"
+
+interface Anchor {
+  top: number
+  left: number
+  width: number
+}
+
+interface HighlightPopupProps {
+  anchor: Anchor
+  isLoading: boolean
+  alreadySaved: boolean
+  initialNote: string
+  onSave: (note: string) => void
+  onExplain: () => void
+  onClose: () => void
+}
+
+export function HighlightPopup({
+  anchor,
+  isLoading,
+  alreadySaved,
+  initialNote,
+  onSave,
+  onExplain,
+  onClose,
+}: HighlightPopupProps) {
+  const [note, setNote] = useState(initialNote)
+  const midX = anchor.left + anchor.width / 2
+  const ref = useClickOutside<HTMLDivElement>(onClose)
+
+  return createPortal(
+    <div
+      className="absolute z-dropdown"
+      ref={ref}
+      style={
+        {
+          "--popup-top": `${anchor.top}px`,
+          "--popup-left": `${midX}px`,
+          top: "var(--popup-top)",
+          left: "var(--popup-left)",
+          transform: "translate(-50%, calc(-100% - 8px))",
+        } as React.CSSProperties
+      }
+    >
+      <div className="card-raised flex w-full sm:w-80 flex-col gap-2.5 p-2.5 animate-in fade-in slide-in-from-bottom-2 duration-fast">
+        {initialNote && (
+          <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+            <FileText aria-hidden className="size-3.5 shrink-0" />
+            Note already saved for this selection
+          </div>
+        )}
+
+        <Textarea
+          aria-label="Add a note to this highlight"
+          className="min-h-0 h-16 resize-none text-xs"
+          disabled={isLoading}
+          placeholder="Add a note (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+
+        <div className="flex items-center gap-1">
+          <Button
+            aria-label={alreadySaved ? "Update saved highlight" : "Save selection for revision"}
+            className="gap-1.5 text-xs h-8 px-3 touch-target flex-1"
+            disabled={isLoading}
+            size="sm"
+            variant="ghost"
+            onClick={() => onSave(note)}
+          >
+            {isLoading ? (
+              <Loader2 aria-hidden className="size-3.5 animate-spin" />
+            ) : alreadySaved ? (
+              <BookmarkCheck aria-hidden className="size-3.5" />
+            ) : (
+              <BookmarkPlus aria-hidden className="size-3.5" />
+            )}
+            {alreadySaved ? "Update" : "Save"}
+          </Button>
+
+          <div aria-hidden className="w-px h-5 bg-border shrink-0" />
+
+          <Button
+            aria-label="Explain this selection with AI"
+            className="gap-1.5 text-xs h-8 px-3 touch-target flex-1 bg-ai text-ai-foreground hover:bg-ai/90"
+            disabled={isLoading}
+            size="sm"
+            onClick={onExplain}
+          >
+            {isLoading ? (
+              <Loader2 aria-hidden className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles aria-hidden className="size-3.5" />
+            )}
+            Explain
+          </Button>
+
+          <Button
+            aria-label="Dismiss"
+            className="size-8 touch-target shrink-0"
+            size="icon"
+            variant="ghost"
+            onClick={onClose}
+          >
+            <X aria-hidden className="size-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      <div
+        aria-hidden
+        className="absolute left-1/2 top-full size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-border bg-card"
+      />
+    </div>,
+    document.body,
+  )
+}

@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.replicas.frontend }}
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      annotations:
+        {{- include "mindforge.rollAnnotations" $ | nindent 8 }}
+      labels:
+        app: frontend
+        app.kubernetes.io/version: {{ include "mindforge.versionLabel" . }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend
+          image: {{ include "mindforge.image" (dict "root" . "name" "frontend") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 3000
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+            runAsUser: 1001
+          envFrom:
+            - configMapRef:
+                name: mindforge-config
+            - secretRef:
+                name: {{ .Values.secret.name }}
+          # mindforge-config's PORT=8080 is for the backend — envFrom pulls it
+          # into every container sharing that ConfigMap, and Next.js's server
+          # reads the bare PORT var directly, so without this override the
+          # frontend listens on 8080 while the Service/probes above still
+          # target 3000, and it never becomes Ready. An explicit `env` entry
+          # takes precedence over `envFrom` for the same key.
+          env:
+            - name: PORT
+              value: "3000"
+          # /healthz (frontend/app/healthz) renders nothing and calls no backend,
+          # unlike "/", which is server-rendered from API data.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: { cpu: {{ include "mindforge.cpuRequest" (list . 100) }}, memory: "256Mi" }
+            limits: { cpu: "2", memory: "1Gi" }

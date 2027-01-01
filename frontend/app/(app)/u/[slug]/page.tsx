@@ -1,0 +1,35 @@
+import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
+import { fetchPublicProfile } from '@/lib/profile/server'
+import { PublicProfileCard } from '@/components/profile/public-profile-card'
+
+interface PageProps {
+  params: Promise<{ slug: string }>
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params
+  const profile = await fetchPublicProfile(slug)
+  if (!profile) {
+    return { title: 'Profile Not Found' }
+  }
+  return {
+    title: profile.name,
+    description: profile.bio ?? `${profile.name}'s learning profile on MindForge`,
+  }
+}
+
+export default async function PublicProfilePage({ params }: PageProps) {
+  const { slug } = await params
+  const profile = await fetchPublicProfile(slug)
+
+  if (!profile) notFound()
+
+  return (
+    <div className="page-container min-h-dvh">
+      <div className="mx-auto max-w-2xl">
+        <PublicProfileCard profile={profile} />
+      </div>
+    </div>
+  )
+}

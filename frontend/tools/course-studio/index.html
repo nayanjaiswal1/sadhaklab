@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Studio</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f8fafc, #0b1120);
+  --card: light-dark(#ffffff, #111827);
+  --text: light-dark(#0f172a, #e5e7eb);
+  --soft: light-dark(#475569, #9ca3af);
+  --line: light-dark(#dbe3ec, #263244);
+  --hover: light-dark(#ebeff3, #1d2939);
+  --ink: light-dark(#2b4bab, #93a8ea);
+  --on-ink: light-dark(#ffffff, #0f172a);
+  --good: light-dark(#0f7036, #4ade80);
+  --bad: light-dark(#b91c1c, #f87171);
+  --edit: light-dark(#a14a06, #fbbf24);
+  --mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; display: grid; grid-template: auto auto minmax(0, 1fr) / 300px minmax(0, 1fr); background: var(--page); color: var(--text); font: 14px/1.5 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; }
+button, select, input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 0 12px; }
+button { cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--hover); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+#menu { display: none; }
+#course { width: 270px; max-width: 100%; font-weight: 600; }
+#where { flex: 1 1 160px; min-width: 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.views { display: flex; }
+.views button { border-radius: 0; margin-left: -1px; }
+.views button:first-child { border-radius: 8px 0 0 8px; }
+.views button:last-child { border-radius: 0 8px 8px 0; }
+.views [aria-pressed="true"] { background: var(--hover); font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+#save { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
+#notice { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--hover); }
+#notice pre { flex: 1; min-width: 0; margin: 0; max-height: 30vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; padding-top: 7px; }
+#notice.good pre { color: var(--good); }
+#notice.bad pre { color: var(--bad); }
+nav { grid-row: 3; overflow: auto; border-right: 1px solid var(--line); padding: 10px; }
+#filter { width: 100%; margin-bottom: 8px; }
+nav label.only { display: flex; gap: 8px; align-items: center; padding: 2px 4px 8px; color: var(--soft); cursor: pointer; }
+nav label.only input { min-height: 0; }
+nav summary { padding: 6px 4px; font-weight: 600; cursor: pointer; border-radius: 6px; }
+nav details details { margin-left: 10px; }
+nav details details summary { font-weight: 400; overflow-wrap: anywhere; }
+nav a { display: flex; gap: 8px; align-items: baseline; padding: 5px 8px; margin-left: 10px; border-radius: 6px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+nav a span:first-child { flex: 1; min-width: 0; }
+nav a:hover { background: var(--hover); }
+nav a[aria-current="page"] { background: var(--hover); color: var(--ink); font-weight: 600; }
+.tag { font-size: 12px; font-weight: 400; color: var(--soft); }
+.tag.changed { color: var(--edit); }
+main { grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+main[data-view="split"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+main[data-view="read"] #editor, main[data-view="edit"] #preview, main[data-view="changes"] :is(#editor, #preview), main:not([data-view="changes"]) #diff { display: none; }
+#editor, #diff { min-height: 0; min-width: 0; overflow: hidden; }
+main[data-view="split"] #editor { border-right: 1px solid var(--line); }
+#preview { overflow: auto; background: var(--card); padding: 28px 24px 80px; }
+#preview > * { max-width: 760px; margin-inline: auto; }
+#preview { font-size: 16px; line-height: 1.7; }
+#preview h1 { font-size: 28px; line-height: 1.25; text-wrap: balance; margin-block: 0 6px; }
+#preview h2 { font-size: 22px; line-height: 1.3; margin-block: 36px 10px; }
+#preview h3 { font-size: 18px; margin-block: 26px 8px; }
+#preview .facts { color: var(--soft); font-size: 14px; margin-bottom: 24px; }
+#preview a { color: var(--ink); }
+#preview :not(pre) > code { font: 0.88em var(--mono); background: var(--hover); padding: 2px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+#preview pre { font: 13.5px/1.6 var(--mono); background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 14px; overflow: auto; margin: 0; }
+#preview .html { overflow-x: auto; }
+#preview table { border-collapse: collapse; width: 100%; font-size: 15px; }
+#preview th, #preview td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+#preview th { background: var(--hover); }
+#preview img, #preview video, #preview iframe { max-width: 100%; height: auto; border-radius: 8px; }
+#preview iframe { width: 100%; aspect-ratio: 16 / 9; }
+#preview blockquote, #preview .callout { margin-inline: 0; padding: 2px 16px; border-left: 3px solid var(--ink); background: var(--hover); }
+.code { margin-block: 18px; }
+.code .tag { display: block; margin-bottom: 4px; }
+.question { margin-block: 22px; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.question .prompt { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question ul { list-style: none; padding: 0; margin: 12px 0; }
+.question li { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; overflow-wrap: anywhere; }
+.question li.right { border-color: var(--good); color: var(--good); font-weight: 600; }
+.question .why { color: var(--soft); font-size: 15px; white-space: pre-wrap; }
+.problem { color: var(--bad); white-space: pre-wrap; }
+@media (max-width: 860px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  #menu { display: block; }
+  button, select, #filter { min-height: 44px; }
+  nav { grid-column: 1; border-right: 0; display: none; z-index: 1; background: var(--page); }
+  body.menu nav { display: block; }
+  body.menu main { display: none; }
+  main { grid-column: 1; }
+  main[data-view="split"] { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<header>
+  <button id="menu" type="button">Lessons</button>
+  <select id="course" aria-label="Course"></select>
+  <div id="where"></div>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" data-view="read">Read</button>
+    <button type="button" data-view="split">Split</button>
+    <button type="button" data-view="edit">Edit</button>
+    <button type="button" data-view="changes">Changes</button>
+  </div>
+  <button id="ask" type="button" title="Copies the file path and your selected text, ready to paste into Claude Code">Copy for Claude</button>
+  <button id="check" type="button" title="Runs mf build on this course">Check course</button>
+  <button id="save" type="button" title="Ctrl+S">Save</button>
+</header>
+<div id="notice" role="status" hidden><pre></pre><button id="reload" type="button">Use the version on disk</button><button id="dismiss" type="button">Close</button></div>
+<nav aria-label="Course files">
+  <input id="filter" type="search" placeholder="Find a lesson, quiz or lab…" aria-label="Find a lesson, quiz or lab">
+  <label class="only"><input id="only" type="checkbox"> Only changed files</label>
+  <div id="tree"></div>
+</nav>
+<main data-view="read"><div id="editor"></div><article id="preview" tabindex="0" aria-label="Preview"></article><div id="diff"></div></main>
+<script src="/monaco-vs/loader.js"></script>
+<script>
+const $ = (selector) => document.querySelector(selector);
+const buffers = new Map();
+const languages = { md: "markdown", yaml: "yaml", yml: "yaml", sh: "shell", py: "python", js: "javascript", jsx: "javascript", ts: "typescript", tsx: "typescript", json: "json", html: "html", css: "css", sql: "sql", go: "go", java: "java" };
+const fenceAliases = { bash: "shell", js: "javascript", jsx: "javascript", ts: "typescript", tsx: "typescript", py: "python", "sql-try": "sql" };
+const dark = matchMedia("(prefers-color-scheme: dark)");
+let root = "", tree = { modules: [], files: [] }, changed = new Set();
+let current = null, editor, diffEditor, previewRun = 0, openRun = 0, previewTimer;
+
+async function request(url, method = "GET", body) {
+  let response;
+  try {
+    response = await fetch(url, { method, headers: body && { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  } catch {
+    throw new Error("Course Studio has stopped. Start it again; your unsaved text is still on this page.");
+  }
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+  return data;
+}
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((child) => child !== null && child !== undefined));
+  return node;
+}
+
+function notify(text, tone = "", offerReload = false) {
+  $("#notice pre").textContent = text;
+  $("#notice").className = tone;
+  $("#reload").hidden = !offerReload;
+  $("#notice").hidden = false;
+}
+
+const attempt = (task) => async (...args) => {
+  try { await task(...args); } catch (error) { notify(error.message, "bad"); }
+};
+
+const isDirty = (buffer) => buffer.model.getValue() !== buffer.saved;
+
+function fileLink(path, title, kind) {
+  const buffer = buffers.get(path);
+  const link = el("a", { href: "#" + encodeURI(path) }, el("span", { textContent: title }));
+  if (kind === "quiz") link.append(el("span", { className: "tag", textContent: "quiz" }));
+  if (buffer && isDirty(buffer)) link.append(el("span", { className: "tag changed", textContent: "unsaved" }));
+  else if (changed.has(path)) link.append(el("span", { className: "tag changed", textContent: "changed" }));
+  if (path === current) link.setAttribute("aria-current", "page");
+  return link;
+}
+
+const openGroups = new Set();
+function group(key, title, files, nested = []) {
+  const active = current && files.concat(nested.flatMap((n) => n.files)).some((f) => f.path === current);
+  const filtering = $("#filter").value || $("#only").checked;
+  const details = el("details", { open: Boolean(active || filtering || openGroups.has(key)) }, el("summary", { textContent: title }));
+  details.addEventListener("toggle", () => details.open ? openGroups.add(key) : openGroups.delete(key));
+  details.append(...files.map((f) => fileLink(f.path, f.title, f.kind)), ...nested.map((n) => group(key + n.title, n.title, n.files)));
+  return details;
+}
+
+function drawTree() {
+  const words = $("#filter").value.trim().toLowerCase();
+  const visible = (path, title) => (!$("#only").checked || changed.has(path) || (buffers.has(path) && isDirty(buffers.get(path)))) && (!words || `${title} ${path}`.toLowerCase().includes(words));
+  const sections = new Map(), labs = new Map(), other = [];
+  for (const item of tree.modules) {
+    if (!visible(item.path, `${item.title} ${item.section}`)) continue;
+    const key = item.path.split("/")[2];
+    if (!sections.has(key)) sections.set(key, { title: item.section, files: [] });
+    sections.get(key).files.push(item);
+  }
+  for (const path of tree.files) {
+    if (!visible(path, "")) continue;
+    const parts = path.split("/");
+    if (parts[1] === "labs" && parts.length > 3) {
+      if (!labs.has(parts[2])) labs.set(parts[2], { title: parts[2], files: [] });
+      labs.get(parts[2]).files.push({ path, title: parts.slice(3).join("/") });
+    } else other.push({ path, title: parts.slice(1).join("/") });
+  }
+  const groups = [...sections].map(([key, s]) => group(key, s.title, s.files));
+  if (labs.size) groups.push(group("labs", `Labs (${labs.size})`, [], [...labs.values()]));
+  if (other.length) groups.push(group("other", "Course settings and other files", other));
+  $("#tree").replaceChildren(...(groups.length ? groups : [el("p", { className: "tag", textContent: $("#only").checked ? "No changed files here." : "Nothing matches." })]));
+}
+
+function drawHeader() {
+  const buffer = buffers.get(current);
+  $("#where").textContent = current ?? "";
+  $("#where").title = current ? `${root}/${current}` : "";
+  $("#save").disabled = !buffer || !isDirty(buffer);
+  $("#ask").disabled = !buffer;
+}
+
+function setView(view) {
+  $("main").dataset.view = view;
+  localStorage.setItem("studio-view", view);
+  for (const button of document.querySelectorAll("[data-view]:is(button)")) button.setAttribute("aria-pressed", button.dataset.view === view);
+  if (view === "changes") attempt(drawDiff)();
+}
+
+function codeBlock(language, code, label = language) {
+  const pre = el("pre", { textContent: code, tabIndex: 0 });
+  const id = fenceAliases[language.toLowerCase()] ?? language.toLowerCase();
+  if (monaco.languages.getLanguages().some((l) => l.id === id)) {
+    monaco.editor.colorize(code, id, {}).then((html) => { pre.innerHTML = html; }, () => {});
+  }
+  return el("div", { className: "code" }, label ? el("span", { className: "tag", textContent: label }) : null, pre);
+}
+
+function question(title, prompt, options, explanation, extra = []) {
+  return el("section", { className: "question" },
+    el("div", { className: "tag", textContent: title }),
+    el("div", { className: "prompt", textContent: prompt ?? "" }),
+    options?.length ? el("ul", {}, ...options.map((o) => el("li", { className: o.right ? "right" : "", textContent: o.right ? `${o.text} (correct)` : o.text }))) : null,
+    ...extra,
+    explanation ? el("div", { className: "why", textContent: explanation }) : null);
+}
+
+function segmentNodes(segment, answers) {
+  switch (segment.type) {
+    case "html": return [el("div", { className: "html", innerHTML: segment.html })];
+    case "code": return segment.variants.map((v) => codeBlock(v.language, v.code));
+    case "image": return [el("figure", {}, el("img", { src: segment.src, alt: segment.alt }), segment.caption ? el("figcaption", { className: "tag", textContent: segment.caption }) : null)];
+    case "sql-try": return [codeBlock("sql", segment.query, "Try this SQL")];
+    case "sql-challenge": return [question("SQL challenge", segment.prompt, [], "", [codeBlock("sql", segment.starter, "Starter"), codeBlock("sql", segment.solution, "Solution")])];
+    case "knowledge-check": return segment.questions.map((q) => question("Knowledge check", q.prompt, q.options?.map((o) => ({ text: o.text, right: answers[q.id] === o.id })), q.explanation, [q.starter && codeBlock("sql", q.starter, "Starter"), q.solution && codeBlock("sql", q.solution, "Solution")].filter(Boolean)));
+    case "lab-task": return [question("Lab", `Lab task ${segment.position} appears here`)];
+    case "lab-launch": return [question("Lab", "The lab starts here")];
+    default: return [];
+  }
+}
+
+function quizNodes(quiz) {
+  const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
+  return questions.map((q, index) => {
+    const extra = [];
+    for (const [language, code] of Object.entries(q.starter_code ?? {})) extra.push(codeBlock(language, String(code), `Starter: ${language}`));
+    if (q.blocks) extra.push(codeBlock(q.language ?? "", q.blocks.join("\n"), "Correct order"));
+    if (q.blanks) extra.push(el("p", { textContent: "Answers: " + q.blanks.map((b) => (b.answers ?? []).join(" or ")).join("; ") }));
+    if (q.test_cases) extra.push(...q.test_cases.map((t, i) => codeBlock("", `Input:\n${t.stdin ?? ""}\nExpected:\n${t.expected ?? ""}`, `Test ${i + 1}${t.hidden ? " (hidden)" : ""}`)));
+    if (q.editorial) extra.push(el("div", { className: "why", textContent: q.editorial }));
+    return question(`Question ${index + 1}, ${q.type}, ${q.difficulty ?? "no difficulty"}, ${q.points ?? 0} points`, q.prompt, q.options?.map((o) => ({ text: String(o.text), right: o.correct })), q.explanation, extra);
+  });
+}
+
+async function drawPreview(toTop = false) {
+  const path = current, turn = ++previewRun;
+  const text = buffers.get(path).model.getValue();
+  const data = await request("/api/preview", "POST", { path, text });
+  if (turn !== previewRun) return;
+  const pane = $("#preview"), top = pane.scrollTop, nodes = [];
+  const meta = data.meta ?? data.quiz;
+  if (data.error) {
+    nodes.push(el("h1", { textContent: "This file has an error" }), el("p", { className: "problem", textContent: data.error }), codeBlock("", text));
+  } else if (data.plain) {
+    nodes.push(codeBlock(languages[path.split(".").pop()] ?? "", text, path.split("/").pop()));
+  } else {
+    if (meta.title) nodes.push(el("h1", { textContent: meta.title }), el("div", { className: "facts", textContent: [meta.section_title, meta.estimated_minutes && `${meta.estimated_minutes} min`, meta.pass_percentage && `pass at ${meta.pass_percentage}%`].filter(Boolean).join(", ") }));
+    nodes.push(...(data.quiz ? quizNodes(data.quiz) : data.segments.flatMap((s) => segmentNodes(s, data.answers))));
+  }
+  pane.replaceChildren(...nodes);
+  pane.scrollTop = toTop ? 0 : top;
+}
+
+async function drawDiff() {
+  if (!current) return;
+  const path = current;
+  const { text } = await request("/api/committed?path=" + encodeURIComponent(path));
+  if (path !== current) return;
+  diffEditor ??= monaco.editor.createDiffEditor($("#diff"), { automaticLayout: true, readOnly: true, wordWrap: "on", minimap: { enabled: false } });
+  const previous = diffEditor.getModel()?.original;
+  const modified = buffers.get(path).model;
+  diffEditor.setModel({ original: monaco.editor.createModel(text, modified.getLanguageId()), modified });
+  previous?.dispose();
+}
+
+async function openFile(path) {
+  const turn = ++openRun;
+  if (!buffers.has(path)) {
+    const { text, hash } = await request("/api/file?path=" + encodeURIComponent(path));
+    if (!buffers.has(path)) {
+      const model = monaco.editor.createModel(text, languages[path.split(".").pop()] ?? "plaintext");
+      const buffer = { model, hash, saved: model.getValue(), dirty: false };
+      buffers.set(path, buffer);
+      model.onDidChangeContent(() => {
+        const dirty = isDirty(buffer);
+        if (dirty !== buffer.dirty) { buffer.dirty = dirty; drawTree(); }
+        if (path !== current) return;
+        drawHeader();
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(attempt(() => drawPreview()), 250);
+      });
+    }
+  }
+  if (turn !== openRun) return;
+  current = path;
+  $("#notice").hidden = true;
+  document.body.classList.remove("menu");
+  editor.setModel(buffers.get(path).model);
+  drawTree();
+  drawHeader();
+  $('nav a[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  await drawPreview(true);
+  if ($("main").dataset.view === "changes") await drawDiff();
+  await syncFromDisk();
+}
+
+async function replaceWithDisk(path) {
+  const buffer = buffers.get(path);
+  const { text, hash } = await request("/api/file?path=" + encodeURIComponent(path));
+  const state = path === current ? editor.saveViewState() : null;
+  buffer.hash = hash;
+  buffer.model.setValue(text);
+  buffer.saved = buffer.model.getValue();
+  buffer.dirty = false;
+  if (state) editor.restoreViewState(state);
+  drawTree();
+  drawHeader();
+}
+
+async function syncFromDisk() {
+  const path = current, buffer = buffers.get(path);
+  if (!buffer) return;
+  let disk;
+  try {
+    disk = await request("/api/file?path=" + encodeURIComponent(path));
+  } catch (error) {
+    if (error.status === 404) return notify("This file was moved or deleted on disk.", "bad");
+    throw error;
+  }
+  if (path !== current || disk.hash === buffer.hash) return;
+  if (isDirty(buffer)) notify("This file changed on disk while you have unsaved edits. Copy your edits first if you need them.", "bad", true);
+  else await replaceWithDisk(path);
+}
+
+async function refresh() {
+  const course = $("#course").value;
+  const [nextTree, nextChanges] = await Promise.all([request("/api/tree?course=" + encodeURIComponent(course)), request("/api/changes").catch(() => ({ files: [] }))]);
+  if (course !== $("#course").value) return;
+  tree = nextTree;
+  changed = new Set(nextChanges.files);
+  drawTree();
+}
+
+let saving = false;
+async function save() {
+  const path = current, buffer = buffers.get(path);
+  if (!buffer || !isDirty(buffer) || saving) return;
+  saving = true;
+  const value = buffer.model.getValue();
+  try {
+    const { hash } = await request("/api/file", "PUT", { path, text: value, hash: buffer.hash });
+    buffer.hash = hash;
+    buffer.saved = value;
+    buffer.dirty = isDirty(buffer);
+    $("#notice").hidden = true;
+    drawTree();
+    drawHeader();
+  } catch (error) {
+    notify(error.message, "bad", error.status === 409);
+  } finally {
+    saving = false;
+  }
+}
+
+async function check() {
+  const button = $("#check"), course = $("#course").value;
+  button.disabled = true;
+  button.textContent = "Checking…";
+  try {
+    const { ok, output } = await request("/api/check", "POST", { course });
+    const unsaved = [...buffers].some(([path, b]) => path.startsWith(course + "/") && isDirty(b)) ? "\nUnsaved edits were not checked." : "";
+    notify((ok ? `${course} is valid.` : `${course} has a problem:\n${output}`) + unsaved, ok ? "good" : "bad");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Check course";
+  }
+}
+
+async function copyForClaude() {
+  const selection = editor.getSelection(), inEditor = selection && !selection.isEmpty() && $("#editor").offsetParent;
+  const quote = inEditor ? editor.getModel().getValueInRange(selection) : getSelection().toString();
+  const lines = inEditor ? ` (lines ${selection.startLineNumber}-${selection.endLineNumber})` : "";
+  await navigator.clipboard.writeText(`In ${root}/${current}${lines}${quote.trim() ? `, this part:\n\n${quote.trim()}\n` : ":"}\n`);
+  notify(quote.trim() ? "Copied the file path and your selection. Paste it into Claude Code and add what to change." : "Copied the file path. Paste it into Claude Code and add what to change.", "good");
+}
+
+async function route() {
+  const path = decodeURI(location.hash.slice(1));
+  const course = path.split("/")[0];
+  if (course && $("#course").value !== course) $("#course").value = course;
+  if (!$("#course").value) $("#course").selectedIndex = 0;
+  if (!tree.modules[0]?.path.startsWith($("#course").value + "/")) await refresh();
+  if (path.includes("/")) return openFile(path);
+  if (tree.modules[0]) location.replace("#" + encodeURI(tree.modules[0].path));
+}
+
+const start = attempt(async () => {
+  if (!window.require?.config) throw new Error("The text editor files are missing from frontend/public/monaco-vs.");
+  require.config({ paths: { vs: "/monaco-vs" } });
+  await new Promise((resolve, reject) => require(["vs/editor/editor.main"], resolve, reject));
+  const theme = () => monaco.editor.setTheme(dark.matches ? "vs-dark" : "vs");
+  theme();
+  dark.addEventListener("change", theme);
+  editor = monaco.editor.create($("#editor"), { model: null, automaticLayout: true, wordWrap: "on", minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false, unicodeHighlight: { ambiguousCharacters: false } });
+  const data = await request("/api/courses");
+  root = data.root.replaceAll("\\", "/");
+  $("#course").append(...data.courses.map((c) => el("option", { value: c.slug, textContent: c.title })));
+  setView(localStorage.getItem("studio-view") ?? "read");
+  await route();
+  addEventListener("hashchange", attempt(route));
+  const events = new EventSource("/api/events");
+  events.onmessage = attempt(async () => { await refresh(); await syncFromDisk(); });
+});
+
+$("#course").addEventListener("change", (event) => { location.hash = event.target.value; });
+$("#filter").addEventListener("input", drawTree);
+$("#only").addEventListener("change", drawTree);
+$("#menu").addEventListener("click", () => document.body.classList.toggle("menu"));
+$("#save").addEventListener("click", save);
+$("#check").addEventListener("click", attempt(check));
+$("#ask").addEventListener("click", attempt(copyForClaude));
+$("#dismiss").addEventListener("click", () => { $("#notice").hidden = true; });
+$("#reload").addEventListener("click", attempt(async () => { await replaceWithDisk(current); $("#notice").hidden = true; }));
+for (const button of document.querySelectorAll("button[data-view]")) button.addEventListener("click", () => setView(button.dataset.view));
+addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); save(); }
+});
+addEventListener("beforeunload", (event) => { if ([...buffers.values()].some(isDirty)) event.preventDefault(); });
+start();
+</script>
+</body>
+</html>

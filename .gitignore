@@ -1,0 +1,102 @@
+# ─── Environment / secrets ────────────────────────────────────────────────────
+.env
+.env.prod
+.env*
+!*.example
+*.env.local
+.env.*.local
+k8s/secrets.*.env
+
+# ─── Go build artifacts ───────────────────────────────────────────────────────
+backend/bin/
+backend/server
+backend/coursegen
+backend/tmp/
+/.gocache/
+*.exe
+*.test
+*.out
+
+# ─── Frontend build artifacts ─────────────────────────────────────────────────
+frontend/.next/
+frontend/out/
+frontend/node_modules/
+frontend/.pnpm-store/
+frontend/.bun-cache/
+
+# ─── MaxMind GeoIP database ───────────────────────────────────────────────────
+*.mmdb
+
+# ─── Caddy data / config (bind-mounted volumes) ───────────────────────────────
+caddy_data/
+caddy_config/
+
+# ─── IDE / editor ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ─── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+Desktop.ini
+$RECYCLE.BIN/
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+!content/bundles/**/*.log
+*.err
+npm-debug.log*
+pnpm-debug.log*
+
+# ─── Test coverage ────────────────────────────────────────────────────────────
+coverage/
+*.cover
+
+# Claude Code local settings (personal permissions, may contain session artifacts)
+.claude/settings.local.json
+
+# tokensave local code-graph DB
+.tokensave/
+
+# Local docker-compose port overrides for native (non-docker) backend runs
+docker-compose.override.yml
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Legacy kustomize overlay secrets (the Helm chart replaced overlays); never commit
+k8s/overlays/
+
+# ─── Keys, certs, dumps, backups (never commit) ───────────────────────────────
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+kubeconfig*
+*.kubeconfig
+*.dump
+*.sql.gz
+*.bak
+*.backup
+secrets.env
+!content/**/secrets.env
+
+# ─── Private content (github.com/nayanjaiswal1/lms-content): `bash scripts/content-sync.sh` fills these (docs/content-repo.md) ───
+/content/
+/lab-images/
+# output of the lab and bundle verification scripts (labset and lab-cache-new hold graders)
+/bundle-verify/
+/labset/
+/lab-cache-new/
+/lab-reports/
+/backend/db/fixtures/lab-blocks.generated.sql
+/scripts/cheats/

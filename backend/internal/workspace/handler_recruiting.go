@@ -1,0 +1,191 @@
+package workspace
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	kitmw "github.com/nayanjaiswal1/kit/middleware"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/mindforge/backend/internal/auth"
+	"github.com/nayanjaiswal1/kit/httputil"
+	"github.com/nayanjaiswal1/kit/ratelimit"
+)
+
+func hashEmail(email string) string {
+	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
+	return hex.EncodeToString(sum[:])
+}
+
+func (h *Handler) rateLimited(w http.ResponseWriter, r *http.Request, key string, max int, window time.Duration) bool {
+	allowed, retryAfter := h.limiter.Allow(r.Context(), key, max, window)
+	if allowed {
+		return false
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(ratelimit.RetryAfterSeconds(retryAfter)))
+	httputil.WriteError(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
+	return true
+}
+
+func publicHeaders(w http.ResponseWriter) {
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.Header().Set("Cache-Control", "no-store")
+}
+
+func (h *Handler) GetPublicProject(w http.ResponseWriter, r *http.Request) {
+	if h.rateLimited(w, r, "rl:pw:view:ip:"+kitmw.ClientIP(r), h.cfg.Workspace.PublicViewPerIPMinute, time.Minute) {
+		return
+	}
+	publicHeaders(w)
+
+	p, err := h.service.GetPublicProject(r.Context(), chi.URLParam(r, "shareToken"))
+	if err != nil {
+		httputil.WriteError(w, http.StatusNotFound, "Not found.")
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) SubmitInterest(w http.ResponseWriter, r *http.Request) {
+	publicHeaders(w)
+	r.Body = http.MaxBytesReader(w, r.Body, InterestBodyMaxBytes)
+
+	var req SubmitInterestRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+
+	token := chi.URLParam(r, "shareToken")
+	if h.rateLimited(w, r, "rl:pw:int:ip:"+kitmw.ClientIP(r), h.cfg.Workspace.InterestPerIPHour, time.Hour) {
+		return
+	}
+	if req.Email != "" && h.rateLimited(w, r, "rl:pw:int:email:"+hashEmail(req.Email), h.cfg.Workspace.InterestPerEmailDay, 24*time.Hour) {
+		return
+	}
+	if h.rateLimited(w, r, "rl:pw:int:proj:"+token, h.cfg.Workspace.InterestPerProjectDay, 24*time.Hour) {
+		return
+	}
+
+	if err := h.service.SubmitInterest(r.Context(), token, req); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httputil.WriteError(w, http.StatusNotFound, "Not found.")
+			return
+		}
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusAccepted, map[string]string{"message": InterestAckMessage})
+}
+
+func (h *Handler) ListInterests(w http.ResponseWriter, r *http.Request) {
+	pc, ok := projectCtxOr500(w, r)
+	if !ok {
+		return
+	}
+	status := httputil.QueryStr(r, "status")
+	cursor := httputil.QueryStr(r, "cursor")
+	limit := httputil.QueryIntPositive(r, "limit", PageSizeDefault)
+	page, err := h.service.ListInterests(r.Context(), pc, status, cursor, limit)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, page)
+}
+
+func (h *Handler) ReviewInterest(w http.ResponseWriter, r *http.Request) {
+	pc, ok := projectCtxOr500(w, r)
+	if !ok {
+		return
+	}
+	var req ReviewInterestRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	result, err := h.service.ReviewInterest(r.Context(), pc, chi.URLParam(r, "interestID"), req.Decision)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) RankInterest(w http.ResponseWriter, r *http.Request) {
+	pc, ok := projectCtxOr500(w, r)
+	if !ok {
+		return
+	}
+	i, err := h.service.RankInterest(r.Context(), pc, chi.URLParam(r, "interestID"))
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, i)
+}
+
+func (h *Handler) Discover(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	page, err := h.service.ListDiscoverable(r.Context(), claims.OrgID, claims.UserID,
+		httputil.QueryStr(r, "cursor"), httputil.QueryIntPositive(r, "limit", PageSizeDefault))
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, page)
+}
+
+func (h *Handler) ApplyInterest(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, InterestBodyMaxBytes)
+	var req SubmitInterestRequest
+	if !httputil.DecodeJSONAllowEmpty(w, r, &req) {
+		return
+	}
+	id := chi.URLParam(r, "workspaceID")
+	if h.rateLimited(w, r, "rl:pw:int:user:"+claims.UserID, h.cfg.Workspace.InterestPerIPHour, time.Hour) {
+		return
+	}
+	if err := h.service.ApplyInterest(r.Context(), claims.OrgID, claims.UserID, id, req); err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusCreated, map[string]string{"message": InterestAckMessage})
+}
+
+func (h *Handler) WithdrawInterest(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	if err := h.service.WithdrawInterest(r.Context(), claims.OrgID, claims.UserID, chi.URLParam(r, "workspaceID")); err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) ListMyInterests(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	items, err := h.service.ListMyInterests(r.Context(), claims.OrgID, claims.UserID)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}

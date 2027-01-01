@@ -1,0 +1,171 @@
+import type { Metadata } from "next";
+import { redirect, notFound } from "next/navigation";
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { Breadcrumb } from "@/components/shared/breadcrumb";
+import { fetchJob } from "@/lib/jobs/server";
+import type { JobPriority } from "@/lib/jobs/types";
+import { cancelJobAction, retryJobAction, pauseJobAction } from "@/app/(app)/org/settings/jobs/[id]/actions";
+import { getMyPermissions, permissionDenied } from "@/lib/server/permissions";
+import { PERMISSIONS } from "@/lib/auth/permission-codes";
+import ROUTES from "@/lib/routes";
+import { cn } from "@/lib/utils";
+import { getCurrentOrgId } from "@/lib/server/claims";
+import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
+
+export const metadata: Metadata = { title: "Job Detail · Organization settings" };
+
+
+function statusClass(s: string): string {
+  if (s === "running") return "bg-primary/10 text-primary";
+  if (s === "failed" || s === "dead") return "bg-destructive/10 text-destructive";
+  if (s === "success") return "bg-success/10 text-success";
+  if (s === "cancelled") return "bg-muted text-muted-foreground line-through";
+  return "bg-muted text-muted-foreground";
+}
+
+function priorityClass(p: JobPriority): string {
+  if (p === 1) return "bg-destructive/10 text-destructive";
+  if (p === 2) return "bg-warning/10 text-warning";
+  if (p === 4) return "bg-muted/50 text-muted-foreground";
+  if (p === 5) return "bg-muted/30 text-muted-foreground";
+  return "bg-muted text-muted-foreground";
+}
+
+const PRIORITY_LABELS: Record<JobPriority, string> = { 1: "Critical", 2: "High", 3: "Normal", 4: "Low", 5: "Background" };
+
+function fmt(ms: number | null): string {
+  if (ms === null) return "-";
+  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+}
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "-";
+  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const myPerms = await getMyPermissions();
+  if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_ORG)) {
+    permissionDenied();
+  }
+
+  const orgId = await getCurrentOrgId();
+  if (!orgId) redirect(ROUTES.ORG_SELECT);
+
+  const { id: jobId } = await params;
+  let detail: Awaited<ReturnType<typeof fetchJob>>;
+  try { detail = await fetchJob(orgId, jobId); } catch { notFound(); }
+
+  const { job, runs } = detail;
+  const canCancel = job.status === "pending" || job.status === "queued";
+  const canRetry = job.status === "failed" || job.status === "dead";
+  const isCron = job.job_type === "cron";
+  const payloadPreview = JSON.stringify(job.payload);
+
+  return (
+    <div className="space-y-6">
+      <Breadcrumb items={[{ href: ROUTES.ORG_SETTINGS_JOBS, label: "Jobs" }, { label: job.handler }]} />
+
+      <div className="card-base space-y-5">
+        <div className="page-header">
+          <div>
+            <h2 className="subsection-title text-foreground font-mono break-all">{job.handler}</h2>
+            <p className="text-xs text-muted-foreground mt-1">ID: <span className="font-mono">{job.id}</span></p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {canCancel && (
+              <form action={cancelJobAction.bind(null, orgId, job.id)}>
+                <Button size="sm" type="submit" variant="outline">Cancel Job</Button>
+              </form>
+            )}
+            {canRetry && (
+              <form action={retryJobAction.bind(null, orgId, job.id)}>
+                <Button size="sm" type="submit" variant="outline">Retry Job</Button>
+              </form>
+            )}
+            {isCron && (
+              <form action={pauseJobAction.bind(null, orgId, job.id, job.status !== "cancelled")}>
+                <Button size="sm" type="submit" variant="outline">
+                  {job.status === "cancelled" ? "Resume Schedule" : "Pause Schedule"}
+                </Button>
+              </form>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={cn("inline-flex items-center px-2.5 py-1 rounded-sm text-xs font-semibold", statusClass(job.status))}>{job.status}</span>
+          <span className={cn("inline-flex items-center px-2.5 py-1 rounded-sm text-xs font-semibold", priorityClass(job.priority))}>{PRIORITY_LABELS[job.priority]}</span>
+          <span className="text-xs bg-muted text-muted-foreground px-2.5 py-1 rounded-sm font-medium">{isCron ? "Cron" : "One-time"}</span>
+        </div>
+
+        <dl className="grid-responsive-2 gap-4 text-sm">
+          <div><dt className="text-muted-foreground mb-0.5">Retries</dt><dd className="text-foreground font-medium">{job.retry_count} / {job.max_retries}</dd></div>
+          <div><dt className="text-muted-foreground mb-0.5">Timeout</dt><dd className="text-foreground font-medium">{fmt(job.timeout_ms)}</dd></div>
+          <div><dt className="text-muted-foreground mb-0.5">Scheduled at</dt><dd className="text-foreground font-medium">{fmtDate(job.run_at)}</dd></div>
+          {job.last_run_at && <div><dt className="text-muted-foreground mb-0.5">Last run</dt><dd className="text-foreground font-medium">{fmtDate(job.last_run_at)}</dd></div>}
+          {isCron && job.schedule && <div><dt className="text-muted-foreground mb-0.5">Schedule</dt><dd className="font-mono text-foreground">{job.schedule}</dd></div>}
+          {isCron && job.next_run_at && <div><dt className="text-muted-foreground mb-0.5">Next run</dt><dd className="text-foreground font-medium">{fmtDate(job.next_run_at)}</dd></div>}
+        </dl>
+
+        <div>
+          <p className="section-label mb-2">Payload</p>
+          <pre className="bg-muted rounded-md p-3 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all">
+            {payloadPreview.length > 200 ? `${payloadPreview.slice(0, 200)}…` : payloadPreview}
+          </pre>
+        </div>
+
+        {job.last_error && (
+          <div>
+            <p className="section-label text-destructive mb-2">Last Error</p>
+            <pre className="bg-destructive/5 border border-destructive/20 rounded-md p-3 text-xs font-mono text-destructive overflow-x-auto whitespace-pre-wrap break-all">
+              {job.last_error}
+            </pre>
+          </div>
+        )}
+      </div>
+
+      <div className="card-base">
+        <h3 className="subsection-title mb-4">
+          Run History
+          {runs.length > 0 && <span className="ms-2 text-sm font-normal text-muted-foreground">({runs.length} {runs.length === 1 ? "attempt" : "attempts"})</span>}
+        </h3>
+
+        {runs.length === 0 ? (
+          <div className="empty-state py-8"><p className="text-sm text-muted-foreground">No runs recorded yet.</p></div>
+        ) : (
+          <ResponsiveTable>
+            <table className="w-full text-start">
+              <thead>
+                <tr className="whitespace-nowrap border-b border-border">
+                  {["Attempt", "Status", "Duration", "Error", "Started"].map((h) => (
+                    <th className="pb-3 px-4 section-label" key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => (
+                  <tr className="whitespace-nowrap border-b border-border last:border-0" key={run.id}>
+                    <td className="py-3 px-4 text-sm text-foreground">#{run.attempt}</td>
+                    <td className="py-3 px-4">
+                      <span className={cn("inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium", statusClass(run.status))}>
+                        {run.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-sm text-muted-foreground whitespace-nowrap">{fmt(run.duration_ms)}</td>
+                    <td className="py-3 px-4 text-sm text-muted-foreground">
+                      {run.error
+                        ? <span className="text-destructive break-all">{run.error.slice(0, 80)}{run.error.length > 80 ? "…" : ""}</span>
+                        : "-"}
+                    </td>
+                    <td className="py-3 px-4 text-sm text-muted-foreground whitespace-nowrap">{fmtDate(run.started_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+        )}
+      </div>
+    </div>
+  );
+}

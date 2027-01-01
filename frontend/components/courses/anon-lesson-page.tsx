@@ -1,0 +1,118 @@
+"use client";
+
+import { Lock } from "lucide-react";
+import Link from "next/link";
+import { CourseTitleLink } from "@/components/courses/course-title-link";
+import { setAnonModuleCompleted } from "@/lib/courses/anon-progress";
+import { renderModuleMarkdown } from "@/lib/courses/markdown";
+import { computeCompletion } from "@/lib/courses/progress";
+import { ANON_READABLE_TYPES, moduleKindLabel } from "@/lib/courses/module-types";
+import type { CourseTree, ModuleTranslation } from "@/lib/server/courses";
+import { LessonLanguageSwitcher } from "@/components/courses/lesson-language-switcher";
+import { useAnonProgress } from "@/components/courses/use-anon-progress";
+import { CourseProgressBar } from "@/components/courses/course-progress-bar";
+import { ModuleProgressRail } from "@/components/courses/module-progress-rail";
+import { ModuleToc } from "@/components/courses/module-toc";
+import { ModuleNavFooter } from "@/components/courses/module-nav-footer";
+import { AnonModuleNotes } from "@/components/courses/anon-module-notes";
+import { AnonModuleCompleteButton } from "@/components/courses/anon-module-complete-button";
+import { AnonLessonNotes } from "@/components/courses/anon-lesson-notes";
+import { AnonCourseBanner } from "@/components/courses/anon-course-banner";
+import { Badge } from "@nayanjaiswal1/kit/ui/badge";
+import ROUTES from "@/lib/routes";
+import { formatMinutes } from "@/lib/courses/tracker";
+
+interface AnonLessonPageProps {
+  course: CourseTree;
+  currentModuleId: string;
+  translations: ModuleTranslation[];
+  activeLocale: string | null;
+}
+
+export function AnonLessonPage({ course, currentModuleId, translations, activeLocale }: AnonLessonPageProps) {
+  const { completedIds, notes, progress } = useAnonProgress(course.id);
+
+  const allModules = course.sections.flatMap((s) => s.modules);
+  const currentIndex = allModules.findIndex((m) => m.id === currentModuleId);
+  const currentModule = allModules[currentIndex];
+  if (!currentModule) return null;
+
+  const prevModule = currentIndex > 0 ? allModules[currentIndex - 1] : null;
+  const nextModule = currentIndex < allModules.length - 1 ? allModules[currentIndex + 1] : null;
+
+  const { completed: completedCount, total: totalCount } = computeCompletion(allModules.map((m) => m.id), progress);
+
+  function toggleComplete() {
+    setAnonModuleCompleted(course.id, currentModule.id, !completedIds.has(currentModule.id));
+  }
+
+  const isReadable = ANON_READABLE_TYPES.has(currentModule.type);
+  const activeBody = translations.find((t) => t.locale === activeLocale)?.content_body ?? currentModule.content_body;
+  const notesResult = isReadable && activeBody ? renderModuleMarkdown(activeBody) : null;
+  const nextPath = ROUTES.courseLearnModule(course.slug, currentModule.id);
+
+  return (
+        <div className="mx-auto flex max-w-7xl flex-col gap-8 py-6 lg:py-8 xl:flex-row xl:items-start xl:gap-0">
+          <article className="mx-auto w-full min-w-0 max-w-3xl flex-1">
+            <AnonCourseBanner nextPath={nextPath} />
+            <CourseTitleLink slug={course.slug} title={course.title} />
+
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <h1 className="page-title min-w-0 flex-1 break-words">{currentModule.title}</h1>
+            </div>
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-muted-foreground">
+                {[moduleKindLabel(currentModule.type, Boolean(currentModule.lab_id)), currentModule.estimated_minutes && formatMinutes(currentModule.estimated_minutes)].filter(Boolean).join(" · ")}
+              </p>
+              {completedIds.has(currentModule.id) && (
+                <Badge className="badge-success" variant="outline">Completed</Badge>
+              )}
+              {isReadable && notesResult && (
+                <LessonLanguageSwitcher activeLocale={activeLocale} basePath={nextPath} translations={translations} />
+              )}
+            </div>
+
+            {isReadable && notesResult ? (
+              <AnonModuleNotes isSystemDesign={currentModule.type === "system_design"} segments={notesResult.segments} />
+            ) : (
+              <div className="empty-state flex-col gap-2 py-16">
+                <Lock aria-hidden className="h-10 w-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  This lesson type needs an account to open.
+                </p>
+                <Link className="text-sm font-medium text-primary underline underline-offset-2" href={`${ROUTES.LOGIN}?next=${encodeURIComponent(nextPath)}`}>
+                  Sign in to continue
+                </Link>
+              </div>
+            )}
+
+            <ModuleNavFooter
+              completeButton={
+                isReadable ? (
+                  <AnonModuleCompleteButton completed={completedIds.has(currentModule.id)} onToggle={toggleComplete} />
+                ) : null
+              }
+              courseSlug={course.slug}
+              nextModule={nextModule}
+              prevModule={prevModule}
+            />
+          </article>
+
+          <ModuleProgressRail>
+            <CourseProgressBar className="hidden xl:flex" completed={completedCount} total={totalCount} />
+            {isReadable && (
+              <AnonLessonNotes
+                courseId={course.id}
+                initialContent={notes[currentModule.id] ?? null}
+                moduleId={currentModule.id}
+              />
+            )}
+            {notesResult && (
+              <div className="hidden min-h-0 flex-1 overflow-y-auto xl:block">
+                <ModuleToc entries={notesResult.toc} />
+              </div>
+            )}
+          </ModuleProgressRail>
+        </div>
+  );
+}

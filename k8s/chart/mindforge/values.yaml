@@ -1,0 +1,181 @@
+# Defaults shared by every environment. Per-env files (values-dev|stage|prod.yaml)
+# override only what differs. Secrets never live here: they come from the
+# Secret named by `secret.name` (see k8s/secrets.env.example).
+
+# Public hostname. Required; set in values-<env>.yaml or --set domain=...
+domain: ""
+# Hostname scheme for the browser-facing URLs. nip.io/local uses https too.
+publicScheme: https
+
+# Internet hostname served through a Cloudflare Tunnel (TLS ends at Cloudflare, so
+# Traefik sees plain HTTP on gateway.httpPort). When set, every browser-facing URL
+# uses it instead of `domain`, and the Gateway/HTTPRoute accept it. Empty = not published.
+# Onboard a new domain with scripts/add-domain.sh.
+# Which CI build produced this deploy; shown by GET /version. deploy-k8s.sh fills it from GIT_COMMIT / BUILD_NUMBER.
+build:
+  version: ""   # full build name, e.g. v0.2.0-dev.57+75cebb14; empty = image.tag
+  commit: ""
+  number: ""
+  date: ""      # UTC build/deploy time, RFC 3339
+
+public:
+  host: ""
+
+image:
+  registry: ""          # e.g. ghcr.io/nayanjaiswal1; empty = local image names
+  tag: latest
+  pullPolicy: IfNotPresent
+  overrides: {}         # full image ref per service, e.g. labproxy: localhost:5000/mindforge-labproxy:ide1
+
+# Share of the usual CPU reservation the app and data store pods ask for; CPU limits do not change.
+cpuRequestPercent: 100
+
+replicas:
+  backend: 2
+  frontend: 2
+  labproxy: 2
+
+# CPU autoscaling for the backend. Off by default (single-node k3s has no room to scale out); when on,
+# replicas.backend is ignored. Mind the Postgres connection budget: maxReplicas x pool_max_conns
+# (docs/database-scaling.md).
+autoscaling:
+  backend:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    cpuUtilization: 70
+
+# minAvailable: 1 for backend and frontend. Only rendered when that workload runs 2+ replicas, so a
+# single-replica install can still drain its node.
+podDisruptionBudget:
+  enabled: true
+
+# Ingress default-deny for the app namespace, plus allows for same-namespace traffic, the Gateway
+# controller namespace and the monitoring namespace. Off by default: turn on only after checking that the
+# tunnel/ingress client (cloudflared) runs in one of the allowed namespaces or is listed in extraIngressNamespaces.
+# Lab pods stay blocked: their egress policy already denies cluster ranges and no rule here admits their namespace.
+networkPolicy:
+  defaultDeny:
+    enabled: false
+    gatewayNamespace: kube-system
+    monitoringNamespace: monitoring
+    extraIngressNamespaces: []
+
+# TLS for the in-cluster Postgres and Redis (needs cert-manager). plaintext keeps the unencrypted ports open beside it:
+# turn TLS on first, move the URLs in the Secret, then set plaintext to false. Doing all at once would leave a rolled
+# back release unable to connect (docs/server-hardening.md).
+datastoreTLS:
+  enabled: false
+  plaintext: true
+
+secret:
+  name: mindforge-secrets
+  # Pass sha256 of the secrets file on deploy so pods roll when secrets change:
+  #   --set secret.checksum=$(sha256sum secrets.env | cut -d' ' -f1)
+  checksum: ""
+
+namespaces:
+  labs: mindforge-labs
+  piston: mindforge-piston
+
+gateway:
+  className: traefik
+  clusterIssuer: letsencrypt-prod
+  httpPort: 80
+  httpsPort: 443
+
+# Wildcard preview subdomains (*.labs.<domain>). Needs a DNS-01 ClusterIssuer;
+# disable where none exists (local).
+preview:
+  enabled: true
+  dnsIssuer: letsencrypt-dns01
+
+redis:
+  # AOF on a node-local volume so sessions and rate-limit counters survive a restart.
+  persistence:
+    enabled: true
+    size: 1Gi
+
+# Object storage. Two engines can run side by side while files move from one to the other; `engine` decides which one
+# answers on the Service `minio`, the only name the app and the HTTPRoute know (docs/object-storage.md).
+objectStore:
+  engine: minio      # minio | rustfs
+
+minio:
+  # false stops the pod and keeps its volume claim (data-minio-0).
+  enabled: true
+  image: minio/minio:RELEASE.2024-11-07T00-52-20Z
+  storage: 20Gi
+
+rustfs:
+  enabled: false
+  image: rustfs/rustfs@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620   # 1.1.0, as in .github/workflows/e2e.yml
+  storage: 20Gi
+
+piston:
+  enabled: true      # false when PISTON_URL points at an external instance
+  # privileged = host root, what upstream documents. sysbox = no privileged container (needs the sysbox-runc runtime on
+  # the node). Prove it on staging before switching the live site: docs/labs.md "Piston sandbox".
+  sandbox: privileged
+  image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+  storage: 10Gi
+  # The image ships with no language runtimes. The installer sidecar adds any missing one
+  # (latest version in the Piston package index) onto the PVC. These are Piston package names,
+  # not runtime names (package node provides javascript); keep in step with
+  # pistonLabLanguages in backend/internal/labs/piston.go.
+  languages: [python, node, typescript, go, java]
+
+# Opt-in self-hosted Postgres. Default is external (DATABASE_URL in the Secret).
+postgres:
+  inCluster: false
+  image: postgres:16-alpine
+  storage: 10Gi
+  # Server flags. pg_stat_statements records per-query totals; statements slower than
+  # log_min_duration_statement (ms) are logged. See docs/database-scaling.md.
+  args:
+    - -c
+    - shared_preload_libraries=pg_stat_statements
+    - -c
+    - pg_stat_statements.track=top
+    - -c
+    - log_min_duration_statement=500
+
+sysbox:
+  runtimeClass: true
+
+# Overrides for the ConfigMap. Keys derived from `domain` (URLs, MinIO endpoint,
+# preview domain) are computed in templates/configmap.yaml; set them here only
+# to override the derived value.
+config:
+  ENV: production
+  EMAIL_FROM: noreply@sadhaklab.in
+  SMTP_HOST: smtp-relay.brevo.com
+  SMTP_PORT: "587"
+  NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED: "false"
+  NEXT_PUBLIC_GITHUB_OAUTH_ENABLED: "false"
+  NEXT_PUBLIC_LINKEDIN_OAUTH_ENABLED: "false"
+  LLM_PROVIDER: disabled
+  LLM_MODEL: claude-sonnet-5-5
+  LLM_BASE_URL: ""
+  LLM_TIMEOUT: 30s
+  # Embeddings (AI connector duplicate detection): empty base URL = disabled. EMBED_API_KEY goes in the Secret.
+  EMBED_BASE_URL: ""
+  EMBED_MODEL: ""
+  PISTON_TIMEOUT: 30s
+  MINIO_BUCKET: mindforge
+  ACCESS_TOKEN_TTL: 15m
+  REFRESH_TOKEN_TTL: 720h
+  PASSWORD_RESET_TTL: 30m
+  EMAIL_VERIFICATION_TTL: 24h
+  DEFAULT_ORG_ID: "00000000-0000-0000-0000-000000000001"
+
+# Disk limit for lab-namespace containers that set none.
+labs:
+  defaultDiskLimit: 6Gi
+  # Lab images (bare names, as in LABS_IMAGE_PROFILES) kept pulled on every node by
+  # templates/labs-prepull.yaml, so a first lab start skips the pull. Empty = no DaemonSet.
+  # Listed images are pinned on disk (image GC cannot remove them): list only the most-used ones.
+  prepullImages: []
+  # Where the prepull DaemonSet runs: label selector and tolerations for the lab nodes.
+  prepullNodeSelector: {}
+  prepullTolerations: []

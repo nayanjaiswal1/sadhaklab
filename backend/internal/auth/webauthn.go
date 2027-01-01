@@ -1,0 +1,624 @@
+package auth
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/nayanjaiswal1/kit/authtoken"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/mindforge/backend/internal/authevents"
+	"github.com/nayanjaiswal1/kit/httputil"
+)
+
+const webAuthnSessionTTL = 5 * time.Minute
+
+var errWebAuthnStore = errors.New("auth: webauthn user store unavailable")
+
+type webAuthnUser struct {
+	userID string
+	id     []byte
+	email  string
+	name   string
+	creds  []webauthn.Credential
+}
+
+func (u *webAuthnUser) WebAuthnID() []byte                         { return u.id }
+func (u *webAuthnUser) WebAuthnName() string                       { return u.email }
+func (u *webAuthnUser) WebAuthnDisplayName() string                { return u.name }
+func (u *webAuthnUser) WebAuthnCredentials() []webauthn.Credential { return u.creds }
+
+func (h *Handler) loadWebAuthnUser(ctx context.Context, userID string) (*webAuthnUser, error) {
+	parsedID, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, fmt.Errorf("auth: webauthn parse user id: %w", err)
+	}
+
+	var name, email string
+	if err := h.pool.QueryRow(ctx,
+		`SELECT name, email FROM users WHERE id = $1`, userID,
+	).Scan(&name, &email); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("auth: webauthn load user: %w", err)
+		}
+		return nil, fmt.Errorf("auth: webauthn load user: %w: %w", errWebAuthnStore, err)
+	}
+
+	rows, err := h.pool.Query(ctx,
+		`SELECT credential_id, public_key, attestation_type, transports, aaguid,
+		        sign_count, backup_eligible, backup_state
+		 FROM webauthn_credentials WHERE user_id = $1`,
+		userID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("auth: webauthn load credentials: %w: %w", errWebAuthnStore, err)
+	}
+	defer rows.Close()
+
+	var creds []webauthn.Credential
+	for rows.Next() {
+		var (
+			c          webauthn.Credential
+			transports []string
+		)
+		if err := rows.Scan(&c.ID, &c.PublicKey, &c.AttestationType, &transports,
+			&c.Authenticator.AAGUID, &c.Authenticator.SignCount,
+			&c.Flags.BackupEligible, &c.Flags.BackupState,
+		); err != nil {
+			return nil, fmt.Errorf("auth: webauthn scan credential: %w: %w", errWebAuthnStore, err)
+		}
+		for _, t := range transports {
+			c.Transport = append(c.Transport, protocol.AuthenticatorTransport(t))
+		}
+		creds = append(creds, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("auth: webauthn credentials rows: %w: %w", errWebAuthnStore, err)
+	}
+
+	return &webAuthnUser{
+		userID: userID,
+		id:     parsedID[:],
+		email:  email,
+		name:   name,
+		creds:  creds,
+	}, nil
+}
+
+func writeWebAuthnStoreUnavailable(w http.ResponseWriter, err error) {
+	slog.Error("auth: webauthn login finish load user", "error", err)
+	httputil.WriteError(w, http.StatusServiceUnavailable, "Sign-in is temporarily unavailable. Please try again.")
+}
+
+func parseWebAuthnUserID(raw []byte) (string, error) {
+	id, err := uuid.FromBytes(raw)
+	if err != nil {
+		return "", fmt.Errorf("auth: parse webauthn user handle: %w", err)
+	}
+	return id.String(), nil
+}
+
+func (h *Handler) saveWebAuthnSession(ctx context.Context, prefix string, session *webauthn.SessionData) (string, error) {
+	handle := authtoken.RandomHex(16)
+
+	data, err := json.Marshal(session)
+	if err != nil {
+		return "", fmt.Errorf("auth: webauthn marshal session: %w", err)
+	}
+
+	if err := h.rdb.Set(ctx, "webauthn:"+prefix+":"+handle, data, webAuthnSessionTTL).Err(); err != nil {
+		return "", fmt.Errorf("auth: webauthn save session: %w", err)
+	}
+	return handle, nil
+}
+
+func (h *Handler) takeWebAuthnSession(ctx context.Context, prefix, handle string) (*webauthn.SessionData, error) {
+	if handle == "" {
+		return nil, fmt.Errorf("auth: webauthn empty session handle")
+	}
+
+	data, err := h.rdb.GetDel(ctx, "webauthn:"+prefix+":"+handle).Bytes()
+	if err != nil {
+		return nil, fmt.Errorf("auth: webauthn session not found or expired: %w", err)
+	}
+
+	var session webauthn.SessionData
+	if err := json.Unmarshal(data, &session); err != nil {
+		return nil, fmt.Errorf("auth: webauthn unmarshal session: %w", err)
+	}
+	return &session, nil
+}
+
+func (h *Handler) requireWebAuthn(w http.ResponseWriter) bool {
+	if h.wa == nil {
+		httputil.WriteError(w, http.StatusServiceUnavailable, "Passkey sign-in is not available.")
+		return false
+	}
+	return true
+}
+
+func (h *Handler) HandleWebAuthnRegisterBegin(w http.ResponseWriter, r *http.Request) {
+	if !h.requireWebAuthn(w) {
+		return
+	}
+
+	claims, ok := RequireClaims(w, r)
+	if !ok || !h.requireStepUp(w, r, claims.UserID) {
+		return
+	}
+
+	user, err := h.loadWebAuthnUser(r.Context(), claims.UserID)
+	if err != nil {
+		slog.Error("auth: webauthn register begin load user", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not start passkey registration.")
+		return
+	}
+
+	exclude := make([]protocol.CredentialDescriptor, len(user.creds))
+	for i, c := range user.creds {
+		exclude[i] = c.Descriptor()
+	}
+
+	requireResidentKey := true
+	creation, session, err := h.wa.BeginRegistration(user,
+		webauthn.WithExclusions(exclude),
+		webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+			ResidentKey:        protocol.ResidentKeyRequirementRequired,
+			RequireResidentKey: &requireResidentKey,
+			UserVerification:   protocol.VerificationRequired,
+		}),
+	)
+	if err != nil {
+		slog.Error("auth: webauthn register begin", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not start passkey registration.")
+		return
+	}
+
+	handle, err := h.saveWebAuthnSession(r.Context(), "reg", session)
+	if err != nil {
+		slog.Error("auth: webauthn register begin save session", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not start passkey registration.")
+		return
+	}
+
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"handle":  handle,
+		"options": creation,
+	})
+}
+
+type webauthnRegisterFinishRequest struct {
+	Handle   string          `json:"handle"`
+	Nickname string          `json:"nickname"`
+	Response json.RawMessage `json:"response"`
+}
+
+func (h *Handler) HandleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Request) {
+	if !h.requireWebAuthn(w) {
+		return
+	}
+
+	claims, ok := RequireClaims(w, r)
+	if !ok {
+		return
+	}
+
+	var req webauthnRegisterFinishRequest
+	if !httputil.DecodeJSON(w, r, &req) || req.Handle == "" || len(req.Response) == 0 {
+		return
+	}
+
+	session, err := h.takeWebAuthnSession(r.Context(), "reg", req.Handle)
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "Passkey registration expired. Please try again.")
+		return
+	}
+
+	user, err := h.loadWebAuthnUser(r.Context(), claims.UserID)
+	if err != nil {
+		slog.Error("auth: webauthn register finish load user", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not complete passkey registration.")
+		return
+	}
+
+	parsedResponse, err := protocol.ParseCredentialCreationResponseBytes(req.Response)
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "Invalid passkey response.")
+		return
+	}
+
+	credential, err := h.wa.CreateCredential(user, *session, parsedResponse)
+	if err != nil {
+		slog.Error("auth: webauthn register finish create credential", "error", err)
+		httputil.WriteError(w, http.StatusBadRequest, "Could not verify passkey.")
+		return
+	}
+
+	nickname := strings.TrimSpace(req.Nickname)
+	if nickname == "" {
+		nickname = "Passkey"
+	}
+	if len(nickname) > 80 {
+		nickname = nickname[:80]
+	}
+
+	transports := make([]string, len(credential.Transport))
+	for i, t := range credential.Transport {
+		transports[i] = string(t)
+	}
+
+	var credID string
+	if err := h.pool.QueryRow(r.Context(),
+		`INSERT INTO webauthn_credentials
+		   (user_id, credential_id, public_key, attestation_type, transports, aaguid,
+		    sign_count, backup_eligible, backup_state, nickname)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 RETURNING id`,
+		claims.UserID, credential.ID, credential.PublicKey, credential.AttestationType,
+		transports, credential.Authenticator.AAGUID, credential.Authenticator.SignCount,
+		credential.Flags.BackupEligible, credential.Flags.BackupState, nickname,
+	).Scan(&credID); err != nil {
+		slog.Error("auth: webauthn register finish insert credential", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not save passkey.")
+		return
+	}
+
+	authevents.Emit(r.Context(), h.pool, r, claims.UserID, authevents.PasskeyAdded)
+	h.notifyUserSecurityChange(r.Context(), claims.UserID, "a passkey was added")
+	httputil.WriteJSON(w, http.StatusCreated, map[string]any{
+		"credential": map[string]any{
+			"id":       credID,
+			"nickname": nickname,
+		},
+	})
+}
+
+type webauthnCredentialResponse struct {
+	ID          string     `json:"id"`
+	Nickname    string     `json:"nickname"`
+	CreatedAt   time.Time  `json:"created_at"`
+	LastUsedAt  *time.Time `json:"last_used_at"`
+	BackupState bool       `json:"backup_state"`
+}
+
+func (h *Handler) HandleWebAuthnCredentialsList(w http.ResponseWriter, r *http.Request) {
+	claims, ok := RequireClaims(w, r)
+	if !ok {
+		return
+	}
+
+	rows, err := h.pool.Query(r.Context(),
+		`SELECT id, nickname, created_at, last_used_at, backup_state
+		 FROM webauthn_credentials WHERE user_id = $1 ORDER BY created_at`,
+		claims.UserID,
+	)
+	if err != nil {
+		slog.Error("auth: webauthn list credentials", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not load passkeys.")
+		return
+	}
+	defer rows.Close()
+
+	creds := []webauthnCredentialResponse{}
+	for rows.Next() {
+		var c webauthnCredentialResponse
+		if err := rows.Scan(&c.ID, &c.Nickname, &c.CreatedAt, &c.LastUsedAt, &c.BackupState); err != nil {
+			slog.Error("auth: webauthn scan credential row", "error", err)
+			httputil.WriteError(w, http.StatusInternalServerError, "Could not load passkeys.")
+			return
+		}
+		creds = append(creds, c)
+	}
+	if err := rows.Err(); err != nil {
+		slog.Error("auth: webauthn credential rows", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not load passkeys.")
+		return
+	}
+
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"credentials": creds})
+}
+
+func (h *Handler) HandleWebAuthnCredentialRename(w http.ResponseWriter, r *http.Request) {
+	claims, ok := RequireClaims(w, r)
+	if !ok {
+		return
+	}
+
+	id := chi.URLParam(r, "id")
+
+	var req struct {
+		Nickname string `json:"nickname"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+
+	nickname := strings.TrimSpace(req.Nickname)
+	if nickname == "" || len(nickname) > 80 {
+		httputil.WriteFieldErrors(w, http.StatusUnprocessableEntity, map[string]string{
+			"nickname": "Nickname must be between 1 and 80 characters.",
+		})
+		return
+	}
+
+	tag, err := h.pool.Exec(r.Context(),
+		`UPDATE webauthn_credentials SET nickname = $1 WHERE id = $2 AND user_id = $3`,
+		nickname, id, claims.UserID,
+	)
+	if err != nil {
+		slog.Error("auth: webauthn rename credential", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not rename passkey.")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		httputil.WriteError(w, http.StatusNotFound, "Passkey not found.")
+		return
+	}
+
+	httputil.WriteJSON(w, http.StatusOK, map[string]string{"message": "Passkey renamed."})
+}
+
+func (h *Handler) HandleWebAuthnCredentialDelete(w http.ResponseWriter, r *http.Request) {
+	claims, ok := RequireClaims(w, r)
+	if !ok {
+		return
+	}
+
+	id := chi.URLParam(r, "id")
+
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		slog.Error("auth: webauthn delete credential begin tx", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+
+	var exists bool
+	if err := tx.QueryRow(r.Context(),
+		`SELECT EXISTS(SELECT 1 FROM webauthn_credentials WHERE id = $1 AND user_id = $2)`,
+		id, claims.UserID,
+	).Scan(&exists); err != nil {
+		slog.Error("auth: webauthn delete credential check exists", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+	if !exists {
+		httputil.WriteError(w, http.StatusNotFound, "Passkey not found.")
+		return
+	}
+
+	var hasPassword bool
+	var passkeyCount, socialCount int
+	if err := tx.QueryRow(r.Context(),
+		`SELECT password_hash IS NOT NULL FROM users WHERE id = $1`, claims.UserID,
+	).Scan(&hasPassword); err != nil {
+		slog.Error("auth: webauthn delete credential check password", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+	if err := tx.QueryRow(r.Context(),
+		`SELECT COUNT(*) FROM webauthn_credentials WHERE user_id = $1`, claims.UserID,
+	).Scan(&passkeyCount); err != nil {
+		slog.Error("auth: webauthn delete credential count passkeys", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+	if err := tx.QueryRow(r.Context(),
+		`SELECT COUNT(*) FROM social_accounts WHERE user_id = $1`, claims.UserID,
+	).Scan(&socialCount); err != nil {
+		slog.Error("auth: webauthn delete credential count social", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+
+	if !hasPassword && socialCount == 0 && passkeyCount <= 1 {
+		httputil.WriteError(w, http.StatusConflict, "Add another sign-in method before removing your last passkey.")
+		return
+	}
+
+	if _, err := tx.Exec(r.Context(),
+		`DELETE FROM webauthn_credentials WHERE id = $1 AND user_id = $2`, id, claims.UserID,
+	); err != nil {
+		slog.Error("auth: webauthn delete credential", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("auth: webauthn delete credential commit", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not remove passkey.")
+		return
+	}
+
+	authevents.Emit(r.Context(), h.pool, r, claims.UserID, authevents.PasskeyRemoved)
+	h.notifyUserSecurityChange(r.Context(), claims.UserID, "a passkey was removed")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) HandleWebAuthnLoginBegin(w http.ResponseWriter, r *http.Request) {
+	if !h.requireWebAuthn(w) {
+		return
+	}
+
+	assertion, session, err := h.wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
+	if err != nil {
+		slog.Error("auth: webauthn login begin", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not start passkey sign-in.")
+		return
+	}
+
+	handle, err := h.saveWebAuthnSession(r.Context(), "login", session)
+	if err != nil {
+		slog.Error("auth: webauthn login begin save session", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Could not start passkey sign-in.")
+		return
+	}
+
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"handle":  handle,
+		"options": assertion,
+	})
+}
+
+type webauthnLoginFinishRequest struct {
+	Handle   string          `json:"handle"`
+	Response json.RawMessage `json:"response"`
+}
+
+func (h *Handler) HandleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Request) {
+	if !h.requireWebAuthn(w) {
+		return
+	}
+
+	var req webauthnLoginFinishRequest
+	if !httputil.DecodeJSON(w, r, &req) || req.Handle == "" || len(req.Response) == 0 {
+		return
+	}
+
+	session, err := h.takeWebAuthnSession(r.Context(), "login", req.Handle)
+	if err != nil {
+		httputil.WriteError(w, http.StatusUnauthorized, "Passkey sign-in expired. Please try again.")
+		return
+	}
+
+	parsedResponse, err := protocol.ParseCredentialRequestResponseBytes(req.Response)
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "Invalid passkey response.")
+		return
+	}
+
+	var (
+		credential *webauthn.Credential
+		u          *webAuthnUser
+	)
+
+	if len(session.UserID) > 0 {
+		knownUserID, perr := parseWebAuthnUserID(session.UserID)
+		if perr != nil {
+			httputil.WriteError(w, http.StatusUnauthorized, "Invalid or expired passkey session.")
+			return
+		}
+		loaded, lerr := h.loadWebAuthnUser(r.Context(), knownUserID)
+		if errors.Is(lerr, errWebAuthnStore) {
+			writeWebAuthnStoreUnavailable(w, lerr)
+			return
+		}
+		if lerr != nil {
+			httputil.WriteError(w, http.StatusUnauthorized, "Invalid or expired passkey session.")
+			return
+		}
+		u = loaded
+		credential, err = h.wa.ValidateLogin(u, *session, parsedResponse)
+	} else {
+		var gotUser webauthn.User
+		gotUser, credential, err = h.wa.ValidatePasskeyLogin(func(rawID, userHandle []byte) (webauthn.User, error) {
+			discoveredID, herr := parseWebAuthnUserID(userHandle)
+			if herr != nil {
+				return nil, herr
+			}
+			return h.loadWebAuthnUser(r.Context(), discoveredID)
+		}, *session, parsedResponse)
+		if err == nil {
+			u, _ = gotUser.(*webAuthnUser)
+		}
+	}
+
+	if errors.Is(err, errWebAuthnStore) {
+		writeWebAuthnStoreUnavailable(w, err)
+		return
+	}
+	if err != nil || u == nil {
+		slog.Error("auth: webauthn login finish validate", "error", err)
+		httputil.WriteError(w, http.StatusUnauthorized, "Passkey sign-in failed.")
+		return
+	}
+
+	if !credential.Flags.UserVerified {
+		slog.Warn("auth: webauthn login without user verification", "user_id", u.userID)
+		httputil.WriteError(w, http.StatusUnauthorized, "Passkey sign-in failed.")
+		return
+	}
+
+	cloneWarning := credential.Authenticator.CloneWarning
+	if _, err := h.pool.Exec(r.Context(),
+		`UPDATE webauthn_credentials
+		 SET sign_count = GREATEST(sign_count, $1), last_used_at = now(),
+		     clone_warning = $2, backup_state = $3
+		 WHERE credential_id = $4`,
+		credential.Authenticator.SignCount, cloneWarning, credential.Flags.BackupState, credential.ID,
+	); err != nil {
+		slog.Error("auth: webauthn login finish update credential", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Sign-in failed.")
+		return
+	}
+
+	if cloneWarning {
+		slog.Warn("auth: webauthn clone warning detected", "user_id", u.userID)
+		authevents.Emit(r.Context(), h.pool, r, u.userID, authevents.PasskeyCloneWarning)
+
+		if err := h.enqueueAuthEmail(r.Context(), emailTypePasskeyCloneAlert, u.email, "",
+			"passkey_clone:"+u.userID+":"+time.Now().UTC().Format("20060102")); err != nil {
+			slog.Error("auth: webauthn clone alert email", "error", err)
+		}
+	}
+
+	type userRow struct {
+		ID             string
+		Name           string
+		Email          string
+		AvatarURL      *string
+		SessionVersion int
+		Status         string
+	}
+	var ur userRow
+	if err := h.pool.QueryRow(r.Context(),
+		`SELECT id, name, email, avatar_url, session_version, status FROM users WHERE id = $1`, u.userID,
+	).Scan(&ur.ID, &ur.Name, &ur.Email, &ur.AvatarURL, &ur.SessionVersion, &ur.Status); err != nil {
+		slog.Error("auth: webauthn login finish get user", "error", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "Sign-in failed.")
+		return
+	}
+
+	if msg := accountLockedMessage(ur.Status); msg != "" {
+		httputil.WriteError(w, http.StatusForbidden, msg)
+		return
+	}
+
+	if !h.ssoGate(w, r, ur.Email) {
+		return
+	}
+
+	body, ok := h.mintSession(w, r, sessionSubject{
+		ID:             ur.ID,
+		Name:           ur.Name,
+		Email:          ur.Email,
+		AvatarURL:      ur.AvatarURL,
+		SessionVersion: ur.SessionVersion,
+	}, "passkey", "webauthn login finish", "Sign-in failed.", nil)
+	if !ok {
+		return
+	}
+
+	httputil.WriteJSON(w, http.StatusOK, body)
+}
+
+func (h *Handler) notifyUserSecurityChange(ctx context.Context, userID, change string) {
+	var email string
+	if err := h.pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1`, userID).Scan(&email); err != nil {
+		slog.Error("auth: security notice lookup", "error", err)
+		return
+	}
+	h.notifySecurityChange(email, change)
+}

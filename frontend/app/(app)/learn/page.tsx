@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import { NavHubGrid } from "@/components/shared/nav-hub-grid";
+import ROUTES from "@/lib/routes";
+import { getLearnHubStats, type HubStats } from "@/lib/server/learn-hub";
+import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
+
+export const metadata: Metadata = { title: "Learn" };
+
+async function getHubStats(): Promise<Record<string, string>> {
+  const stats = await getLearnHubStats().catch(
+    (): HubStats => ({
+      enrollment_count: 0,
+      has_roadmap: false,
+      roadmap_module_count: 0,
+      roadmap_completed_count: 0,
+      prep_plan_count: 0,
+      pending_assessment_count: 0,
+      saved_highlight_count: 0,
+      due_card_count: 0,
+      path_total_count: 0,
+      path_solved_count: 0,
+      interview_exp_post_count: 0,
+    }),
+  );
+
+  return {
+    [ROUTES.COURSES]: stats.enrollment_count ? `${stats.enrollment_count} enrolled` : "Browse courses",
+    [ROUTES.INTERVIEW_PREP]: stats.prep_plan_count
+      ? `${stats.prep_plan_count} plan${stats.prep_plan_count === 1 ? "" : "s"}`
+      : "No plans yet",
+    [ROUTES.ASSESSMENTS]: stats.pending_assessment_count ? `${stats.pending_assessment_count} pending` : "All caught up",
+    [ROUTES.HIGHLIGHTS]: stats.saved_highlight_count ? `${stats.saved_highlight_count} saved` : "Nothing saved yet",
+    [ROUTES.REVIEW]: stats.due_card_count ? `${stats.due_card_count} due` : "Nothing due",
+    [ROUTES.PATHS]: [
+      stats.path_total_count ? `${stats.path_solved_count}/${stats.path_total_count} solved` : "No paths yet",
+      stats.has_roadmap ? `roadmap ${stats.roadmap_completed_count}/${stats.roadmap_module_count} steps` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    [ROUTES.INTERVIEW_EXP]: stats.interview_exp_post_count ? `${stats.interview_exp_post_count} posts` : "No posts yet",
+  };
+}
+
+export default async function LearnHubPage() {
+  const stats = await getHubStats();
+
+  return (
+    <div className="page-container">
+      <PageHeader title="Learn" description="Courses, assessments, practice, teaching tools, and every learning tool in one place." />
+
+      <NavHubGrid catalogue="learn" stats={stats} />
+    </div>
+  );
+}

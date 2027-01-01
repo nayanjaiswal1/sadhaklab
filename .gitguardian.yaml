@@ -1,0 +1,12 @@
+version: 2
+secret:
+  ignored_paths:
+    - content/bundles/100-days-of-devops/modules/104-day-87-secrets/**   # planted fake leaks the student must find
+    - content/bundles/100-days-of-devops/labs/100-days-day-87-lesson/**   # the same lab's graders and files
+    - content/bundles/interview-prep-45/modules/100-code-comeback/08-interview-prep-45-code-comeback-django-drf.quiz.yaml   # fake JWTs signed with a dummy secret in the JWT-verify exercise
+    - backend/internal/contentpipeline/lint/lint_test.go   # fake tokens the secret-lint rules must catch
+    - backend/cmd/labproxy/redact_test.go   # fake credentials the redaction tests must catch
+    - content/bundles/white-hat-hacking/labs/white-hat-hacking-mindset-lesson/**   # planted fake credentials students find and fix
+    - content/bundles/white-hat-hacking/labs/white-hat-hacking-client-side-lesson/**   # fake app logins for the XSS/CSRF/IDOR lab
+    - content/bundles/white-hat-hacking/labs/white-hat-hacking-linux-privesc-lesson/**   # fake password planted in shell history
+    - content/bundles/blue-team/labs/blue-team-log-analysis-lesson/**   # fake credentials inside generated attack logs

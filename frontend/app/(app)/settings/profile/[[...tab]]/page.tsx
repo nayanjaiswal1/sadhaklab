@@ -1,0 +1,177 @@
+import { notFound, redirect } from 'next/navigation'
+import Link from 'next/link'
+import { ArrowLeft, History } from 'lucide-react'
+import { fetchMyOverview, fetchMyProfile } from '@/lib/profile/server'
+import { getMyRank, getMyRewardProfile } from '@/lib/server/rewards'
+import { getMyGroups } from '@/lib/server/groups'
+import { getActivity } from '@/lib/server/activity'
+import { ActivityTimeline } from '@/components/activity/activity-timeline'
+import ROUTES from '@/lib/routes'
+import { ProfileHeader } from '@/components/profile/profile-header'
+import { ProfileOverview } from '@/components/profile/profile-overview'
+import { ProfileCompletion } from '@/components/profile/profile-completion'
+import { ProfileStats } from '@/components/profile/profile-stats'
+import { SkillsManager } from '@/components/profile/skills-manager'
+import { AchievementsCard } from '@/components/profile/achievements-card'
+import { SocialLinksForm } from '@/components/profile/social-links-form'
+import { ResumeUpload } from '@/components/profile/resume-upload'
+import { BasicInfoForm } from '../_components/basic-info-form'
+import {
+  updateBasicInfoAction,
+  updateSocialLinksAction,
+  addSkillAction,
+  removeSkillAction,
+  uploadAvatarAction,
+  parseResumeAction,
+  applyResumeAction,
+} from '../actions'
+import { cn } from '@/lib/utils'
+import { getI18n } from "@/lib/server/i18n"
+
+const EDIT_TABS = [
+  { key: 'edit',        label: 'Edit' },
+  { key: 'activity',    label: 'Activity' },
+] as const
+
+const TABS = [{ key: 'overview', label: 'Overview' }, ...EDIT_TABS] as const
+
+type TabKey = typeof TABS[number]['key']
+
+export default async function SettingsProfilePage({
+  params,
+}: {
+  params: Promise<{ tab?: string[] }>
+}) {
+  const { t } = await getI18n()
+  const profile = await fetchMyProfile()
+  if (!profile) redirect(ROUTES.LOGIN)
+
+  const { tab: segments = [] } = await params
+  if (segments.length > 1) notFound()
+  const rawTab = segments[0]
+  if (rawTab === 'overview') redirect(ROUTES.SETTINGS_PROFILE)
+  if (rawTab === 'profile') redirect(ROUTES.settingsProfileTab('edit'))
+  const activeTab: TabKey | undefined = rawTab ? TABS.find((tab) => tab.key === rawTab)?.key : 'overview'
+  if (!activeTab) notFound()
+
+  const rewardProfile = await getMyRewardProfile()
+
+  const [overview, rank, groups] = activeTab === 'overview'
+    ? await Promise.all([fetchMyOverview(), getMyRank('global'), getMyGroups()])
+    : [null, null, []]
+
+  const activityPage = activeTab === 'activity' ? await getActivity() : null
+
+  const breakdown = {
+    avatar: profile.avatar_url !== null,
+    bio: Boolean(profile.bio),
+    skills: profile.skills.length >= 3,
+    learningGoal: profile.learning_goal !== null,
+    domains: (profile.topics_interest?.length ?? 0) >= 1,
+    socialLinks: Boolean(
+      profile.social_links?.linkedin ||
+      profile.social_links?.github ||
+      profile.social_links?.portfolio
+    ),
+  }
+
+  if (activeTab === 'overview') {
+    return (
+      <ProfileOverview
+        groups={groups}
+        overview={overview}
+        profile={profile}
+        rank={rank}
+        rewardProfile={rewardProfile}
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <Link
+        className="-ms-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        href={ROUTES.SETTINGS_PROFILE}
+      >
+        <ArrowLeft aria-hidden="true" size={16} />
+        {t("Back to profile overview")}
+      </Link>
+
+      <ProfileHeader profile={profile} uploadAction={uploadAvatarAction} />
+
+      <ProfileCompletion
+        breakdown={breakdown}
+        score={profile.completion_score}
+      />
+
+      <nav aria-label={t("Profile settings sections")} className="border-b border-border">
+        <ul className="-mb-px flex overflow-x-auto">
+          {EDIT_TABS.map((tab) => {
+            const isActive = tab.key === activeTab
+            return (
+              <li className="shrink-0" key={tab.key}>
+                <Link
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-11 items-center whitespace-nowrap border-b-2 px-4 text-sm font-medium',
+                    'transition-colors duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    isActive
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+                  )}
+                  href={ROUTES.settingsProfileTab(tab.key)}
+                >
+                  {t(tab.label)}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+
+      <div className="space-y-6">
+        {activeTab === 'edit' && (
+          <>
+            <BasicInfoForm
+              profile={profile}
+              updateAction={updateBasicInfoAction}
+            />
+            <SocialLinksForm
+              socialLinks={profile.social_links}
+              updateAction={updateSocialLinksAction}
+            />
+            <SkillsManager
+              addAction={addSkillAction}
+              removeAction={removeSkillAction}
+              skills={profile.skills}
+            />
+            <ResumeUpload
+              applyAction={applyResumeAction}
+              parseAction={parseResumeAction}
+            />
+          </>
+        )}
+
+        {activeTab === 'activity' && (
+          <>
+            <AchievementsCard achievements={rewardProfile?.achievements ?? null} reward={rewardProfile} stats={profile.stats} />
+            <ProfileStats stats={profile.stats} />
+            {activityPage && (
+              activityPage.items.length === 0 ? (
+                <div className="card-base empty-state">
+                  <History aria-hidden="true" className="empty-state-icon" />
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">{t("Nothing tracked yet")}</p>
+                    <p className="text-sm">{t("Complete a module or review a card and it shows up here.")}</p>
+                  </div>
+                </div>
+              ) : (
+                <ActivityTimeline page={activityPage} timeZone={profile.timezone} />
+              )
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

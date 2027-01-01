@@ -1,0 +1,107 @@
+"use client";
+
+import { formatDate } from "@/lib/tickets/format";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+
+import { Badge } from "@nayanjaiswal1/kit/ui/badge";
+import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
+import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { AnswerForm } from "@/components/workspace/clarify/answer-form";
+import { QuestionComposer } from "@/components/workspace/clarify/question-composer";
+import { CommentsPanel } from "@/components/workspace/comments/comments-panel";
+import { apiFetch } from "@/lib/client/api";
+import { apiFetchLoader, useInfinitePage } from "@/lib/use-infinite-page";
+import type { WorkspaceComment } from "@/lib/workspace/phase3-server";
+import type { Page, RequirementQuestion } from "@/lib/workspace/types";
+
+interface QuestionThreadProps {
+  workspaceId: string;
+  initialPage: Page<RequirementQuestion>;
+}
+
+export function QuestionThread({ workspaceId, initialPage }: QuestionThreadProps) {
+  const { items: questions, hasMore, loading, fetchNext, setItems: setQuestions } = useInfinitePage(
+    initialPage,
+    apiFetchLoader((cursor) => `/workspaces/${workspaceId}/questions?cursor=${encodeURIComponent(cursor)}&limit=20`),
+  );
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [openComments, setOpenComments] = useState<Record<string, Page<WorkspaceComment>>>({});
+
+  function upsert(question: RequirementQuestion) {
+    setQuestions((prev) => (prev.some((p) => p.id === question.id)
+      ? prev.map((p) => (p.id === question.id ? question : p))
+      : [question, ...prev]));
+  }
+
+  function viewThread(question: RequirementQuestion) {
+    upsert(question);
+    setHighlightId(question.id);
+    document.getElementById(`question-${question.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function toggleComments(question: RequirementQuestion) {
+    if (openComments[question.id]) {
+      setOpenComments((prev) => {
+        const { [question.id]: _closed, ...rest } = prev;
+        return rest;
+      });
+      return;
+    }
+    const page = await apiFetch<Page<WorkspaceComment>>(`/workspaces/${workspaceId}/questions/${question.id}/comments?limit=20`);
+    setOpenComments((prev) => ({ ...prev, [question.id]: page ?? { items: [] } }));
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <QuestionComposer workspaceId={workspaceId} onAsked={upsert} onViewThread={viewThread} />
+
+      {questions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No questions yet. Be the first to ask.</p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {questions.map((q) => {
+            const opened = openComments[q.id];
+            return (
+              <div
+                className={cn("card-base flex flex-col gap-2", q.id === highlightId && "ring-2 ring-primary")}
+                id={`question-${q.id}`}
+                key={q.id}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 flex-1 text-sm font-medium">{q.question}</p>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {q.asker_name} · {formatDate(q.created_at)}
+                  </span>
+                </div>
+
+                {q.answer ? (
+                  <div className="flex flex-col gap-1 rounded-md bg-muted p-2.5 text-sm">
+                    <div className="flex items-center gap-2">
+                      {q.is_assumption && <Badge variant="outline">Assumption</Badge>}
+                      {q.answered_at && (
+                        <span className="text-xs text-muted-foreground">Answered {formatDate(q.answered_at)}</span>
+                      )}
+                    </div>
+                    <p className="whitespace-pre-wrap">{q.answer}</p>
+                  </div>
+                ) : q.is_assumption ? (
+                  <Badge className="w-fit" variant="outline">Marked as assumption, no explicit answer</Badge>
+                ) : (
+                  <AnswerForm question={q} workspaceId={workspaceId} onAnswered={upsert} />
+                )}
+
+                <Button className="w-fit px-0" size="sm" variant="link" onClick={() => void toggleComments(q)}>
+                  {opened ? "Hide comments" : `Comments (${q.comment_count})`}
+                </Button>
+                {opened && <CommentsPanel initialPage={opened} subjectId={q.id} subjectType="requirement_question" workspaceId={workspaceId} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <InfiniteSentinel hasMore={hasMore} loading={loading} onVisible={fetchNext} />
+    </div>
+  );
+}

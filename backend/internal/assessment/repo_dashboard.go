@@ -1,0 +1,275 @@
+package assessment
+
+import (
+	"context"
+	"fmt"
+	"math"
+
+	"github.com/mindforge/backend/internal/tenant"
+)
+
+type ClassHealth struct {
+	TotalStudents   int     `json:"total_students"`
+	OnTrackPct      float64 `json:"on_track_pct"`
+	NeedsSupportPct float64 `json:"needs_support_pct"`
+	NotEngagedPct   float64 `json:"not_engaged_pct"`
+}
+
+func computeClassHealth(roster []MemberProgress) ClassHealth {
+	total := len(roster)
+	if total == 0 {
+		return ClassHealth{}
+	}
+	var onTrack, needsSupport, notEngaged int
+	for _, m := range roster {
+		switch m.Status {
+		case StatusOnTrack:
+			onTrack++
+		case StatusNeedsSupport:
+			needsSupport++
+		default:
+			notEngaged++
+		}
+	}
+	return ClassHealth{
+		TotalStudents:   total,
+		OnTrackPct:      pct(onTrack, total),
+		NeedsSupportPct: pct(needsSupport, total),
+		NotEngagedPct:   pct(notEngaged, total),
+	}
+}
+
+func pct(n, total int) float64 {
+	if total == 0 {
+		return 0
+	}
+	return math.Round(float64(n)/float64(total)*1000) / 10
+}
+
+const (
+	MasteryMastered         = "mastered"
+	MasteryNeedsPractice    = "needs_practice"
+	MasteryNeedsReview      = "needs_review"
+	MasteryInsufficientData = "insufficient_data"
+)
+
+func masteryStatus(avgHints *float64) string {
+	switch {
+	case avgHints == nil:
+		return MasteryInsufficientData
+	case *avgHints <= 1:
+		return MasteryMastered
+	case *avgHints <= 3:
+		return MasteryNeedsPractice
+	default:
+		return MasteryNeedsReview
+	}
+}
+
+type ChapterMasteryCell struct {
+	UserID       string   `json:"user_id"`
+	UserName     string   `json:"user_name"`
+	SectionID    string   `json:"section_id"`
+	SectionTitle string   `json:"section_title"`
+	AvgHints     *float64 `json:"avg_hints"`
+	Status       string   `json:"status"`
+}
+
+func (r *Repo) ChapterMastery(ctx context.Context, orgID, groupID string) ([]ChapterMasteryCell, error) {
+	ctx = tenant.AllOrgs(ctx)
+	rows, err := r.pool.Query(ctx,
+		`SELECT u.id, u.name, sec.id, sec.title, AVG(ltc.hints_used)
+		 FROM users u
+		 CROSS JOIN (
+		   SELECT DISTINCT cs.id, cs.title, cs."position"
+		   FROM course_sections cs
+		   WHERE cs.course_id IN `+groupCourseIDsSQL+`
+		 ) sec
+		 LEFT JOIN course_modules cm ON cm.section_id = sec.id AND cm.type = 'lab'
+		 LEFT JOIN lab_definitions ld ON ld.module_id = cm.id
+		 LEFT JOIN lab_sessions ls ON ls.lab_id = ld.id AND ls.user_id = u.id
+		 LEFT JOIN lab_task_completions ltc ON ltc.session_id = ls.id
+		 WHERE u.id::text IN `+groupStudentIDsSQL+`
+		   AND `+groupInOrgSQL+`
+		 GROUP BY u.id, u.name, sec.id, sec.title, sec."position"
+		 ORDER BY u.name, sec."position"`, groupID, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("assessment: chapter mastery: %w", err)
+	}
+	defer rows.Close()
+
+	out := []ChapterMasteryCell{}
+	for rows.Next() {
+		var c ChapterMasteryCell
+		if err := rows.Scan(&c.UserID, &c.UserName, &c.SectionID, &c.SectionTitle, &c.AvgHints); err != nil {
+			return nil, fmt.Errorf("assessment: scan chapter mastery: %w", err)
+		}
+		c.Status = masteryStatus(c.AvgHints)
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+type ChapterHintStat struct {
+	SectionID    string  `json:"section_id"`
+	SectionTitle string  `json:"section_title"`
+	AvgHints     float64 `json:"avg_hints"`
+	StudentCount int     `json:"student_count"`
+}
+
+func (r *Repo) ChapterHintRanking(ctx context.Context, orgID, groupID string) ([]ChapterHintStat, error) {
+	ctx = tenant.AllOrgs(ctx)
+	rows, err := r.pool.Query(ctx,
+		`SELECT sec.id, sec.title, COALESCE(AVG(ltc.hints_used), 0), COUNT(DISTINCT ls.user_id)
+		 FROM course_sections sec
+		 LEFT JOIN course_modules cm ON cm.section_id = sec.id AND cm.type = 'lab'
+		 LEFT JOIN lab_definitions ld ON ld.module_id = cm.id
+		 LEFT JOIN lab_sessions ls ON ls.lab_id = ld.id
+		   AND ls.user_id::text IN `+groupStudentIDsSQL+`
+		 LEFT JOIN lab_task_completions ltc ON ltc.session_id = ls.id
+		 WHERE sec.course_id IN `+groupCourseIDsSQL+`
+		   AND `+groupInOrgSQL+`
+		 GROUP BY sec.id, sec.title
+		 ORDER BY AVG(ltc.hints_used) DESC NULLS LAST, sec.title`, groupID, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("assessment: chapter hint ranking: %w", err)
+	}
+	defer rows.Close()
+
+	out := []ChapterHintStat{}
+	for rows.Next() {
+		var s ChapterHintStat
+		if err := rows.Scan(&s.SectionID, &s.SectionTitle, &s.AvgHints, &s.StudentCount); err != nil {
+			return nil, fmt.Errorf("assessment: scan chapter hint stat: %w", err)
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+type BlockerBucket struct {
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+}
+
+type BlockersBreakdown struct {
+	Buckets   []BlockerBucket `json:"buckets"`
+	Estimated bool            `json:"estimated"`
+}
+
+func (r *Repo) BlockersBreakdown(ctx context.Context, orgID, groupID string) (BlockersBreakdown, error) {
+	ctx = tenant.AllOrgs(ctx)
+	var l1, l2, l3 int
+	err := r.pool.QueryRow(ctx,
+		`SELECT
+		   COUNT(*) FILTER (WHERE lai.hint_level = 1),
+		   COUNT(*) FILTER (WHERE lai.hint_level = 2),
+		   COUNT(*) FILTER (WHERE lai.hint_level >= 3)
+		 FROM lab_ai_interactions lai
+		 JOIN lab_sessions ls ON ls.id = lai.session_id
+		 WHERE lai.interaction_type = 'hint'
+		   AND ls.user_id::text IN `+groupStudentIDsSQL+`
+		   AND `+groupInOrgSQL,
+		groupID, orgID).Scan(&l1, &l2, &l3)
+	if err != nil {
+		return BlockersBreakdown{}, fmt.Errorf("assessment: blockers breakdown: %w", err)
+	}
+	return BlockersBreakdown{
+		Estimated: true,
+		Buckets: []BlockerBucket{
+			{Category: "Question Understanding", Count: l1},
+			{Category: "Concept Application", Count: l2},
+			{Category: "Calculation Errors", Count: l3},
+		},
+	}, nil
+}
+
+type EngagementPoint struct {
+	UserID         string `json:"user_id"`
+	UserName       string `json:"user_name"`
+	DaysActive     int    `json:"days_active"`
+	ProblemsSolved int    `json:"problems_solved"`
+}
+
+func (r *Repo) EngagementScatter(ctx context.Context, orgID, groupID string) ([]EngagementPoint, error) {
+	ctx = tenant.AllOrgs(ctx)
+	rows, err := r.pool.Query(ctx,
+		`SELECT u.id, u.name,
+		        COUNT(DISTINCT date(xe.created_at)) AS days_active,
+		        COALESCE(lab_passed.cnt, 0) + COALESCE(tests_passed.cnt, 0) AS problems_solved
+		 FROM users u
+		 LEFT JOIN xp_events xe ON xe.user_id = u.id AND xe.group_id IN `+groupSubtreeIDsSQL+`
+		 LEFT JOIN LATERAL (
+		   SELECT COUNT(*) AS cnt
+		   FROM lab_task_completions ltc
+		   JOIN lab_sessions ls ON ls.id = ltc.session_id
+		   WHERE ls.user_id = u.id AND ltc.status = 'passed'
+		     AND ls.lab_id IN (
+		       SELECT ld.id FROM lab_definitions ld
+		       JOIN course_modules cm ON cm.id = ld.module_id
+		       WHERE cm.course_id IN `+groupCourseIDsSQL+`
+		     )
+		 ) lab_passed ON true
+		 LEFT JOIN LATERAL (
+		   SELECT COUNT(*) AS cnt FROM assessment_attempts aa
+		   WHERE aa.user_id = u.id AND aa.status = 'evaluated' AND aa.passed = true
+		 ) tests_passed ON true
+		 WHERE u.id::text IN `+groupStudentIDsSQL+`
+		   AND `+groupInOrgSQL+`
+		 GROUP BY u.id, u.name, lab_passed.cnt, tests_passed.cnt
+		 ORDER BY u.name`, groupID, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("assessment: engagement scatter: %w", err)
+	}
+	defer rows.Close()
+
+	out := []EngagementPoint{}
+	for rows.Next() {
+		var p EngagementPoint
+		if err := rows.Scan(&p.UserID, &p.UserName, &p.DaysActive, &p.ProblemsSolved); err != nil {
+			return nil, fmt.Errorf("assessment: scan engagement point: %w", err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+type GroupAnalytics struct {
+	Health             ClassHealth          `json:"health"`
+	Roster             []MemberProgress     `json:"roster"`
+	ChapterMastery     []ChapterMasteryCell `json:"chapter_mastery"`
+	ChapterHintRanking []ChapterHintStat    `json:"chapter_hint_ranking"`
+	Blockers           BlockersBreakdown    `json:"blockers"`
+	Engagement         []EngagementPoint    `json:"engagement"`
+}
+
+func (r *Repo) GroupAnalytics(ctx context.Context, orgID, groupID string) (GroupAnalytics, error) {
+	roster, err := r.GetGroupProgress(ctx, orgID, groupID)
+	if err != nil {
+		return GroupAnalytics{}, fmt.Errorf("assessment.GroupAnalytics: %w", err)
+	}
+	mastery, err := r.ChapterMastery(ctx, orgID, groupID)
+	if err != nil {
+		return GroupAnalytics{}, fmt.Errorf("assessment.GroupAnalytics: %w", err)
+	}
+	ranking, err := r.ChapterHintRanking(ctx, orgID, groupID)
+	if err != nil {
+		return GroupAnalytics{}, fmt.Errorf("assessment.GroupAnalytics: %w", err)
+	}
+	blockers, err := r.BlockersBreakdown(ctx, orgID, groupID)
+	if err != nil {
+		return GroupAnalytics{}, fmt.Errorf("assessment.GroupAnalytics: %w", err)
+	}
+	engagement, err := r.EngagementScatter(ctx, orgID, groupID)
+	if err != nil {
+		return GroupAnalytics{}, fmt.Errorf("assessment.GroupAnalytics: %w", err)
+	}
+	return GroupAnalytics{
+		Health:             computeClassHealth(roster),
+		Roster:             roster,
+		ChapterMastery:     mastery,
+		ChapterHintRanking: ranking,
+		Blockers:           blockers,
+		Engagement:         engagement,
+	}, nil
+}

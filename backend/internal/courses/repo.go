@@ -1,0 +1,1774 @@
+package courses
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mindforge/backend/internal/contentrelease/servable"
+	"github.com/mindforge/backend/internal/orgstorage"
+	"github.com/nayanjaiswal1/kit/pagination"
+	"golang.org/x/sync/errgroup"
+
+	"github.com/mindforge/backend/internal/tenant"
+)
+
+var ErrNotFound = errors.New("courses: not found")
+var ErrForbidden = errors.New("courses: forbidden")
+var ErrConflict = errors.New("courses: conflict")
+
+type ModuleLockedError struct {
+	BlockingModuleID string
+	Reason           string
+	UnlocksAt        *time.Time
+}
+
+func (e ModuleLockedError) Error() string {
+	return "courses: module locked: " + e.Reason + e.BlockingModuleID
+}
+
+type ValidationError struct {
+	Field   string
+	Message string
+}
+
+func (e ValidationError) Error() string { return e.Message }
+
+type PublishBlockedError struct {
+	Problems map[string]string
+}
+
+func (e PublishBlockedError) Error() string {
+	return fmt.Sprintf("courses: publish blocked by %d problem(s)", len(e.Problems))
+}
+
+const courseRatingJoin = `
+			 LEFT JOIN (
+			   SELECT subject_id AS course_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+			   FROM feedback WHERE subject_type='course' AND kind='rating' GROUP BY subject_id
+			 ) cr ON cr.course_id = c.id`
+
+type Repo struct {
+	pool *pgxpool.Pool
+}
+
+func (r *Repo) Pool() *pgxpool.Pool { return r.pool }
+
+func NewRepo(pool *pgxpool.Pool) *Repo {
+	return &Repo{pool: pool}
+}
+
+func (r *Repo) tx(ctx context.Context, fn func(pgx.Tx) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("courses: begin tx: %w", err)
+	}
+	if err := fn(tx); err != nil {
+		_ = tx.Rollback(ctx)
+		return fmt.Errorf("courses.tx: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("courses: commit tx: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) CreateCourse(ctx context.Context, c Course) (Course, error) {
+	err := r.tx(ctx, func(tx pgx.Tx) error {
+		var err error
+		if c, err = CreateCourseTx(ctx, tx, c); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO course_sections (course_id, title, position) VALUES ($1, 'Introduction', 0)`,
+			c.ID,
+		); err != nil {
+			return fmt.Errorf("courses: create default section: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Course{}, fmt.Errorf("courses.CreateCourse: %w", err)
+	}
+	return c, nil
+}
+
+func CreateCourseTx(ctx context.Context, tx pgx.Tx, c Course) (Course, error) {
+	err := tx.QueryRow(ctx,
+		`INSERT INTO courses (org_id, creator_id, title, slug, description, cover_url, difficulty, tags, status, price_cents, is_free, estimated_hours, starts_at, ends_at, disable_code_run, disable_reflection, disable_knowledge_check, enforce_sequential, duration_days, ppp_enabled)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NULLIF($19::int, 0),$20)
+		 RETURNING id, created_at, updated_at, ppp_enabled`,
+		c.OrgID, c.CreatorID, c.Title, c.Slug, c.Description, c.CoverURL, c.Difficulty,
+		c.Tags, c.Status, c.PriceCents, c.IsFree, c.EstimatedHours, c.StartsAt, c.EndsAt,
+		c.DisableCodeRun, c.DisableReflection, c.DisableKnowledgeCheck, c.EnforceSequential, c.DurationDays, c.PPPEnabled,
+	).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.PPPEnabled)
+	if err != nil {
+		return Course{}, fmt.Errorf("courses: create: %w", err)
+	}
+	return c, nil
+}
+
+func (r *Repo) GetCourse(ctx context.Context, orgID, id string) (Course, error) {
+	var c Course
+	err := r.pool.QueryRow(ctx,
+		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url, c.difficulty, c.tags,
+		        c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public, c.estimated_hours, c.duration_days,
+		        u.name, cr.avg_rating, COALESCE(cr.review_count, 0), c.starts_at, c.ends_at,
+		        c.certificate_threshold_percent, c.disable_code_run, c.disable_reflection, c.disable_knowledge_check, c.enforce_sequential, c.ppp_enabled, c.created_at, c.updated_at
+		 FROM courses c
+		 JOIN users u ON u.id = c.creator_id`+courseRatingJoin+`
+		 WHERE c.id = $1 AND c.org_id = $2`, id, orgID,
+	).Scan(&c.ID, &c.OrgID, &c.CreatorID, &c.Title, &c.Slug, &c.Description, &c.CoverURL,
+		&c.Difficulty, &c.Tags, &c.Status, &c.ForkedFromID, &c.PriceCents, &c.IsFree, &c.IsPublic,
+		&c.EstimatedHours, &c.DurationDays, &c.InstructorName, &c.AvgRating, &c.ReviewCount, &c.StartsAt, &c.EndsAt,
+		&c.CertificateThresholdPercent, &c.DisableCodeRun, &c.DisableReflection, &c.DisableKnowledgeCheck, &c.EnforceSequential, &c.PPPEnabled, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Course{}, ErrNotFound
+		}
+		return Course{}, fmt.Errorf("courses: get: %w", err)
+	}
+	return c, nil
+}
+
+type CourseFilter struct {
+	Status     string
+	Difficulty string
+	Search     string
+	Limit      int
+	Offset     int
+
+	CreatorID *string
+}
+
+func (r *Repo) ListCourses(ctx context.Context, orgID string, filter CourseFilter) ([]Course, int, error) {
+	args := []any{orgID}
+	where := "WHERE c.org_id = $1"
+	n := 2
+
+	if filter.CreatorID != nil {
+		where += fmt.Sprintf(" AND c.creator_id = $%d", n)
+		args = append(args, *filter.CreatorID)
+		n++
+		if filter.Status != "" {
+			where += fmt.Sprintf(" AND c.status = $%d", n)
+			args = append(args, filter.Status)
+			n++
+		}
+	} else {
+		where += fmt.Sprintf(" AND c.status = $%d", n)
+		args = append(args, StatusPublished)
+		n++
+	}
+	if filter.Difficulty != "" {
+		where += fmt.Sprintf(" AND c.difficulty = $%d", n)
+		args = append(args, filter.Difficulty)
+		n++
+	}
+	if filter.Search != "" {
+		where += fmt.Sprintf(" AND (c.title ILIKE $%d OR c.description ILIKE $%d)", n, n)
+		args = append(args, "%"+filter.Search+"%")
+		n++
+	}
+
+	limit := filter.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+
+	var total int
+	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM courses c `+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("courses: count: %w", err)
+	}
+
+	args = append(args, limit, offset)
+	rows, err := r.pool.Query(ctx,
+		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url,
+		        c.difficulty, c.tags, c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public,
+		        c.estimated_hours, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
+		        c.starts_at, c.ends_at, c.certificate_threshold_percent, c.created_at, c.updated_at,
+		        (SELECT count(*) FROM enrollments e WHERE e.course_id = c.id)
+		 FROM courses c
+		 JOIN users u ON u.id = c.creator_id`+courseRatingJoin+`
+		 `+where+fmt.Sprintf(` ORDER BY c.created_at DESC LIMIT $%d OFFSET $%d`, n, n+1),
+		args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("courses: list: %w", err)
+	}
+	defer rows.Close()
+
+	out := []Course{}
+	for rows.Next() {
+		var c Course
+		if err := rows.Scan(&c.ID, &c.OrgID, &c.CreatorID, &c.Title, &c.Slug, &c.Description,
+			&c.CoverURL, &c.Difficulty, &c.Tags, &c.Status, &c.ForkedFromID, &c.PriceCents,
+			&c.IsFree, &c.IsPublic, &c.EstimatedHours, &c.DurationDays, &c.InstructorName, &c.AvgRating, &c.ReviewCount,
+			&c.StartsAt, &c.EndsAt, &c.CertificateThresholdPercent, &c.CreatedAt, &c.UpdatedAt, &c.EnrollmentCount); err != nil {
+			return nil, 0, fmt.Errorf("courses: scan: %w", err)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("courses: list rows: %w", err)
+	}
+	ptrs := make([]*Course, len(out))
+	for i := range out {
+		ptrs[i] = &out[i]
+	}
+	if err := r.attachInstructors(ctx, orgID, ptrs); err != nil {
+		return nil, 0, err
+	}
+	return out, total, nil
+}
+
+func (r *Repo) attachInstructors(ctx context.Context, orgID string, courses []*Course) error {
+	if len(courses) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(courses))
+	ids := make([]string, 0, len(courses))
+	for _, c := range courses {
+		if _, dup := seen[c.CreatorID]; !dup {
+			seen[c.CreatorID] = struct{}{}
+			ids = append(ids, c.CreatorID)
+		}
+	}
+	rows, err := r.pool.Query(ctx,
+		`SELECT u.id, u.avatar_url,
+		        CASE WHEN p.public_enabled THEN p."current_role" END,
+		        CASE WHEN p.public_enabled THEN p.bio END,
+		        CASE WHEN p.public_enabled THEN p.profile_slug END,
+		        (SELECT COUNT(*) FROM courses pc
+		          WHERE pc.creator_id = u.id AND pc.org_id = $2 AND pc.status = 'published')
+		 FROM users u
+		 LEFT JOIN user_profiles p ON p.user_id = u.id
+		 WHERE u.id = ANY($1::uuid[])`, ids, orgID)
+	if err != nil {
+		return fmt.Errorf("courses: instructor previews: %w", err)
+	}
+	defer rows.Close()
+	byID := make(map[string]*InstructorPreview, len(ids))
+	for rows.Next() {
+		var id string
+		p := &InstructorPreview{}
+		if err := rows.Scan(&id, &p.AvatarURL, &p.Headline, &p.Bio, &p.ProfileSlug, &p.CourseCount); err != nil {
+			return fmt.Errorf("courses: scan instructor preview: %w", err)
+		}
+		byID[id] = p
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("courses: instructor preview rows: %w", err)
+	}
+	for _, c := range courses {
+		c.Instructor = byID[c.CreatorID]
+	}
+	return nil
+}
+
+func (r *Repo) ListPublicCourses(ctx context.Context, limit, offset int) ([]Course, int, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 12
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	const where = `WHERE c.status = 'published' AND c.is_public`
+
+	var total int
+	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM courses c `+where).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("courses: public count: %w", err)
+	}
+
+	rows, err := r.pool.Query(ctx,
+		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url,
+		        c.difficulty, c.tags, c.status, c.forked_from_id, c.price_cents, c.is_free,
+		        c.is_public, c.estimated_hours, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
+		        c.starts_at, c.ends_at, c.certificate_threshold_percent, c.created_at, c.updated_at,
+		        (SELECT count(*) FROM enrollments e WHERE e.course_id = c.id)
+		 FROM courses c
+		 JOIN users u ON u.id = c.creator_id`+courseRatingJoin+`
+		 `+where+` ORDER BY COALESCE(cr.review_count, 0) DESC, c.created_at DESC LIMIT $1 OFFSET $2`,
+		limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("courses: public list: %w", err)
+	}
+	defer rows.Close()
+
+	out := []Course{}
+	for rows.Next() {
+		var c Course
+		if err := rows.Scan(&c.ID, &c.OrgID, &c.CreatorID, &c.Title, &c.Slug, &c.Description,
+			&c.CoverURL, &c.Difficulty, &c.Tags, &c.Status, &c.ForkedFromID, &c.PriceCents,
+			&c.IsFree, &c.IsPublic, &c.EstimatedHours, &c.DurationDays, &c.InstructorName, &c.AvgRating, &c.ReviewCount,
+			&c.StartsAt, &c.EndsAt, &c.CertificateThresholdPercent, &c.CreatedAt, &c.UpdatedAt, &c.EnrollmentCount); err != nil {
+			return nil, 0, fmt.Errorf("courses: public scan: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, total, rows.Err()
+}
+
+func (r *Repo) UpdateCourse(ctx context.Context, orgID string, c Course, pppEnabled *bool) (Course, error) {
+	err := r.pool.QueryRow(ctx,
+		`UPDATE courses SET title=$3, description=$4, cover_url=$5, difficulty=$6, tags=$7,
+		        estimated_hours=$8, price_cents=$9, is_free=$10, is_public=$11, starts_at=$12, ends_at=$13,
+		        disable_code_run=$14, disable_reflection=$15, disable_knowledge_check=$16, enforce_sequential=$17,
+		        duration_days = CASE WHEN $18::int IS NULL THEN duration_days ELSE NULLIF($18, 0) END,
+		        ppp_enabled = COALESCE($19, ppp_enabled), slug=$20, updated_at=now()
+		 WHERE id=$1 AND org_id=$2
+		 RETURNING updated_at, ppp_enabled`,
+		c.ID, orgID, c.Title, c.Description, c.CoverURL, c.Difficulty, c.Tags,
+		c.EstimatedHours, c.PriceCents, c.IsFree, c.IsPublic, c.StartsAt, c.EndsAt, c.DisableCodeRun, c.DisableReflection, c.DisableKnowledgeCheck, c.EnforceSequential, c.DurationDays, pppEnabled, c.Slug,
+	).Scan(&c.UpdatedAt, &c.PPPEnabled)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Course{}, ErrNotFound
+		}
+		return Course{}, fmt.Errorf("courses: update: %w", err)
+	}
+	return c, nil
+}
+
+func (r *Repo) PublishCourse(ctx context.Context, orgID, id string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("courses: publish: begin: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	var description *string
+	var isFree bool
+	var priceCents, modules int
+	err = tx.QueryRow(ctx,
+		`SELECT c.description, c.is_free, c.price_cents,
+		        (SELECT COUNT(*) FROM course_modules m WHERE m.course_id = c.id AND m.deleted_at IS NULL)
+		 FROM courses c
+		 WHERE c.id=$1 AND c.org_id=$2 AND c.status IN ('draft','review')
+		 FOR UPDATE OF c`, id, orgID,
+	).Scan(&description, &isFree, &priceCents, &modules)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("courses: publish: load: %w", err)
+	}
+
+	problems := publishProblems(description, isFree, priceCents, modules)
+	if len(problems) > 0 {
+		return PublishBlockedError{Problems: problems}
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE courses SET status='published', updated_at=now() WHERE id=$1 AND org_id=$2`, id, orgID); err != nil {
+		return fmt.Errorf("courses: publish: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("courses: publish: commit: %w", err)
+	}
+	return nil
+}
+
+func publishProblems(description *string, isFree bool, priceCents, modules int) map[string]string {
+	problems := map[string]string{}
+	if description == nil || strings.TrimSpace(*description) == "" {
+		problems["description"] = "Add a course description."
+	}
+	if !isFree && priceCents <= 0 {
+		problems["price_cents"] = "Set a price for a paid course, or make it free."
+	}
+	if modules == 0 {
+		problems["modules"] = "Add at least one lesson."
+	}
+	return problems
+}
+
+func (r *Repo) ArchiveCourse(ctx context.Context, orgID, id string) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE courses SET status='archived', updated_at=now() WHERE id=$1 AND org_id=$2`, id, orgID)
+	if err != nil {
+		return fmt.Errorf("courses: archive: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) RestoreCourse(ctx context.Context, orgID, id string) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE courses SET status='draft', updated_at=now() WHERE id=$1 AND org_id=$2 AND status='archived'`, id, orgID)
+	if err != nil {
+		return fmt.Errorf("courses: restore: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) GetCourseBySlug(ctx context.Context, orgID, slug string) (Course, error) {
+	var c Course
+	err := r.pool.QueryRow(ctx,
+		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url, c.difficulty, c.tags,
+		        c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public, c.estimated_hours, c.duration_days,
+		        u.name, cr.avg_rating, COALESCE(cr.review_count, 0), c.starts_at, c.ends_at,
+		        c.certificate_threshold_percent, c.disable_code_run, c.disable_reflection, c.disable_knowledge_check, c.enforce_sequential, c.ppp_enabled, c.created_at, c.updated_at
+		 FROM courses c
+		 JOIN users u ON u.id = c.creator_id`+courseRatingJoin+`
+		 WHERE c.slug = $1 AND c.org_id = $2`, slug, orgID,
+	).Scan(&c.ID, &c.OrgID, &c.CreatorID, &c.Title, &c.Slug, &c.Description, &c.CoverURL,
+		&c.Difficulty, &c.Tags, &c.Status, &c.ForkedFromID, &c.PriceCents, &c.IsFree, &c.IsPublic,
+		&c.EstimatedHours, &c.DurationDays, &c.InstructorName, &c.AvgRating, &c.ReviewCount, &c.StartsAt, &c.EndsAt,
+		&c.CertificateThresholdPercent, &c.DisableCodeRun, &c.DisableReflection, &c.DisableKnowledgeCheck, &c.EnforceSequential, &c.PPPEnabled, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Course{}, ErrNotFound
+		}
+		return Course{}, fmt.Errorf("courses: get by slug: %w", err)
+	}
+	return c, nil
+}
+
+func (r *Repo) GetPublicCourseBySlug(ctx context.Context, slug string) (Course, error) {
+	var c Course
+	err := r.pool.QueryRow(ctx,
+		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url, c.difficulty, c.tags,
+		        c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public, c.estimated_hours, c.duration_days,
+		        u.name, cr.avg_rating, COALESCE(cr.review_count, 0), c.starts_at, c.ends_at,
+		        c.certificate_threshold_percent, c.disable_code_run, c.disable_reflection, c.disable_knowledge_check, c.enforce_sequential, c.ppp_enabled, c.created_at, c.updated_at
+		 FROM courses c
+		 JOIN users u ON u.id = c.creator_id`+courseRatingJoin+`
+		 WHERE c.slug = $1 AND c.status = 'published' AND c.is_public
+		 ORDER BY c.created_at LIMIT 1`, slug,
+	).Scan(&c.ID, &c.OrgID, &c.CreatorID, &c.Title, &c.Slug, &c.Description, &c.CoverURL,
+		&c.Difficulty, &c.Tags, &c.Status, &c.ForkedFromID, &c.PriceCents, &c.IsFree, &c.IsPublic,
+		&c.EstimatedHours, &c.DurationDays, &c.InstructorName, &c.AvgRating, &c.ReviewCount, &c.StartsAt, &c.EndsAt,
+		&c.CertificateThresholdPercent, &c.DisableCodeRun, &c.DisableReflection, &c.DisableKnowledgeCheck, &c.EnforceSequential, &c.PPPEnabled, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Course{}, ErrNotFound
+		}
+		return Course{}, fmt.Errorf("courses: get public by slug: %w", err)
+	}
+	return c, nil
+}
+
+func (r *Repo) GetPublicCourseTreeBySlug(ctx context.Context, slug, lessonID string) (CourseTree, error) {
+	c, err := r.GetPublicCourseBySlug(ctx, slug)
+	if err != nil {
+		return CourseTree{}, fmt.Errorf("courses.GetPublicCourseTreeBySlug: %w", err)
+	}
+	return r.buildCourseTree(ctx, c, lessonID)
+}
+
+func (r *Repo) GetCourseTree(ctx context.Context, orgID, userID, courseID string) (CourseTree, error) {
+	c, err := r.GetCourse(ctx, orgID, courseID)
+	if err != nil {
+		return CourseTree{}, fmt.Errorf("courses.GetCourseTree: %w", err)
+	}
+	return r.buildCourseTree(ctx, c, "")
+}
+
+func (r *Repo) GetCourseTreeBySlug(ctx context.Context, orgID, userID, slug, lessonID string) (CourseTree, error) {
+	c, err := r.GetCourseBySlug(ctx, orgID, slug)
+	if err != nil {
+		return CourseTree{}, fmt.Errorf("courses.GetCourseTreeBySlug: %w", err)
+	}
+	return r.buildCourseTree(ctx, c, lessonID)
+}
+
+func (r *Repo) buildCourseTree(ctx context.Context, c Course, lessonID string) (CourseTree, error) {
+	var (
+		sections        []CourseSection
+		modsBySectionID map[string][]CourseModule
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() (err error) { sections, err = r.listCourseSections(gctx, c.ID); return })
+	g.Go(func() (err error) { modsBySectionID, err = r.listCourseModulesBySection(gctx, c.ID, lessonID); return })
+	var problems map[string][]ModuleProblem
+	g.Go(func() (err error) { problems, err = r.listCourseProblems(gctx, c.ID); return })
+	if err := g.Wait(); err != nil {
+		return CourseTree{}, fmt.Errorf("courses.buildCourseTree: %w", err)
+	}
+	for _, mods := range modsBySectionID {
+		for i := range mods {
+			mods[i].Problems = problems[mods[i].ID]
+		}
+	}
+
+	tree := CourseTree{Course: c}
+	for _, s := range sections {
+		swm := SectionWithModules{CourseSection: s, Modules: modsBySectionID[s.ID]}
+		if swm.Modules == nil {
+			swm.Modules = []CourseModule{}
+		}
+		tree.Sections = append(tree.Sections, swm)
+	}
+	if tree.Sections == nil {
+		tree.Sections = []SectionWithModules{}
+	}
+	return tree, nil
+}
+
+func (r *Repo) listCourseSections(ctx context.Context, courseID string) ([]CourseSection, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, course_id, title, position, group_title, created_at FROM course_sections
+		 WHERE course_id = $1 ORDER BY position`, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("courses: get sections: %w", err)
+	}
+	defer rows.Close()
+
+	var sections []CourseSection
+	for rows.Next() {
+		var s CourseSection
+		if err := rows.Scan(&s.ID, &s.CourseID, &s.Title, &s.Position, &s.GroupTitle, &s.CreatedAt); err != nil {
+			return nil, fmt.Errorf("courses: scan section: %w", err)
+		}
+		sections = append(sections, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("courses: section rows: %w", err)
+	}
+	return sections, nil
+}
+
+func (r *Repo) listCourseModulesBySection(ctx context.Context, courseID, lessonID string) (map[string][]CourseModule, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, course_id, section_id, title, type, position, is_free_preview,
+		        storage_key, duration_seconds, CASE WHEN $2 = '' OR id::text = $2 THEN content_body END, assessment_id,
+		        COALESCE((SELECT a.duration_minutes FROM assessments a WHERE a.id = course_modules.assessment_id), estimated_minutes),
+		        lab_id, lab_is_required, copied_from_module_id,
+		        starts_at, ends_at, created_at, updated_at
+		 FROM course_modules WHERE course_id = $1 AND deleted_at IS NULL ORDER BY section_id, position`, courseID, lessonID)
+	if err != nil {
+		return nil, fmt.Errorf("courses: get modules: %w", err)
+	}
+	defer rows.Close()
+
+	modsBySectionID := map[string][]CourseModule{}
+	for rows.Next() {
+		var m CourseModule
+		if err := rows.Scan(&m.ID, &m.CourseID, &m.SectionID, &m.Title, &m.Type, &m.Position,
+			&m.IsFreePreview, &m.StorageKey, &m.DurationSeconds, &m.ContentBody,
+			&m.AssessmentID, &m.EstimatedMinutes, &m.LabID, &m.LabIsRequired, &m.CopiedFromModuleID,
+			&m.StartsAt, &m.EndsAt, &m.CreatedAt, &m.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("courses: scan module: %w", err)
+		}
+		modsBySectionID[m.SectionID] = append(modsBySectionID[m.SectionID], m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("courses: module rows: %w", err)
+	}
+	return modsBySectionID, nil
+}
+
+func (r *Repo) listCourseProblems(ctx context.Context, courseID string) (map[string][]ModuleProblem, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT p.module_id, p.id, p.title, p.difficulty
+		 FROM coding_problems p JOIN course_modules m ON m.id = p.module_id
+		 WHERE m.course_id = $1 AND m.deleted_at IS NULL AND p.retired_at IS NULL
+		 ORDER BY p.module_id, p.position, p.id`, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("courses: get problems: %w", err)
+	}
+	defer rows.Close()
+	out := map[string][]ModuleProblem{}
+	for rows.Next() {
+		var moduleID string
+		var p ModuleProblem
+		if err := rows.Scan(&moduleID, &p.ID, &p.Title, &p.Difficulty); err != nil {
+			return nil, fmt.Errorf("courses: scan problem: %w", err)
+		}
+		out[moduleID] = append(out[moduleID], p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("courses: problem rows: %w", err)
+	}
+	return out, nil
+}
+
+func (r *Repo) CreateSection(ctx context.Context, s CourseSection) (CourseSection, error) {
+	err := r.pool.QueryRow(ctx,
+		`INSERT INTO course_sections (course_id, title, position)
+		 VALUES ($1,$2, COALESCE((SELECT MAX(position)+1 FROM course_sections WHERE course_id=$1),0))
+		 RETURNING id, position, created_at`,
+		s.CourseID, s.Title,
+	).Scan(&s.ID, &s.Position, &s.CreatedAt)
+	if err != nil {
+		return CourseSection{}, fmt.Errorf("courses: create section: %w", err)
+	}
+	return s, nil
+}
+
+func (r *Repo) GetSectionForOrg(ctx context.Context, orgID, sectionID string) (CourseSection, error) {
+	var s CourseSection
+	err := r.pool.QueryRow(ctx,
+		`SELECT cs.id, cs.course_id, cs.title, cs.position, cs.group_title, cs.created_at
+		 FROM course_sections cs
+		 JOIN courses c ON c.id = cs.course_id
+		 WHERE cs.id = $1 AND c.org_id = $2`, sectionID, orgID,
+	).Scan(&s.ID, &s.CourseID, &s.Title, &s.Position, &s.GroupTitle, &s.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseSection{}, ErrNotFound
+		}
+		return CourseSection{}, fmt.Errorf("courses: get section for org: %w", err)
+	}
+	return s, nil
+}
+
+func (r *Repo) UpdateSection(ctx context.Context, orgID string, s CourseSection) (CourseSection, error) {
+	err := r.pool.QueryRow(ctx,
+		`UPDATE course_sections cs SET title=$2
+		 FROM courses c WHERE cs.id=$1 AND cs.course_id=c.id AND c.org_id=$3
+		 RETURNING cs.id, cs.course_id, cs.title, cs.position, cs.group_title, cs.created_at`,
+		s.ID, s.Title, orgID,
+	).Scan(&s.ID, &s.CourseID, &s.Title, &s.Position, &s.GroupTitle, &s.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseSection{}, ErrNotFound
+		}
+		return CourseSection{}, fmt.Errorf("courses: update section: %w", err)
+	}
+	return s, nil
+}
+
+func (r *Repo) DeleteSection(ctx context.Context, orgID, sectionID string) error {
+	tag, err := r.pool.Exec(ctx,
+		`DELETE FROM course_sections cs USING courses c
+		 WHERE cs.id=$1 AND cs.course_id=c.id AND c.org_id=$2`, sectionID, orgID)
+	if err != nil {
+		return fmt.Errorf("courses: delete section: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) ReorderSections(ctx context.Context, orgID, courseID string, sectionIDs []string) error {
+	if len(sectionIDs) == 0 {
+		return nil
+	}
+	positions := make([]int, len(sectionIDs))
+	for i := range positions {
+		positions[i] = i
+	}
+	return r.tx(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx,
+			`UPDATE course_sections cs
+			 SET position = u.pos
+			 FROM unnest($1::uuid[], $2::int[]) AS u(id, pos), courses c
+			 WHERE cs.id = u.id AND c.id = cs.course_id AND c.id = $3 AND c.org_id = $4`,
+			sectionIDs, positions, courseID, orgID)
+		if err != nil {
+			return fmt.Errorf("courses: reorder sections: %w", err)
+		}
+		return nil
+	})
+}
+
+func (r *Repo) CreateModule(ctx context.Context, m CourseModule) (CourseModule, error) {
+	err := r.pool.QueryRow(ctx,
+		`INSERT INTO course_modules (course_id, section_id, title, type, is_free_preview,
+		  storage_key, duration_seconds, content_body, assessment_id, estimated_minutes, starts_at, ends_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		 RETURNING id, position, created_at, updated_at`,
+		m.CourseID, m.SectionID, m.Title, m.Type, m.IsFreePreview,
+		m.StorageKey, m.DurationSeconds, m.ContentBody, m.AssessmentID, m.EstimatedMinutes,
+		m.StartsAt, m.EndsAt,
+	).Scan(&m.ID, &m.Position, &m.CreatedAt, &m.UpdatedAt)
+	if err != nil {
+		return CourseModule{}, fmt.Errorf("courses: create module: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) InsertModuleTx(ctx context.Context, tx pgx.Tx, m CourseModule) (CourseModule, error) {
+	err := tx.QueryRow(ctx,
+		`INSERT INTO course_modules (course_id, section_id, title, type, position, is_free_preview,
+		  storage_key, duration_seconds, content_body, assessment_id, estimated_minutes, starts_at, ends_at,
+		  lab_id, lab_is_required, copied_from_module_id)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+		 RETURNING id, position, created_at, updated_at`,
+		m.CourseID, m.SectionID, m.Title, m.Type, m.Position, m.IsFreePreview,
+		m.StorageKey, m.DurationSeconds, m.ContentBody, m.AssessmentID, m.EstimatedMinutes,
+		m.StartsAt, m.EndsAt, m.LabID, m.LabIsRequired, m.CopiedFromModuleID,
+	).Scan(&m.ID, &m.Position, &m.CreatedAt, &m.UpdatedAt)
+	if err != nil {
+		return CourseModule{}, fmt.Errorf("courses: insert module tx: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) LockSectionForOrg(ctx context.Context, tx pgx.Tx, orgID, sectionID string) (CourseSection, error) {
+	var s CourseSection
+	err := tx.QueryRow(ctx,
+		`SELECT cs.id, cs.course_id, cs.title, cs.position, cs.group_title, cs.created_at
+		 FROM course_sections cs
+		 JOIN courses c ON c.id = cs.course_id
+		 WHERE cs.id = $1 AND c.org_id = $2
+		 FOR UPDATE OF cs`, sectionID, orgID,
+	).Scan(&s.ID, &s.CourseID, &s.Title, &s.Position, &s.GroupTitle, &s.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseSection{}, ErrNotFound
+		}
+		return CourseSection{}, fmt.Errorf("courses: lock section for org: %w", err)
+	}
+	return s, nil
+}
+
+func (r *Repo) ShiftModulePositionsTx(ctx context.Context, tx pgx.Tx, sectionID string, fromPosition int) error {
+	if _, err := tx.Exec(ctx,
+		`UPDATE course_modules SET position = position + 1, updated_at = now()
+		 WHERE section_id = $1 AND position >= $2 AND deleted_at IS NULL`,
+		sectionID, fromPosition,
+	); err != nil {
+		return fmt.Errorf("courses: shift module positions: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) moduleTypes(ctx context.Context, orgID, courseID string, moduleIDs []string) (map[string]string, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT cm.id::text, cm.type FROM course_modules cm JOIN courses c ON c.id = cm.course_id
+		 WHERE cm.id::text = ANY($1::text[]) AND cm.course_id = $2 AND c.org_id = $3 AND cm.deleted_at IS NULL`,
+		moduleIDs, courseID, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("courses: module types: %w", err)
+	}
+	types := make(map[string]string, len(moduleIDs))
+	var id, kind string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &kind}, func() error { types[id] = kind; return nil }); err != nil {
+		return nil, fmt.Errorf("courses: scan module types: %w", err)
+	}
+	return types, nil
+}
+
+func (r *Repo) GetModule(ctx context.Context, orgID, moduleID string) (CourseModule, error) {
+	var m CourseModule
+	var knowledgeCheckRaw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT cm.id, cm.course_id, cm.section_id, cm.title, cm.type, cm.position,
+		        cm.is_free_preview, cm.storage_key, cm.duration_seconds, cm.content_body,
+		        cm.assessment_id,
+		        COALESCE((SELECT a.duration_minutes FROM assessments a WHERE a.id = cm.assessment_id), cm.estimated_minutes),
+		        cm.knowledge_check,
+		        cm.lab_id, cm.lab_is_required, cm.copied_from_module_id,
+		        cm.starts_at, cm.ends_at, cm.created_at, cm.updated_at
+		 FROM course_modules cm
+		 JOIN courses c ON c.id = cm.course_id
+		 WHERE cm.id=$1 AND c.org_id=$2 AND cm.deleted_at IS NULL`, moduleID, orgID,
+	).Scan(&m.ID, &m.CourseID, &m.SectionID, &m.Title, &m.Type, &m.Position,
+		&m.IsFreePreview, &m.StorageKey, &m.DurationSeconds, &m.ContentBody,
+		&m.AssessmentID, &m.EstimatedMinutes, &knowledgeCheckRaw,
+		&m.LabID, &m.LabIsRequired, &m.CopiedFromModuleID,
+		&m.StartsAt, &m.EndsAt, &m.CreatedAt, &m.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseModule{}, ErrNotFound
+		}
+		return CourseModule{}, fmt.Errorf("courses: get module: %w", err)
+	}
+	if err := json.Unmarshal(knowledgeCheckRaw, &m.KnowledgeCheck); err != nil {
+		return CourseModule{}, fmt.Errorf("courses: get module: decode knowledge_check: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) GetModuleByAssessmentID(ctx context.Context, orgID, assessmentID string) (CourseModule, error) {
+	var m CourseModule
+	err := r.pool.QueryRow(ctx,
+		`SELECT cm.id, cm.course_id, cm.section_id, cm.title, cm.type, cm.position,
+		        cm.is_free_preview, cm.storage_key, cm.duration_seconds, cm.content_body,
+		        cm.assessment_id, cm.estimated_minutes, cm.starts_at, cm.ends_at, cm.created_at, cm.updated_at
+		 FROM course_modules cm
+		 JOIN courses c ON c.id = cm.course_id
+		 WHERE cm.assessment_id=$1 AND c.org_id=$2 AND cm.deleted_at IS NULL`, assessmentID, orgID,
+	).Scan(&m.ID, &m.CourseID, &m.SectionID, &m.Title, &m.Type, &m.Position,
+		&m.IsFreePreview, &m.StorageKey, &m.DurationSeconds, &m.ContentBody,
+		&m.AssessmentID, &m.EstimatedMinutes, &m.StartsAt, &m.EndsAt, &m.CreatedAt, &m.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseModule{}, ErrNotFound
+		}
+		return CourseModule{}, fmt.Errorf("courses: get module by assessment: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) UpdateModule(ctx context.Context, orgID string, m CourseModule) (CourseModule, string, error) {
+	released := ""
+	err := r.tx(ctx, func(tx pgx.Tx) error {
+		var oldKey *string
+		var oldDuration *int
+		err := tx.QueryRow(ctx,
+			`SELECT cm.storage_key, cm.duration_seconds FROM course_modules cm JOIN courses c ON c.id = cm.course_id
+			 WHERE cm.id=$1 AND c.org_id=$2 AND cm.deleted_at IS NULL FOR UPDATE OF cm`, m.ID, orgID).Scan(&oldKey, &oldDuration)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock module: %w", err)
+		}
+		if m.Type == ModuleTypeVideo && oldKey != nil && isVideoKey(*oldKey) {
+			m.StorageKey, m.DurationSeconds = oldKey, oldDuration
+		} else if m.StorageKey != nil && isVideoKey(*m.StorageKey) {
+			return ValidationError{Field: "storage_key", Message: "Upload the video from the lesson's video panel."}
+		}
+		if err := tx.QueryRow(ctx,
+			`UPDATE course_modules cm SET title=$3, type=$4, is_free_preview=$5, storage_key=$6,
+			        duration_seconds=$7, content_body=$8, assessment_id=$9, estimated_minutes=$10,
+			        starts_at=$11, ends_at=$12, updated_at=now()
+			 FROM courses c WHERE cm.id=$1 AND cm.course_id=c.id AND c.org_id=$2 AND cm.deleted_at IS NULL
+			 RETURNING cm.updated_at`,
+			m.ID, orgID, m.Title, m.Type, m.IsFreePreview, m.StorageKey, m.DurationSeconds,
+			m.ContentBody, m.AssessmentID, m.EstimatedMinutes, m.StartsAt, m.EndsAt,
+		).Scan(&m.UpdatedAt); err != nil {
+			return fmt.Errorf("update module: %w", err)
+		}
+		if oldKey != nil && (m.StorageKey == nil || *m.StorageKey != *oldKey) {
+			released, err = releaseModuleAsset(ctx, tx, orgID, m.ID, *oldKey, false)
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return CourseModule{}, "", ErrNotFound
+		}
+		return CourseModule{}, "", fmt.Errorf("courses: update module: %w", err)
+	}
+	return m, released, nil
+}
+
+func releaseModuleAsset(ctx context.Context, tx pgx.Tx, orgID, moduleID, key string, moduleGone bool) (string, error) {
+	const pinned = `EXISTS (SELECT 1 FROM content_releases cr, jsonb_array_elements(cr.manifest->'entities') ent
+	                WHERE ent->>'kind' = 'module' AND ent->>'id' = cm.id::text)`
+	var inUse bool
+	if err := tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM course_modules cm JOIN courses c ON c.id = cm.course_id
+		   WHERE c.org_id = $1 AND cm.storage_key = $2 AND cm.id <> $3
+		     AND (cm.deleted_at IS NULL OR `+pinned+`))
+		 OR ($4 AND EXISTS (SELECT 1 FROM course_modules cm WHERE cm.id = $3 AND `+pinned+`))`,
+		orgID, key, moduleID, moduleGone).Scan(&inUse); err != nil {
+		return "", fmt.Errorf("check asset use: %w", err)
+	}
+	if inUse {
+		return "", nil
+	}
+	if err := orgstorage.Release(ctx, tx, orgID, key); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM lesson_videos WHERE org_id = $1 AND storage_key = $2`, orgID, key); err != nil {
+		return "", fmt.Errorf("delete video record: %w", err)
+	}
+	return key, nil
+}
+
+func (r *Repo) SetModuleLabRequired(ctx context.Context, orgID, moduleID string, required bool) (CourseModule, error) {
+	var m CourseModule
+	err := r.pool.QueryRow(ctx,
+		`UPDATE course_modules cm SET lab_is_required=$3, updated_at=now()
+		 FROM courses c WHERE cm.id=$1 AND cm.course_id=c.id AND c.org_id=$2 AND cm.deleted_at IS NULL AND cm.type='lab'
+		 RETURNING cm.id, cm.course_id, cm.section_id, cm.title, cm.type, cm.position, cm.is_free_preview,
+		           cm.storage_key, cm.duration_seconds, cm.content_body, cm.assessment_id, cm.estimated_minutes,
+		           cm.lab_id, cm.lab_is_required, cm.copied_from_module_id, cm.starts_at, cm.ends_at, cm.created_at, cm.updated_at`,
+		moduleID, orgID, required,
+	).Scan(&m.ID, &m.CourseID, &m.SectionID, &m.Title, &m.Type, &m.Position, &m.IsFreePreview,
+		&m.StorageKey, &m.DurationSeconds, &m.ContentBody, &m.AssessmentID, &m.EstimatedMinutes,
+		&m.LabID, &m.LabIsRequired, &m.CopiedFromModuleID, &m.StartsAt, &m.EndsAt, &m.CreatedAt, &m.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseModule{}, ErrNotFound
+		}
+		return CourseModule{}, fmt.Errorf("courses: set module lab required: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) SetNotesModuleLab(ctx context.Context, orgID, moduleID string, labID *string) (CourseModule, error) {
+	var m CourseModule
+	err := r.pool.QueryRow(ctx,
+		`UPDATE course_modules cm SET lab_id=$3, updated_at=now()
+		 FROM courses c WHERE cm.id=$1 AND cm.course_id=c.id AND c.org_id=$2 AND cm.deleted_at IS NULL AND cm.type='notes'
+		   AND ($3::uuid IS NULL OR EXISTS (
+		     SELECT 1 FROM lab_definitions l
+		     WHERE l.id=$3::uuid AND l.is_published=true AND (l.org_id=$2 OR l.library_visibility='platform')))
+		 RETURNING cm.id, cm.course_id, cm.section_id, cm.title, cm.type, cm.position, cm.is_free_preview,
+		           cm.storage_key, cm.duration_seconds, cm.content_body, cm.assessment_id, cm.estimated_minutes,
+		           cm.lab_id, cm.lab_is_required, cm.copied_from_module_id, cm.starts_at, cm.ends_at, cm.created_at, cm.updated_at`,
+		moduleID, orgID, labID,
+	).Scan(&m.ID, &m.CourseID, &m.SectionID, &m.Title, &m.Type, &m.Position, &m.IsFreePreview,
+		&m.StorageKey, &m.DurationSeconds, &m.ContentBody, &m.AssessmentID, &m.EstimatedMinutes,
+		&m.LabID, &m.LabIsRequired, &m.CopiedFromModuleID, &m.StartsAt, &m.EndsAt, &m.CreatedAt, &m.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseModule{}, ErrNotFound
+		}
+		return CourseModule{}, fmt.Errorf("courses: set notes module lab: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) SoftDeleteModule(ctx context.Context, orgID, moduleID string) (string, error) {
+	released := ""
+	err := r.tx(ctx, func(tx pgx.Tx) error {
+		var key *string
+		err := tx.QueryRow(ctx,
+			`UPDATE course_modules cm SET deleted_at=now()
+			 FROM courses c WHERE cm.id=$1 AND cm.course_id=c.id AND c.org_id=$2 AND cm.deleted_at IS NULL
+			 RETURNING cm.storage_key`, moduleID, orgID).Scan(&key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("soft delete module: %w", err)
+		}
+		if key != nil && *key != "" {
+			released, err = releaseModuleAsset(ctx, tx, orgID, moduleID, *key, true)
+		}
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return "", ErrNotFound
+		}
+		return "", fmt.Errorf("courses: soft delete module: %w", err)
+	}
+	return released, nil
+}
+
+func (r *Repo) ReorderModules(ctx context.Context, orgID, sectionID string, moduleIDs []string) error {
+	if len(moduleIDs) == 0 {
+		return nil
+	}
+	positions := make([]int, len(moduleIDs))
+	for i := range positions {
+		positions[i] = i
+	}
+	return r.tx(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx,
+			`UPDATE course_modules cm
+			 SET position = u.pos
+			 FROM unnest($1::uuid[], $2::int[]) AS u(id, pos), course_sections cs
+			 JOIN courses c ON c.id = cs.course_id
+			 WHERE cm.id = u.id AND cs.id = cm.section_id AND cs.id = $3 AND c.org_id = $4 AND cm.deleted_at IS NULL`,
+			moduleIDs, positions, sectionID, orgID)
+		if err != nil {
+			return fmt.Errorf("courses: reorder modules: %w", err)
+		}
+		return nil
+	})
+}
+
+func (r *Repo) CreateEnrollment(ctx context.Context, e Enrollment) (Enrollment, error) {
+	rel, err := servable.Resolve(ctx, r.pool, e.CourseID)
+	if err != nil {
+		return Enrollment{}, fmt.Errorf("courses: create enrollment: %w", err)
+	}
+	err = r.pool.QueryRow(ctx,
+		`INSERT INTO enrollments (user_id, course_id, group_id, enrolled_by, release_id)
+		 VALUES ($1,$2,$3,$4,$5)
+		 ON CONFLICT (user_id, course_id) DO NOTHING
+		 RETURNING id, enrolled_at`,
+		e.UserID, e.CourseID, e.GroupID, e.EnrolledBy, rel,
+	).Scan(&e.ID, &e.EnrolledAt)
+	if err != nil {
+		return Enrollment{}, fmt.Errorf("courses: create enrollment: %w", err)
+	}
+	return e, nil
+}
+
+func (r *Repo) CreateEnrollmentTx(ctx context.Context, tx pgx.Tx, e Enrollment) (Enrollment, error) {
+	rel, err := servable.Resolve(ctx, tx, e.CourseID)
+	if err != nil {
+		return Enrollment{}, fmt.Errorf("courses: create enrollment (tx): %w", err)
+	}
+	err = tx.QueryRow(ctx,
+		`INSERT INTO enrollments (user_id, course_id, group_id, enrolled_by, release_id)
+		 VALUES ($1,$2,$3,$4,$5)
+		 ON CONFLICT (user_id, course_id) DO NOTHING
+		 RETURNING id, enrolled_at`,
+		e.UserID, e.CourseID, e.GroupID, e.EnrolledBy, rel,
+	).Scan(&e.ID, &e.EnrolledAt)
+	if err != nil {
+		return Enrollment{}, fmt.Errorf("courses: create enrollment (tx): %w", err)
+	}
+	return e, nil
+}
+
+func (r *Repo) EnrollTx(ctx context.Context, tx pgx.Tx, userID, courseID string) (bool, error) {
+	_, err := r.CreateEnrollmentTx(ctx, tx, Enrollment{UserID: userID, CourseID: courseID, EnrolledBy: &userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (r *Repo) RevokeEnrollmentTx(ctx context.Context, tx pgx.Tx, userID, courseID string) error {
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM enrollments WHERE user_id = $1 AND course_id = $2`,
+		userID, courseID,
+	); err != nil {
+		return fmt.Errorf("courses: revoke enrollment (tx): %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) IsEnrolled(ctx context.Context, userID, courseID string) (bool, error) {
+	var ok bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM enrollments WHERE user_id=$1 AND course_id=$2)`, userID, courseID,
+	).Scan(&ok)
+	return ok, err
+}
+
+func (r *Repo) IsOrgStaff(ctx context.Context, orgID, userID string) (bool, error) {
+	var ok bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM acting_permissions
+		   WHERE org_id = $1 AND user_id = $2 AND code = $3)`,
+		orgID, userID, PermissionEdit,
+	).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("courses: check org staff: %w", err)
+	}
+	return ok, nil
+}
+
+func (r *Repo) UpsertReview(ctx context.Context, rev CourseReview) (CourseReview, error) {
+	err := r.pool.QueryRow(ctx,
+		`INSERT INTO feedback (org_id, subject_type, subject_id, user_id, rating, comment, kind)
+		 SELECT c.org_id, 'course', c.id, $2, $3, NULLIF($4, ''), 'rating' FROM courses c WHERE c.id = $1
+		 ON CONFLICT (kind, subject_type, subject_id, user_id) DO UPDATE
+		   SET rating = EXCLUDED.rating, comment = EXCLUDED.comment, updated_at = now()
+		 RETURNING id, created_at, updated_at`,
+		rev.CourseID, rev.UserID, rev.Rating, rev.Comment,
+	).Scan(&rev.ID, &rev.CreatedAt, &rev.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseReview{}, ErrNotFound
+		}
+		return CourseReview{}, fmt.Errorf("courses: upsert review: %w", err)
+	}
+	return rev, nil
+}
+
+func (r *Repo) GetMyReview(ctx context.Context, userID, courseID string) (CourseReview, error) {
+	var rev CourseReview
+	err := r.pool.QueryRow(ctx,
+		`SELECT id, subject_id, user_id, rating, COALESCE(comment, ''), created_at, updated_at
+		 FROM feedback WHERE user_id = $1 AND subject_id = $2 AND subject_type='course' AND kind='rating'`, userID, courseID,
+	).Scan(&rev.ID, &rev.CourseID, &rev.UserID, &rev.Rating, &rev.Comment, &rev.CreatedAt, &rev.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CourseReview{}, ErrNotFound
+		}
+		return CourseReview{}, fmt.Errorf("courses: get my review: %w", err)
+	}
+	return rev, nil
+}
+
+func (r *Repo) UpsertReflection(ctx context.Context, ref LessonReflection) (LessonReflection, error) {
+	if ref.Source == "" {
+		ref.Source = "manual"
+	}
+	err := r.pool.QueryRow(ctx,
+		`WITH deleted AS (
+		   DELETE FROM learning_annotations
+		   WHERE user_id=$2 AND source_type='module' AND source_id=$3 AND annotation_type='reflection'
+		   RETURNING id
+		 )
+		 INSERT INTO learning_annotations (org_id, user_id, source_type, source_id, annotation_type, text, meta)
+		 VALUES ($1,$2,'module',$3,'reflection',$4,jsonb_build_object('source', $5::text))
+		 RETURNING id, created_at, created_at`,
+		ref.OrgID, ref.UserID, ref.ModuleID, ref.Response, ref.Source,
+	).Scan(&ref.ID, &ref.CreatedAt, &ref.UpdatedAt)
+	if err != nil {
+		return LessonReflection{}, fmt.Errorf("courses: upsert reflection: %w", err)
+	}
+	return ref, nil
+}
+
+func (r *Repo) GetMyReflection(ctx context.Context, userID, moduleID string) (LessonReflection, error) {
+	var ref LessonReflection
+	var metaRaw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT id, source_id, text, meta, created_at, created_at
+		 FROM learning_annotations WHERE user_id = $1 AND source_id = $2 AND source_type='module' AND annotation_type='reflection'`, userID, moduleID,
+	).Scan(&ref.ID, &ref.ModuleID, &ref.Response, &metaRaw, &ref.CreatedAt, &ref.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return LessonReflection{}, ErrNotFound
+		}
+		return LessonReflection{}, fmt.Errorf("courses: get my reflection: %w", err)
+	}
+	var meta map[string]interface{}
+	if err := json.Unmarshal(metaRaw, &meta); err == nil {
+		if src, ok := meta["source"].(string); ok {
+			ref.Source = src
+		}
+	}
+	return ref, nil
+}
+
+func (r *Repo) UpsertLessonNote(ctx context.Context, note LessonNote) (LessonNote, error) {
+	if note.Source == "" {
+		note.Source = "manual"
+	}
+	err := r.pool.QueryRow(ctx,
+		`WITH deleted AS (
+		   DELETE FROM learning_annotations
+		   WHERE user_id=$2 AND source_type='module' AND source_id=$3 AND annotation_type='note'
+		   RETURNING id
+		 )
+		 INSERT INTO learning_annotations (org_id, user_id, source_type, source_id, annotation_type, text, meta)
+		 VALUES ($1,$2,'module',$3,'note',$4,jsonb_build_object('source', $5::text))
+		 RETURNING id, created_at, created_at`,
+		note.OrgID, note.UserID, note.ModuleID, note.Content, note.Source,
+	).Scan(&note.ID, &note.CreatedAt, &note.UpdatedAt)
+	if err != nil {
+		return LessonNote{}, fmt.Errorf("courses: upsert lesson note: %w", err)
+	}
+	return note, nil
+}
+
+func (r *Repo) GetMyLessonNote(ctx context.Context, userID, moduleID string) (LessonNote, error) {
+	var note LessonNote
+	var metaRaw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT id, source_id, text, meta, created_at, created_at
+		 FROM learning_annotations WHERE user_id = $1 AND source_id = $2 AND source_type='module' AND annotation_type='note'`, userID, moduleID,
+	).Scan(&note.ID, &note.ModuleID, &note.Content, &metaRaw, &note.CreatedAt, &note.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return LessonNote{}, ErrNotFound
+		}
+		return LessonNote{}, fmt.Errorf("courses: get my lesson note: %w", err)
+	}
+	var meta map[string]interface{}
+	if err := json.Unmarshal(metaRaw, &meta); err == nil {
+		if src, ok := meta["source"].(string); ok {
+			note.Source = src
+		}
+	}
+	return note, nil
+}
+
+func (r *Repo) DeleteReflection(ctx context.Context, orgID, userID, moduleID string) error {
+	tag, err := r.pool.Exec(ctx,
+		`DELETE FROM learning_annotations WHERE org_id=$1 AND user_id=$2 AND source_id=$3 AND source_type='module' AND annotation_type='reflection'`,
+		orgID, userID, moduleID)
+	if err != nil {
+		return fmt.Errorf("courses: delete reflection: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) DeleteLessonNote(ctx context.Context, orgID, userID, moduleID string) error {
+	tag, err := r.pool.Exec(ctx,
+		`DELETE FROM learning_annotations WHERE org_id=$1 AND user_id=$2 AND source_id=$3 AND source_type='module' AND annotation_type='note'`,
+		orgID, userID, moduleID)
+	if err != nil {
+		return fmt.Errorf("courses: delete lesson note: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) GetMyEnrollments(ctx context.Context, userID, orgID string, archived bool, p pagination.Params) (pagination.Page[Enrollment], error) {
+	page, err := pagination.Query(ctx, r.pool, p, pagination.Keyset[Enrollment]{
+		Select: `SELECT e.id, e.user_id, e.course_id, e.group_id, e.enrolled_by, e.enrolled_at, e.completed_at, e.archived_at,
+		        c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url,
+		        c.difficulty, c.tags, c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public,
+		        c.estimated_hours, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
+		        c.starts_at, c.ends_at, c.certificate_threshold_percent, c.created_at, c.updated_at,
+		        (SELECT count(*) FROM enrollments ce WHERE ce.course_id = c.id),
+		        COALESCE(mp.completed, 0), COALESCE(mp.total, 0), COALESCE(mp.pct, 0), mp.last_activity_at
+		 FROM enrollments e
+		 JOIN courses c ON c.id = e.course_id
+		 JOIN users u ON u.id = c.creator_id` + courseRatingJoin + `
+		 LEFT JOIN LATERAL (
+		   SELECT
+		     COUNT(*) FILTER (WHERE cmp.status = 'completed') AS completed,
+		     COUNT(*) AS total,
+		     ROUND(100.0 * COUNT(*) FILTER (WHERE cmp.status = 'completed') / NULLIF(COUNT(*), 0), 1) AS pct,
+		     MAX(cmp.updated_at) AS last_activity_at
+		   FROM course_modules cm
+		   LEFT JOIN module_progress cmp ON cmp.module_id = cm.id AND cmp.user_id = e.user_id
+		   WHERE cm.course_id = c.id AND cm.deleted_at IS NULL AND ` + pinnedModuleFilter("pe.user_id = $1") + `
+		 ) mp ON true
+		 WHERE e.user_id = $1 AND c.org_id = $2 AND (e.archived_at IS NOT NULL) = $3`,
+		Args:    []any{userID, orgID, archived},
+		TimeCol: "e.enrolled_at",
+		IDCol:   "e.id",
+		Scan: func(row pgx.Rows) (Enrollment, error) {
+			var e Enrollment
+			err := row.Scan(
+				&e.ID, &e.UserID, &e.CourseID, &e.GroupID, &e.EnrolledBy, &e.EnrolledAt, &e.CompletedAt, &e.ArchivedAt,
+				&e.Course.ID, &e.Course.OrgID, &e.Course.CreatorID, &e.Course.Title, &e.Course.Slug,
+				&e.Course.Description, &e.Course.CoverURL, &e.Course.Difficulty, &e.Course.Tags,
+				&e.Course.Status, &e.Course.ForkedFromID, &e.Course.PriceCents, &e.Course.IsFree, &e.Course.IsPublic,
+				&e.Course.EstimatedHours, &e.Course.DurationDays, &e.Course.InstructorName, &e.Course.AvgRating, &e.Course.ReviewCount,
+				&e.Course.StartsAt, &e.Course.EndsAt, &e.Course.CertificateThresholdPercent, &e.Course.CreatedAt, &e.Course.UpdatedAt,
+				&e.Course.EnrollmentCount,
+				&e.Progress.Completed, &e.Progress.Total, &e.Progress.Pct, &e.Progress.LastActivityAt,
+			)
+			return e, err
+		},
+		Key: func(e Enrollment) (time.Time, string) { return e.EnrolledAt, e.ID },
+	})
+	if err != nil {
+		return pagination.Page[Enrollment]{}, fmt.Errorf("courses: my enrollments: %w", err)
+	}
+	ptrs := make([]*Course, len(page.Items))
+	for i := range page.Items {
+		ptrs[i] = &page.Items[i].Course
+	}
+	if err := r.attachInstructors(ctx, orgID, ptrs); err != nil {
+		return pagination.Page[Enrollment]{}, err
+	}
+	return page, nil
+}
+
+func (r *Repo) AllMyEnrollments(ctx context.Context, userID, orgID string, archived bool) ([]Enrollment, error) {
+	p := pagination.Params{Limit: pagination.MaxLimit}
+	var all []Enrollment
+	for {
+		page, err := r.GetMyEnrollments(ctx, userID, orgID, archived, p)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.NextCursor == "" {
+			return all, nil
+		}
+		last := page.Items[len(page.Items)-1]
+		p.After, p.AfterID = &last.EnrolledAt, last.ID
+	}
+}
+
+func (r *Repo) SetEnrollmentArchived(ctx context.Context, orgID, userID, courseID string, archived bool) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE enrollments e
+		 SET archived_at = CASE WHEN $4 THEN COALESCE(e.archived_at, now()) ELSE NULL END
+		 FROM courses c
+		 WHERE c.id = e.course_id AND c.org_id = $1 AND e.user_id = $2 AND e.course_id = $3`,
+		orgID, userID, courseID, archived)
+	if err != nil {
+		return fmt.Errorf("courses: set enrollment archived: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) Unenroll(ctx context.Context, orgID, userID, courseID string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("courses: unenroll begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var isFree bool
+	var groupID *string
+	err = tx.QueryRow(ctx,
+		`SELECT c.is_free, e.group_id
+		 FROM enrollments e JOIN courses c ON c.id = e.course_id
+		 WHERE c.org_id = $1 AND e.user_id = $2 AND e.course_id = $3
+		 FOR UPDATE OF e`, orgID, userID, courseID).Scan(&isFree, &groupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("courses: unenroll lookup: %w", err)
+	}
+	if !isFree || groupID != nil {
+		return ErrConflict
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM module_progress WHERE user_id = $1 AND course_id = $2`, userID, courseID); err != nil {
+		return fmt.Errorf("courses: unenroll progress: %w", err)
+	}
+	if err := r.RevokeEnrollmentTx(ctx, tx, userID, courseID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("courses: unenroll commit: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) UpsertProgress(ctx context.Context, p ModuleProgress) (ModuleProgress, error) {
+	err := r.pool.QueryRow(ctx,
+		`INSERT INTO module_progress (user_id, module_id, course_id, status, last_position_seconds, completed_at)
+		 VALUES ($1,$2,$3,$4,$5,$6)
+		 ON CONFLICT (user_id, module_id) DO UPDATE
+		   SET status=EXCLUDED.status, last_position_seconds=EXCLUDED.last_position_seconds,
+		       completed_at=EXCLUDED.completed_at, updated_at=now()
+		 RETURNING id, updated_at`,
+		p.UserID, p.ModuleID, p.CourseID, p.Status, p.LastPositionSeconds, p.CompletedAt,
+	).Scan(&p.ID, &p.UpdatedAt)
+	if err != nil {
+		return ModuleProgress{}, fmt.Errorf("courses: upsert progress: %w", err)
+	}
+	return p, nil
+}
+
+func (r *Repo) UpsertProgressCompleted(ctx context.Context, p ModuleProgress) (updated ModuleProgress, wasAlreadyCompleted bool, err error) {
+	err = r.pool.QueryRow(ctx,
+		`WITH previous AS (
+		   SELECT status FROM module_progress WHERE user_id = $1 AND module_id = $2
+		 )
+		 INSERT INTO module_progress (user_id, module_id, course_id, status, last_position_seconds, completed_at)
+		 VALUES ($1,$2,$3,$4,$5,$6)
+		 ON CONFLICT (user_id, module_id) DO UPDATE
+		   SET status=EXCLUDED.status, last_position_seconds=EXCLUDED.last_position_seconds,
+		       completed_at=EXCLUDED.completed_at, updated_at=now()
+		 RETURNING id, updated_at, COALESCE((SELECT status FROM previous), '') = $4`,
+		p.UserID, p.ModuleID, p.CourseID, p.Status, p.LastPositionSeconds, p.CompletedAt,
+	).Scan(&p.ID, &p.UpdatedAt, &wasAlreadyCompleted)
+	if err != nil {
+		return ModuleProgress{}, false, fmt.Errorf("courses: upsert progress completed: %w", err)
+	}
+	return p, wasAlreadyCompleted, nil
+}
+
+func pinnedModuleFilter(enrollmentScope string) string {
+	return `(e.release_id IS NULL OR (e.release_id, cm.id) IN (
+		   SELECT cr.id, (ent->>'id')::uuid FROM content_releases cr, jsonb_array_elements(cr.manifest->'entities') ent
+		   WHERE cr.id IN (SELECT pe.release_id FROM enrollments pe WHERE ` + enrollmentScope + `) AND ent->>'kind' = 'module'))`
+}
+
+func (r *Repo) GetCourseProgress(ctx context.Context, userID, courseID string) (CourseProgress, error) {
+	var cp CourseProgress
+	err := r.pool.QueryRow(ctx,
+		`SELECT
+		   COUNT(*) FILTER (WHERE mp.status = 'completed') AS completed,
+		   COUNT(*) AS total,
+		   ROUND(100.0 * COUNT(*) FILTER (WHERE mp.status = 'completed') / NULLIF(COUNT(*), 0), 1)
+		 FROM course_modules cm
+		 LEFT JOIN enrollments e ON e.user_id = $1 AND e.course_id = cm.course_id
+		 LEFT JOIN module_progress mp ON mp.module_id = cm.id AND mp.user_id = $1
+		 WHERE cm.course_id = $2 AND cm.deleted_at IS NULL AND `+pinnedModuleFilter("pe.user_id = $1 AND pe.course_id = $2"),
+		userID, courseID,
+	).Scan(&cp.Completed, &cp.Total, &cp.Pct)
+	if err != nil {
+		return CourseProgress{}, fmt.Errorf("courses: get progress: %w", err)
+	}
+	return cp, nil
+}
+
+func (r *Repo) InsertCheckAttempt(ctx context.Context, a LessonCheckAttempt, spec KnowledgeCheckQuestion) (LessonCheckAttempt, error) {
+	ctx = tenant.AllOrgs(ctx)
+	specJSON, err := json.Marshal(storedKnowledgeCheck(spec))
+	if err != nil {
+		return LessonCheckAttempt{}, fmt.Errorf("courses.InsertCheckAttempt: encode spec: %w", err)
+	}
+	questionType := "mcq"
+	if spec.Type == "sql" {
+		questionType = "coding"
+	}
+	score := 0
+	if a.IsCorrect {
+		score = 1
+	}
+	err = r.tx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('knowledge_check:' || $1::text))`, a.ModuleID); err != nil {
+			return fmt.Errorf("courses: insert check attempt: lock: %w", err)
+		}
+
+		var moduleTitle, orgID, authorID string
+		err := tx.QueryRow(ctx,
+			`SELECT cm.title, c.org_id, c.creator_id
+			   FROM course_modules cm JOIN courses c ON c.id = cm.course_id
+			  WHERE cm.id = $1`, a.ModuleID,
+		).Scan(&moduleTitle, &orgID, &authorID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("courses: insert check attempt: load module: %w", err)
+		}
+
+		var assessmentID string
+		err = tx.QueryRow(ctx,
+			`WITH existing AS (
+			   SELECT id FROM assessments WHERE parent_type = 'module' AND parent_id = $1 AND type = 'knowledge_check'
+			 ), created AS (
+			   INSERT INTO assessments (org_id, title, slug, type, status, parent_type, parent_id, max_attempts, created_by, published_at)
+			   SELECT $2, left($3 || ' · knowledge check', 200), 'knowledge-check-' || $1::text, 'knowledge_check', 'published', 'module', $1, 100, $4, now()
+			   WHERE NOT EXISTS (SELECT 1 FROM existing)
+			   RETURNING id
+			 )
+			 SELECT id FROM existing UNION ALL SELECT id FROM created`,
+			a.ModuleID, orgID, moduleTitle, authorID,
+		).Scan(&assessmentID)
+		if err != nil {
+			return fmt.Errorf("courses: insert check attempt: ensure assessment: %w", err)
+		}
+
+		var assessmentQuestionID, questionID string
+		var specMatches bool
+		err = tx.QueryRow(ctx,
+			`SELECT aq.id, aq.question_id, qv.content = $3::jsonb
+			   FROM assessment_questions aq
+			   JOIN question_versions qv ON qv.id = aq.version_id
+			  WHERE aq.assessment_id = $1 AND qv.content->>'id' = $2`,
+			assessmentID, spec.ID, specJSON,
+		).Scan(&assessmentQuestionID, &questionID, &specMatches)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+
+			err = tx.QueryRow(ctx,
+				`WITH q AS (
+				   INSERT INTO questions (org_id, type, title, status, created_by)
+				   VALUES ($1, $2, left($3 || ' · ' || $4, 500), 'archived', $5)
+				   RETURNING id
+				 ), v AS (
+				   INSERT INTO question_versions (question_id, version, content, created_by)
+				   SELECT id, 1, $6::jsonb, $5 FROM q
+				   RETURNING id, question_id
+				 )
+				 INSERT INTO assessment_questions (assessment_id, question_id, version_id, position)
+				 SELECT $7, v.question_id, v.id, (SELECT count(*) FROM assessment_questions WHERE assessment_id = $7) FROM v
+				 RETURNING id, question_id`,
+				orgID, questionType, moduleTitle, spec.ID, authorID, specJSON, assessmentID,
+			).Scan(&assessmentQuestionID, &questionID)
+			if err != nil {
+				return fmt.Errorf("courses: insert check attempt: create question: %w", err)
+			}
+		case err != nil:
+			return fmt.Errorf("courses: insert check attempt: find question: %w", err)
+		case !specMatches:
+			if _, err := tx.Exec(ctx,
+				`WITH q AS (
+				   UPDATE questions SET current_version = current_version + 1, type = $2, updated_at = now()
+				    WHERE id = $1 RETURNING id, current_version
+				 ), v AS (
+				   INSERT INTO question_versions (question_id, version, content, created_by)
+				   SELECT id, current_version, $3::jsonb, $4 FROM q
+				   RETURNING id
+				 )
+				 UPDATE assessment_questions SET version_id = (SELECT id FROM v) WHERE id = $5`,
+				questionID, questionType, specJSON, authorID, assessmentQuestionID); err != nil {
+				return fmt.Errorf("courses: insert check attempt: re-version question: %w", err)
+			}
+		}
+
+		var attemptID string
+		err = tx.QueryRow(ctx,
+			`INSERT INTO assessment_attempts
+			   (assessment_id, user_id, org_id, attempt_number, status, started_at, submitted_at, evaluated_at,
+			    score, max_score, percentage, passed)
+			 SELECT $1, $2, $3, COALESCE(MAX(attempt_number), 0) + 1, 'evaluated', now(), now(), now(), $4::numeric, 1, $4::numeric * 100, $5
+			   FROM assessment_attempts WHERE assessment_id = $1 AND user_id = $2
+			 RETURNING id`,
+			assessmentID, a.UserID, a.OrgID, score, a.IsCorrect,
+		).Scan(&attemptID)
+		if err != nil {
+			return fmt.Errorf("courses: insert check attempt: create attempt: %w", err)
+		}
+
+		err = tx.QueryRow(ctx,
+			`INSERT INTO attempt_answers (attempt_id, assessment_question_id, question_id, answer, is_correct, points_awarded, max_points, evaluated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, 1, now())
+			 RETURNING id, evaluated_at`,
+			attemptID, assessmentQuestionID, questionID, a.Answer, a.IsCorrect, score,
+		).Scan(&a.ID, &a.CreatedAt)
+		if err != nil {
+			return fmt.Errorf("courses: insert check attempt: insert answer: %w", err)
+		}
+		if a.IsCorrect {
+			return nil
+		}
+		err = tx.QueryRow(ctx,
+			`SELECT count(*) FROM attempt_answers aa
+			   JOIN assessment_attempts aat ON aat.id = aa.attempt_id
+			  WHERE aat.user_id = $1 AND aa.assessment_question_id = $2 AND aa.is_correct IS FALSE`,
+			a.UserID, assessmentQuestionID,
+		).Scan(&a.WrongTries)
+		if err != nil {
+			return fmt.Errorf("courses: insert check attempt: count wrong tries: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return LessonCheckAttempt{}, fmt.Errorf("courses.InsertCheckAttempt: %w", err)
+	}
+	return a, nil
+}
+
+func (r *Repo) GetPassedQuestionIDs(ctx context.Context, userID, moduleID string) ([]string, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT DISTINCT qv.content->>'id'
+		 FROM attempt_answers aa
+		 JOIN assessment_attempts aat ON aat.id = aa.attempt_id
+		 JOIN assessments a ON a.id = aat.assessment_id
+		 LEFT JOIN question_versions qv ON qv.question_id = aa.question_id
+		 WHERE a.parent_type='module' AND a.parent_id=$1 AND aat.user_id=$2 AND aa.is_correct`,
+		moduleID, userID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("courses: get passed question ids: %w", err)
+	}
+	defer rows.Close()
+
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("courses: get passed question ids: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func (r *Repo) GetModuleProgressForCourse(ctx context.Context, userID, courseID string) ([]ModuleProgress, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT mp.id, mp.user_id, mp.module_id, mp.course_id, mp.status,
+		        mp.last_position_seconds, mp.completed_at, mp.updated_at
+		 FROM module_progress mp
+		 JOIN course_modules cm ON cm.id = mp.module_id
+		 WHERE mp.user_id=$1 AND mp.course_id=$2 AND cm.deleted_at IS NULL`,
+		userID, courseID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("courses: get module progress: %w", err)
+	}
+	defer rows.Close()
+
+	out := []ModuleProgress{}
+	for rows.Next() {
+		var p ModuleProgress
+		if err := rows.Scan(&p.ID, &p.UserID, &p.ModuleID, &p.CourseID, &p.Status,
+			&p.LastPositionSeconds, &p.CompletedAt, &p.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("courses: scan module progress: %w", err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) GetAllStudentProgress(ctx context.Context, orgID, courseID string) ([]StudentProgress, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT u.id, u.name, u.email,
+		        COUNT(*) FILTER (WHERE mp.status = 'completed') AS completed,
+		        COUNT(*) AS total,
+		        ROUND(100.0 * COUNT(*) FILTER (WHERE mp.status = 'completed') / NULLIF(COUNT(*), 0), 1) AS pct
+		 FROM enrollments e
+		 JOIN users u ON u.id=e.user_id
+		 JOIN courses c ON c.id=e.course_id
+		 LEFT JOIN course_modules cm ON cm.course_id=e.course_id AND cm.deleted_at IS NULL AND `+pinnedModuleFilter("pe.course_id = $1")+`
+		 LEFT JOIN module_progress mp ON mp.module_id=cm.id AND mp.user_id=e.user_id
+		 WHERE e.course_id=$1 AND c.org_id=$2
+		 GROUP BY u.id, u.name, u.email`, courseID, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("courses: all student progress: %w", err)
+	}
+	defer rows.Close()
+	out := []StudentProgress{}
+	for rows.Next() {
+		var sp StudentProgress
+		if err := rows.Scan(&sp.UserID, &sp.Name, &sp.Email, &sp.Completed, &sp.Total, &sp.Pct); err != nil {
+			return nil, fmt.Errorf("courses: scan student progress: %w", err)
+		}
+		out = append(out, sp)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) ForkCourse(ctx context.Context, orgID, originalID, creatorID, newTitle, newSlug string) (Course, error) {
+	var newCourse Course
+	err := r.tx(ctx, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx,
+			`INSERT INTO courses (org_id, creator_id, title, slug, description, difficulty, tags, forked_from_id, price_cents, is_free)
+			 SELECT $1,$2,$3,$4,description,difficulty,tags,$5,price_cents,is_free
+			 FROM courses WHERE id=$5 AND org_id=$1
+			 RETURNING id, org_id, creator_id, title, slug, description, difficulty, tags, status, forked_from_id, price_cents, is_free, created_at, updated_at`,
+			orgID, creatorID, newTitle, newSlug, originalID,
+		).Scan(&newCourse.ID, &newCourse.OrgID, &newCourse.CreatorID, &newCourse.Title, &newCourse.Slug,
+			&newCourse.Description, &newCourse.Difficulty, &newCourse.Tags, &newCourse.Status,
+			&newCourse.ForkedFromID, &newCourse.PriceCents, &newCourse.IsFree,
+			&newCourse.CreatedAt, &newCourse.UpdatedAt)
+		if err != nil {
+			return fmt.Errorf("courses: fork course: %w", err)
+		}
+		if err := copySectionsAndModules(ctx, tx, originalID, newCourse.ID); err != nil {
+			return err
+		}
+		return copyAccessRules(ctx, tx, originalID, newCourse.ID)
+	})
+	if err != nil {
+		return Course{}, fmt.Errorf("courses.ForkCourse: %w", err)
+	}
+	return newCourse, nil
+}
+
+func copySectionsAndModules(ctx context.Context, tx pgx.Tx, fromCourseID, toCourseID string) error {
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO course_sections (course_id, title, position, group_title)
+		 SELECT $1, title, position, group_title FROM course_sections WHERE course_id = $2`,
+		toCourseID, fromCourseID); err != nil {
+		return fmt.Errorf("courses: copy sections: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO course_modules (course_id, section_id, title, type, position, is_free_preview, storage_key, duration_seconds, content_body, assessment_id, estimated_minutes, lab_id, lab_is_required)
+		 SELECT $1, dst.id, m.title, m.type, m.position, m.is_free_preview, m.storage_key, m.duration_seconds, m.content_body, m.assessment_id, m.estimated_minutes, m.lab_id, m.lab_is_required
+		 FROM course_sections src
+		 JOIN course_sections dst ON dst.course_id = $1 AND dst.position = src.position
+		 JOIN course_modules m ON m.section_id = src.id AND m.deleted_at IS NULL
+		 WHERE src.course_id = $2`,
+		toCourseID, fromCourseID); err != nil {
+		return fmt.Errorf("courses: copy modules: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO coding_problems (module_id, position, title, difficulty, content)
+		 SELECT dst.id, p.position, p.title, p.difficulty, p.content
+		 FROM course_sections ss
+		 JOIN course_sections ds ON ds.course_id = $1 AND ds.position = ss.position
+		 JOIN course_modules src ON src.section_id = ss.id AND src.type = $3 AND src.deleted_at IS NULL
+		 JOIN course_modules dst ON dst.section_id = ds.id AND dst.position = src.position AND dst.type = src.type AND dst.deleted_at IS NULL
+		 JOIN coding_problems p ON p.module_id = src.id AND p.retired_at IS NULL
+		 WHERE ss.course_id = $2`,
+		toCourseID, fromCourseID, ModuleTypeCoding); err != nil {
+		return fmt.Errorf("courses: copy coding problems: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) GetRecentReflections(ctx context.Context, orgID, userID string, limit int) ([]ReflectionSummary, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT c.title, cm.title, cm.id, la.text, la.meta, la.created_at
+		 FROM learning_annotations la
+		 JOIN course_modules cm ON cm.id = la.source_id
+		 JOIN courses c ON c.id = cm.course_id
+		 WHERE la.user_id = $1 AND la.org_id = $2 AND la.source_type='module' AND la.annotation_type='reflection'
+		 ORDER BY la.created_at DESC LIMIT $3`, userID, orgID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("courses: get recent reflections: %w", err)
+	}
+	defer rows.Close()
+	out := []ReflectionSummary{}
+	for rows.Next() {
+		var s ReflectionSummary
+		var metaRaw []byte
+		if err := rows.Scan(&s.CourseTitle, &s.ModuleTitle, &s.ModuleID, &s.Response, &metaRaw, &s.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("courses: scan recent reflection: %w", err)
+		}
+		var meta map[string]interface{}
+		if err := json.Unmarshal(metaRaw, &meta); err == nil {
+			if src, ok := meta["source"].(string); ok {
+				s.Source = src
+			}
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+const maxNextTopicCandidates = 200
+
+func (r *Repo) ListNextTopicCandidates(ctx context.Context, orgID string, excludeCourseIDs []string) ([]Course, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url, c.difficulty, c.tags,
+		        c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public, c.estimated_hours, c.duration_days,
+		        u.name, cr.avg_rating, COALESCE(cr.review_count, 0), c.starts_at, c.ends_at,
+		        c.certificate_threshold_percent, c.created_at, c.updated_at
+		 FROM courses c
+		 JOIN users u ON u.id = c.creator_id`+courseRatingJoin+`
+		 WHERE c.org_id = $1 AND c.status = 'published' AND c.is_free = true
+		   AND NOT (c.id = ANY($2::uuid[]))
+		 ORDER BY c.created_at DESC, c.id
+		 LIMIT $3`,
+		orgID, excludeCourseIDs, maxNextTopicCandidates)
+	if err != nil {
+		return nil, fmt.Errorf("courses: list next-topic candidates: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Course
+	for rows.Next() {
+		var c Course
+		if err := rows.Scan(&c.ID, &c.OrgID, &c.CreatorID, &c.Title, &c.Slug, &c.Description, &c.CoverURL,
+			&c.Difficulty, &c.Tags, &c.Status, &c.ForkedFromID, &c.PriceCents, &c.IsFree, &c.IsPublic,
+			&c.EstimatedHours, &c.DurationDays, &c.InstructorName, &c.AvgRating, &c.ReviewCount, &c.StartsAt, &c.EndsAt,
+			&c.CertificateThresholdPercent, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("courses: scan next-topic candidate: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) GetTopicsInterest(ctx context.Context, userID string) ([]string, error) {
+	var tags []string
+	err := r.pool.QueryRow(ctx,
+		`SELECT topics_interest FROM user_profiles WHERE user_id = $1`, userID,
+	).Scan(&tags)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return []string{}, nil
+		}
+		return nil, fmt.Errorf("courses: get topics interest: %w", err)
+	}
+	return tags, nil
+}
+
+func (r *Repo) AssessmentInOrg(ctx context.Context, orgID, assessmentID string) (bool, error) {
+	var ok bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM assessments WHERE id=$1 AND org_id=$2)`, assessmentID, orgID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("courses.Repo.AssessmentInOrg: %w", err)
+	}
+	return ok, nil
+}
+
+func (r *Repo) BlockingModuleID(ctx context.Context, userID string, m CourseModule) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx,
+		`SELECT cm.id
+		 FROM course_modules cm
+		 JOIN course_sections s ON s.id = cm.section_id
+		 LEFT JOIN module_progress mp ON mp.module_id = cm.id AND mp.user_id = $1
+		 WHERE cm.course_id = $2 AND cm.deleted_at IS NULL
+		   AND (s.position, cm.position) < (SELECT s2.position, m2.position FROM course_modules m2
+		                                    JOIN course_sections s2 ON s2.id = m2.section_id WHERE m2.id = $3)
+		   AND (cm.type <> 'lab' OR cm.lab_is_required)
+		   AND COALESCE(mp.status, '') <> 'completed'
+		 ORDER BY s.position, cm.position
+		 LIMIT 1`, userID, m.CourseID, m.ID,
+	).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("courses: blocking module: %w", err)
+	}
+	return id, nil
+}
+
+func (r *Repo) IsSequential(ctx context.Context, courseID string) (bool, error) {
+	var ok bool
+	if err := r.pool.QueryRow(ctx, `SELECT enforce_sequential FROM courses WHERE id = $1`, courseID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("courses: is sequential: %w", err)
+	}
+	return ok, nil
+}

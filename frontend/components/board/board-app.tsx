@@ -1,0 +1,69 @@
+"use client";
+
+import { useState, useTransition, type KeyboardEvent } from "react";
+
+import { Input } from "@nayanjaiswal1/kit/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@nayanjaiswal1/kit/ui/tabs";
+import { captureBoardTaskAction, type BoardTask, type TaskTemplate } from "@/lib/server/tasks";
+import type { DiaryEntryPreview } from "@/lib/server/entries";
+import type { Project } from "@/lib/server/projects";
+
+import { BoardList } from "@/components/board/board-list";
+import { BoardMatrix } from "@/components/board/board-matrix";
+import { TemplateControls } from "@/components/board/template-dialogs";
+
+interface BoardAppProps {
+  initialTasks: BoardTask[];
+  initialTemplates: TaskTemplate[];
+  initialProjects: Project[];
+  initialDiaryEntries: DiaryEntryPreview[];
+}
+
+export function BoardApp({ initialTasks, initialTemplates, initialProjects, initialDiaryEntries }: BoardAppProps) {
+  const [draft, setDraft] = useState("");
+  const [, startTransition] = useTransition();
+
+  function submitDraft() {
+    const raw = draft.trim();
+    if (!raw) return;
+    setDraft("");
+    startTransition(async () => {
+      await captureBoardTaskAction(raw);
+    });
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") submitDraft();
+  }
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-10">
+      <div>
+        <h1 className="page-title">Board</h1>
+        <p className="page-description">Everything in one place. Check it off and it stays here.</p>
+      </div>
+
+      <Input
+        placeholder="Add something… (e.g. buy raincoat #buy, by friday)"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+
+      <TemplateControls templates={initialTemplates} />
+
+      <Tabs defaultValue="list">
+        <TabsList>
+          <TabsTrigger value="list">List</TabsTrigger>
+          <TabsTrigger value="matrix">Matrix</TabsTrigger>
+        </TabsList>
+        <TabsContent value="list">
+          <BoardList diaryEntries={initialDiaryEntries} projects={initialProjects} tasks={initialTasks} />
+        </TabsContent>
+        <TabsContent value="matrix">
+          <BoardMatrix diaryEntries={initialDiaryEntries} projects={initialProjects} tasks={initialTasks} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

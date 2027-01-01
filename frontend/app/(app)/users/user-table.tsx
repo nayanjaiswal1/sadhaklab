@@ -1,0 +1,182 @@
+"use client";
+
+import { Checkbox } from "@nayanjaiswal1/kit/ui/checkbox";
+import { UserLink } from "@/components/shared/user-link";
+import { useRowSelection } from "@nayanjaiswal1/kit/hooks/use-row-selection";
+import type { OrgRole } from "@/lib/orgs/types";
+import { UserRowControls } from "@/app/(app)/users/user-row-controls";
+import { RoleBadges } from "@/app/(app)/users/role-badges";
+import { RoleLegend } from "@/app/(app)/users/role-legend";
+import { UserBulkActions } from "@/app/(app)/users/user-bulk-actions";
+import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
+
+export interface UserSummary {
+  id: string;
+  member_id: string;
+  name: string;
+  email: string;
+  avatar_url: string | null;
+  role_names: string[];
+  status: string;
+  account_status: string;
+  joined_at: string;
+  manageable: boolean;
+  title: string | null;
+}
+
+export interface RoleOption {
+  id: string;
+  name: string;
+}
+
+export interface MergedUser {
+  id: string;
+  memberId: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  orgRole: OrgRole | null;
+  title: string | null;
+  roleNames: string[];
+  status: string;
+  accountStatus: string | null;
+  joinedAt: string;
+  manageable: boolean;
+}
+
+interface Props {
+  users: MergedUser[];
+  total: number;
+  orgId: string;
+  grantableOrgRoles: OrgRole[];
+}
+
+export function UserTable({ users, total, orgId, grantableOrgRoles }: Props) {
+  const selection = useRowSelection(users.filter((u) => u.manageable).map((u) => u.id));
+  const selectedMemberIds = users
+    .filter((u) => selection.isSelected(u.id))
+    .map((u) => u.memberId);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {total} {total === 1 ? "user" : "users"}
+      </p>
+
+      <UserBulkActions
+        count={selection.selected.size}
+        memberIds={selectedMemberIds}
+        orgId={orgId}
+        onDone={selection.clear}
+      />
+
+        <ResponsiveTable>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-start text-muted-foreground whitespace-nowrap">
+                <th className="pb-2 pe-6 font-medium">
+                  <span className="inline-flex items-center gap-3">
+                    <Checkbox
+                      aria-label="Select all users"
+                      checked={selection.allSelected ? true : selection.someSelected ? "indeterminate" : false}
+                      onCheckedChange={selection.toggleAll}
+                    />
+                    Name
+                  </span>
+                </th>
+                <th className="pb-2 pe-6 font-medium">
+                  <span className="inline-flex items-center gap-0.5">
+                    Roles
+                    <RoleLegend />
+                  </span>
+                </th>
+                <th className="pb-2 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr className="border-b border-border last:border-0 whitespace-nowrap" key={user.id}>
+                  <td className="py-3 pe-6">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Checkbox
+                        aria-label={`Select ${user.name}`}
+                        checked={selection.isSelected(user.id)}
+                        className={user.manageable ? undefined : "invisible"}
+                        disabled={!user.manageable}
+                        onCheckedChange={() => selection.toggle(user.id)}
+                      />
+                      <div className="relative flex-shrink-0">
+                        <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary/15 text-xs font-semibold text-primary">
+                          {user.avatarUrl ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              alt={user.name}
+                              className="h-8 w-8 rounded-full object-cover"
+                              src={user.avatarUrl}
+                            />
+                          ) : (
+                            user.name.charAt(0).toUpperCase()
+                          )}
+                        </div>
+                        {user.status !== "active" && (
+                          <span
+                            aria-hidden
+                            className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-background ${
+                              user.status === "suspended" ? "bg-destructive" : "bg-muted-foreground"
+                            }`}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate">
+                          <UserLink className="font-medium text-foreground hover:underline" userId={user.id}>
+                            {user.name}
+                          </UserLink>
+                          {user.status !== "active" && (
+                            <sup
+                              className={`ms-1 font-semibold ${
+                                user.status === "suspended" ? "text-destructive" : "text-muted-foreground"
+                              }`}
+                            >
+                              {user.status}
+                            </sup>
+                          )}
+                          {user.accountStatus && user.accountStatus !== "active" && (
+                            <sup className="ms-1 font-semibold text-destructive">{user.accountStatus}</sup>
+                          )}
+                        </div>
+                        {user.title && <div className="text-xs text-foreground truncate">{user.title}</div>}
+                        <div className="text-xs text-muted-foreground truncate">{user.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 pe-6">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <RoleBadges roleNames={user.roleNames.length > 0 ? user.roleNames : user.orgRole ? [user.orgRole] : []} />
+                    </div>
+                  </td>
+                  <td className="card-actions py-3 text-end">
+                    <div className="flex items-center justify-end gap-1">
+                      <UserRowControls
+                        accountStatus={user.accountStatus ?? "active"}
+                        email={user.email}
+                        grantableOrgRoles={grantableOrgRoles}
+                        manageable={user.manageable}
+                        memberId={user.memberId}
+                        name={user.name}
+                        orgId={orgId}
+                        orgRole={user.orgRole}
+                        status={user.status}
+                        title={user.title}
+                        userId={user.id}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ResponsiveTable>
+    </div>
+  );
+}

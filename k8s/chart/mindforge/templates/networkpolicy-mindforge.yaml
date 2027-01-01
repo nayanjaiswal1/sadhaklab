@@ -1,0 +1,87 @@
+# Data-store ingress: redis/minio accept connections only from the
+# in-namespace workloads that use them (plus the Gateway for MinIO). Lab Pods (other namespace) are denied.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-allow-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+        - podSelector:
+            matchLabels:
+              app: labproxy
+      ports:
+        {{- if or (not .Values.datastoreTLS.enabled) .Values.datastoreTLS.plaintext }}
+        - { protocol: TCP, port: 6379 }
+        {{- end }}
+        {{- if .Values.datastoreTLS.enabled }}
+        - { protocol: TCP, port: 6380 }
+        {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minio-allow-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Either engine (objectStore.engine), so the rule holds before, during and after a move.
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [minio, rustfs] }
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+        {{- if .Values.rustfs.enabled }}
+        # scripts/move-object-store.sh copies between the two stores from inside the RustFS pod.
+        - podSelector:
+            matchLabels:
+              app: rustfs
+        {{- end }}
+        # Browsers reach MinIO through the Gateway's /<bucket> route (presigned
+        # uploads and downloads), so the Gateway controller must be allowed in.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - { protocol: TCP, port: 9000 }
+---
+# Backend egress: everything except link-local (cloud metadata at
+# 169.254.169.254). Postgres, Redis, MinIO, DNS, the LLM and mail providers all
+# live elsewhere. A full default-deny needs the egress allow-list for every
+# external provider, which differs per deployment.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-block-metadata-egress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: backend
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16
+    - to:
+        - ipBlock:
+            cidr: ::/0

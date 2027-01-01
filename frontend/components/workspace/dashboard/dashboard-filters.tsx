@@ -1,0 +1,58 @@
+"use client";
+
+import { parseAsString, useQueryStates } from "nuqs";
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
+import type { Member, Track } from "@/lib/workspace/types";
+import { DateInput } from "@/components/shared/date-input";
+
+interface DashboardFiltersProps {
+  tracks: Track[];
+  members: Member[];
+  showTrackFilter: boolean;
+  showUserFilter: boolean;
+}
+
+export function DashboardFilters({ tracks, members, showTrackFilter, showUserFilter }: DashboardFiltersProps) {
+  const [filters, setFilters] = useQueryStates({
+    from: parseAsString,
+    to: parseAsString,
+    track: parseAsString,
+    user: parseAsString,
+  });
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <DateInput
+        aria-label="From date"
+        className="w-full sm:w-[160px]"
+        value={filters.from ?? ""}
+        onChange={(e) => void setFilters({ from: e.target.value || null })}
+      />
+      <DateInput
+        aria-label="To date"
+        className="w-full sm:w-[160px]"
+        value={filters.to ?? ""}
+        onChange={(e) => void setFilters({ to: e.target.value || null })}
+      />
+      {showTrackFilter && (
+        <Select value={filters.track ?? "all"} onValueChange={(v) => void setFilters({ track: v === "all" ? null : v })}>
+          <SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Track" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All tracks</SelectItem>
+            {tracks.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
+      {showUserFilter && (
+        <Select value={filters.user ?? "all"} onValueChange={(v) => void setFilters({ user: v === "all" ? null : v })}>
+          <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Person" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Everyone</SelectItem>
+            {members.map((m) => <SelectItem key={m.user_id} value={m.user_id}>{m.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
+    </div>
+  );
+}

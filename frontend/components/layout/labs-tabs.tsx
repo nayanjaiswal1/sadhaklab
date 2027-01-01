@@ -1,0 +1,15 @@
+import { RouteTabs } from "@/components/layout/route-tabs";
+import { isCurrentUserPlatformOwner } from "@/lib/server/auth";
+import ROUTES from "@/lib/routes";
+
+export async function LabsTabs() {
+  if (!(await isCurrentUserPlatformOwner())) return null;
+  return (
+    <RouteTabs
+      tabs={[
+        { label: "Platform labs", href: ROUTES.PLATFORM_LABS },
+        { label: "Lab economics", href: ROUTES.PLATFORM_LAB_ECONOMICS },
+      ]}
+    />
+  );
+}

@@ -1,0 +1,72 @@
+/* Dark editor panel — terminal tokens from globals.css (always-dark IDE surface).
+   Lives in a CSS module because raw hex is banned in JSX classNames. */
+
+.editorWrap {
+  background: hsl(var(--terminal-bg));
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+}
+
+.lineNums {
+  background: hsl(var(--terminal-bg));
+  color: hsl(var(--terminal-muted-foreground));
+  font-family: var(--font-jetbrains-mono, "Courier New", monospace);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  min-width: 48px;
+  overflow: hidden;
+  padding: 16px 10px 16px 8px;
+  text-align: right;
+  user-select: none;
+  white-space: pre;
+  border-right: 1px solid hsl(var(--terminal-border));
+  flex-shrink: 0;
+}
+
+.editor {
+  background: hsl(var(--terminal-bg));
+  border: none;
+  caret-color: hsl(var(--terminal-foreground));
+  color: hsl(var(--terminal-foreground));
+  flex: 1;
+  font-family: var(--font-jetbrains-mono, "Courier New", monospace);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  outline: none;
+  overflow: auto;
+  padding: 16px;
+  resize: none;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.editor::placeholder {
+  color: hsl(var(--terminal-muted-foreground) / 0.6);
+}
+
+.editor::selection {
+  background: hsl(var(--primary) / 0.35);
+}
+
+.editor::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.editor::-webkit-scrollbar-corner {
+  background: hsl(var(--terminal-bg));
+}
+
+.editor::-webkit-scrollbar-track {
+  background: hsl(var(--terminal-bg));
+}
+
+.editor::-webkit-scrollbar-thumb {
+  background: hsl(var(--terminal-border));
+  border-radius: 4px;
+}
+
+.editor::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--terminal-muted-foreground) / 0.6);
+}

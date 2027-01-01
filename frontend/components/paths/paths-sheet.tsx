@@ -1,0 +1,60 @@
+import { StatusBadge } from "@/components/shared/status-badge";
+import Link from "next/link";
+import { ProgressRing } from "@nayanjaiswal1/kit/ui/progress-ring";
+import ROUTES from "@/lib/routes";
+import { formatDuration } from "@/lib/paths/duration";
+import { percentOf } from "@/lib/paths/guest-progress";
+import { isGenerated } from "@/lib/paths/generated";
+import { PathIcon } from "@/lib/paths/icons";
+import type { UserPathSummary } from "@/lib/server/paths";
+
+interface PathsSheetProps {
+  paths: UserPathSummary[];
+}
+
+export function PathsSheet({ paths }: PathsSheetProps) {
+  return (
+    <div className="table-responsive">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-start text-xs text-muted-foreground">
+            <th className="px-3 py-2 font-medium">Name</th>
+            <th className="px-3 py-2 font-medium">Category</th>
+            <th className="px-3 py-2 font-medium">Duration</th>
+            <th className="whitespace-nowrap px-3 py-2 font-medium">Status</th>
+            <th className="px-3 py-2 text-end font-medium">Items</th>
+            <th className="px-3 py-2 text-end font-medium">Progress</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paths.map((path) => {
+            const pct = percentOf(path.solved_count, path.item_count);
+            const status = path.is_behind && path.status === "active" ? "behind plan" : path.status;
+            return (
+              <tr className="whitespace-nowrap border-b odd:bg-muted/40" key={path.id}>
+                <td className="max-w-80 px-3 py-2">
+                  <Link className="flex items-center gap-2 font-medium text-foreground hover:text-primary" href={ROUTES.learningPath(path.slug)}>
+                    <PathIcon className="h-4 w-4 shrink-0 text-primary" generated={isGenerated(path)} name={path.icon} />
+                    <span className="truncate">{path.name}</span>
+                  </Link>
+                </td>
+                <td className="px-3 py-2 text-muted-foreground">{path.category ?? ""}</td>
+                <td className="px-3 py-2 text-muted-foreground">{path.duration_days ? formatDuration(path.duration_days) : ""}</td>
+                <td className="px-3 py-2">{status && <StatusBadge status={status} />}</td>
+                <td className="px-3 py-2 text-end tabular-nums">
+                  {path.solved_count}/{path.item_count}
+                </td>
+                <td className="px-3 py-2">
+                  <div className="flex items-center justify-end gap-2">
+                    <ProgressRing className="stroke-primary" pct={pct} size={18} />
+                    <span className="w-9 text-end tabular-nums text-muted-foreground">{pct}%</span>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

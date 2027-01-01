@@ -1,0 +1,56 @@
+import { BookOpen } from "lucide-react";
+import { latestMetadataEntry, sumNumericField, type MetadataByKey } from "@/lib/habits/summaries";
+import type { Habit } from "@/lib/server/habits";
+
+interface ReadingProgressCardProps {
+  habits: Habit[];
+  month: string;
+  today: string;
+  metadata: MetadataByKey;
+}
+
+export function ReadingProgressCard({ habits, month, today, metadata }: ReadingProgressCardProps) {
+  const habit = habits.find((h) => h.type === "reading");
+  const entry = habit ? latestMetadataEntry(habit, month, metadata, today) : null;
+  const totalPages = habit ? sumNumericField(habit, month, metadata, today, "pages") : 0;
+
+  if (!habit) return null;
+
+  return (
+    <section className="rounded-lg border border-border p-6">
+      <h2 className="subsection-title mb-4">
+        Reading
+      </h2>
+      {!entry ? (
+        <div className="empty-state py-8">
+          <p className="text-sm text-muted-foreground">Click {habit.name} on the grid to log today&apos;s reading.</p>
+        </div>
+      ) : (
+        <div className="flex h-full flex-col gap-6 rounded-md bg-primary/5 p-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col">
+              <span className="section-label text-primary">Book / Topic</span>
+              <span className="text-sm">{stringField(entry.book) ?? "-"}</span>
+            </div>
+            <div className="flex flex-col text-end">
+              <span className="section-label text-primary">Pages This Month</span>
+              <span className="flex items-center justify-end gap-1.5 text-sm">
+                <BookOpen aria-hidden className="size-3.5 text-primary" />
+                {totalPages}
+              </span>
+            </div>
+          </div>
+          {stringField(entry.takeaway) && (
+            <p className="mt-auto border-t border-border pt-4 text-xs italic text-muted-foreground">
+              &ldquo;{stringField(entry.takeaway)}&rdquo;
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function stringField(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : typeof value === "number" ? String(value) : null;
+}

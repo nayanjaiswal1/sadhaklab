@@ -1,0 +1,300 @@
+package orgs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/mindforge/backend/internal/contentrelease"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nayanjaiswal1/kit/secrets"
+)
+
+type Repo struct {
+	pool  *pgxpool.Pool
+	vault *secrets.Vault
+}
+
+func NewRepo(pool *pgxpool.Pool, vault *secrets.Vault) *Repo {
+	return &Repo{pool: pool, vault: vault}
+}
+
+type AIConnectorSettings struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+type JobsSettings struct {
+	MaxConcurrentJobs   *int `json:"max_concurrent_jobs,omitempty"`
+	QueuedJobTTLMinutes *int `json:"queued_job_ttl_minutes,omitempty"`
+	ActiveJobTimeoutHrs *int `json:"active_job_timeout_hrs,omitempty"`
+
+	EmailMaxPerMinute *int `json:"email_max_per_minute,omitempty"`
+	EmailMaxPerDay    *int `json:"email_max_per_day,omitempty"`
+}
+
+type GitlabSettings struct {
+	AllowProjectOverride *bool `json:"allow_project_override,omitempty"`
+}
+
+type LabsSettings struct {
+	MaxConcurrentSessions *int     `json:"max_concurrent_sessions,omitempty"`
+	MaxSessionDurationMin *int     `json:"max_session_duration,omitempty"`
+	AllowedImages         []string `json:"allowed_images,omitempty"`
+	EgressProxyEnabled    *bool    `json:"egress_proxy_enabled,omitempty"`
+}
+
+type SessionBookingSettings struct {
+	Enabled                *bool `json:"enabled,omitempty"`
+	CreditsPerSession      *int  `json:"credits_per_session,omitempty"`
+	CancellationWindow     *int  `json:"cancellation_window,omitempty"`
+	FeedbackRequired       *bool `json:"feedback_required,omitempty"`
+	MinSessionDurationMins *int  `json:"min_session_duration_mins,omitempty"`
+	MaxSessionDurationMins *int  `json:"max_session_duration_mins,omitempty"`
+}
+
+func (r *Repo) BackfillOIDCSecrets(ctx context.Context) (int, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT org_id, oidc_client_secret
+		 FROM org_auth_config
+		 WHERE oidc_client_secret IS NOT NULL
+		   AND oidc_client_secret_enc IS NULL`,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("orgs: backfill: read plaintext secrets: %w", err)
+	}
+	defer rows.Close()
+
+	var backfilled int
+	for rows.Next() {
+		var orgID, plaintext string
+		if err := rows.Scan(&orgID, &plaintext); err != nil {
+			return backfilled, fmt.Errorf("orgs: backfill: scan row: %w", err)
+		}
+
+		encrypted, err := r.vault.Encrypt([]byte(plaintext))
+		if err != nil {
+			return backfilled, fmt.Errorf("orgs: backfill: encrypt secret for %s: %w", orgID, err)
+		}
+
+		_, err = r.pool.Exec(ctx,
+			`UPDATE org_auth_config
+			 SET oidc_client_secret_enc = $2, updated_at = now()
+			 WHERE org_id = $1`,
+			orgID, encrypted,
+		)
+		if err != nil {
+			return backfilled, fmt.Errorf("orgs: backfill: write encrypted for %s: %w", orgID, err)
+		}
+
+		backfilled++
+	}
+
+	return backfilled, rows.Err()
+}
+
+func (r *Repo) GetAIConnectorSettings(ctx context.Context, orgID string) (*AIConnectorSettings, error) {
+	var raw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT COALESCE(ai_connector, '{}'::jsonb) FROM org_settings WHERE org_id = $1`,
+		orgID,
+	).Scan(&raw)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("orgs: get ai connector settings: %w", err)
+	}
+
+	var settings AIConnectorSettings
+	if len(raw) > 0 && string(raw) != "{}" {
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return nil, fmt.Errorf("orgs: unmarshal ai connector settings: %w", err)
+		}
+	}
+	return &settings, nil
+}
+
+func upsertAIConnectorSettings(ctx context.Context, db dbx, orgID string, settings *AIConnectorSettings) error {
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return fmt.Errorf("orgs: marshal ai connector settings: %w", err)
+	}
+
+	_, err = db.Exec(ctx,
+		`INSERT INTO org_settings (org_id, ai_connector, updated_at)
+		 VALUES ($1, $2::jsonb, now())
+		 ON CONFLICT (org_id) DO UPDATE SET ai_connector = EXCLUDED.ai_connector, updated_at = now()`,
+		orgID, raw,
+	)
+	if err != nil {
+		return fmt.Errorf("orgs: upsert ai connector settings: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) GetJobsSettings(ctx context.Context, orgID string) (*JobsSettings, error) {
+	var raw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT COALESCE(jobs, '{}'::jsonb) FROM org_settings WHERE org_id = $1`,
+		orgID,
+	).Scan(&raw)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("orgs: get jobs settings: %w", err)
+	}
+
+	var settings JobsSettings
+	if len(raw) > 0 && string(raw) != "{}" {
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return nil, fmt.Errorf("orgs: unmarshal jobs settings: %w", err)
+		}
+	}
+	return &settings, nil
+}
+
+func (r *Repo) UpsertJobsSettings(ctx context.Context, orgID string, settings *JobsSettings) error {
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return fmt.Errorf("orgs: marshal jobs settings: %w", err)
+	}
+
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO org_settings (org_id, jobs, updated_at)
+		 VALUES ($1, $2::jsonb, now())
+		 ON CONFLICT (org_id) DO UPDATE SET jobs = EXCLUDED.jobs, updated_at = now()`,
+		orgID, raw,
+	)
+	if err != nil {
+		return fmt.Errorf("orgs: upsert jobs settings: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) GetGitlabSettings(ctx context.Context, orgID string) (*GitlabSettings, error) {
+	var raw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT COALESCE(gitlab, '{}'::jsonb) FROM org_settings WHERE org_id = $1`,
+		orgID,
+	).Scan(&raw)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("orgs: get gitlab settings: %w", err)
+	}
+
+	var settings GitlabSettings
+	if len(raw) > 0 && string(raw) != "{}" {
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return nil, fmt.Errorf("orgs: unmarshal gitlab settings: %w", err)
+		}
+	}
+	return &settings, nil
+}
+
+func (r *Repo) UpsertGitlabSettings(ctx context.Context, orgID string, settings *GitlabSettings) error {
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return fmt.Errorf("orgs: marshal gitlab settings: %w", err)
+	}
+
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO org_settings (org_id, gitlab, updated_at)
+		 VALUES ($1, $2::jsonb, now())
+		 ON CONFLICT (org_id) DO UPDATE SET gitlab = EXCLUDED.gitlab, updated_at = now()`,
+		orgID, raw,
+	)
+	if err != nil {
+		return fmt.Errorf("orgs: upsert gitlab settings: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) GetLabsSettings(ctx context.Context, orgID string) (*LabsSettings, error) {
+	var raw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT COALESCE(labs, '{}'::jsonb) FROM org_settings WHERE org_id = $1`,
+		orgID,
+	).Scan(&raw)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("orgs: get labs settings: %w", err)
+	}
+
+	var settings LabsSettings
+	if len(raw) > 0 && string(raw) != "{}" {
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return nil, fmt.Errorf("orgs: unmarshal labs settings: %w", err)
+		}
+	}
+	return &settings, nil
+}
+
+func (r *Repo) UpsertLabsSettings(ctx context.Context, orgID string, settings *LabsSettings) error {
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return fmt.Errorf("orgs: marshal labs settings: %w", err)
+	}
+
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO org_settings (org_id, labs, updated_at)
+		 VALUES ($1, $2::jsonb, now())
+		 ON CONFLICT (org_id) DO UPDATE SET labs = EXCLUDED.labs, updated_at = now()`,
+		orgID, raw,
+	)
+	if err != nil {
+		return fmt.Errorf("orgs: upsert labs settings: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) GetSessionBookingSettings(ctx context.Context, orgID string) (*SessionBookingSettings, error) {
+	var raw []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT COALESCE(session_booking, '{}'::jsonb) FROM org_settings WHERE org_id = $1`,
+		orgID,
+	).Scan(&raw)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("orgs: get session booking settings: %w", err)
+	}
+
+	var settings SessionBookingSettings
+	if len(raw) > 0 && string(raw) != "{}" {
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return nil, fmt.Errorf("orgs: unmarshal session booking settings: %w", err)
+		}
+	}
+	return &settings, nil
+}
+
+func (r *Repo) UpsertSessionBookingSettings(ctx context.Context, orgID string, settings *SessionBookingSettings) error {
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return fmt.Errorf("orgs: marshal session booking settings: %w", err)
+	}
+
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO org_settings (org_id, session_booking, updated_at)
+		 VALUES ($1, $2::jsonb, now())
+		 ON CONFLICT (org_id) DO UPDATE SET session_booking = EXCLUDED.session_booking, updated_at = now()`,
+		orgID, raw,
+	)
+	if err != nil {
+		return fmt.Errorf("orgs: upsert session booking settings: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) GetContentApproval(ctx context.Context, orgID string) (string, error) {
+	mode := contentrelease.ApprovalRequired
+	err := r.pool.QueryRow(ctx, `SELECT content_approval FROM org_settings WHERE org_id = $1`, orgID).Scan(&mode)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("orgs: get content approval: %w", err)
+	}
+	return mode, nil
+}
+
+func (r *Repo) UpsertContentApproval(ctx context.Context, orgID, mode string) error {
+	if _, err := r.pool.Exec(ctx,
+		`INSERT INTO org_settings (org_id, content_approval, updated_at) VALUES ($1, $2, now())
+		 ON CONFLICT (org_id) DO UPDATE SET content_approval = EXCLUDED.content_approval, updated_at = now()`,
+		orgID, mode); err != nil {
+		return fmt.Errorf("orgs: upsert content approval: %w", err)
+	}
+	return nil
+}

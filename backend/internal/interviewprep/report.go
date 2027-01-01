@@ -1,0 +1,230 @@
+package interviewprep
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/mindforge/backend/internal/ai"
+	"github.com/mindforge/backend/internal/practice"
+	"github.com/mindforge/backend/internal/srs"
+	"github.com/nayanjaiswal1/kit/llm"
+)
+
+var ErrRoundsIncomplete = fmt.Errorf("interviewprep: rounds not yet completed")
+
+var ErrNoReportForQuickPlan = fmt.Errorf("interviewprep: quick plans do not generate a report")
+
+func (s *Service) GetReport(ctx context.Context, planID, userID string) (Report, error) {
+	plan, err := s.repo.GetPlan(ctx, planID, userID)
+	if err != nil {
+		return Report{}, fmt.Errorf("interviewprep.GetReport: %w", err)
+	}
+	if plan.PlanType == ModeQuick {
+		return Report{}, ErrNoReportForQuickPlan
+	}
+	if plan.Report != nil {
+		return *plan.Report, nil
+	}
+	if !s.ai.Available() {
+		return Report{}, fmt.Errorf("interviewprep: AI provider not available")
+	}
+
+	var primary, secondary *Round
+	for i := range plan.Rounds {
+		switch plan.Rounds[i].RoundType {
+		case RoundConceptual, RoundBehavioral:
+			primary = &plan.Rounds[i]
+		case RoundCoding:
+			secondary = &plan.Rounds[i]
+		}
+	}
+	if primary == nil || (secondary != nil && secondary.Status != RoundCompleted) {
+		return Report{}, ErrRoundsIncomplete
+	}
+
+	if primary.PracticeSessionID == nil {
+		return Report{}, fmt.Errorf("interviewprep: primary round has no linked practice session")
+	}
+	session, err := s.practiceRepo.GetSession(ctx, *primary.PracticeSessionID, userID)
+	if err != nil {
+		return Report{}, fmt.Errorf("interviewprep: load primary session: %w", err)
+	}
+	primaryPct, primarySkills, primaryDone := scoreConceptualItems(session.Items, session.Technology)
+	if !primaryDone {
+		return Report{}, ErrRoundsIncomplete
+	}
+
+	var secondaryItems []CodingItem
+	var secondaryPct float64
+	readiness := primaryPct
+	if secondary != nil {
+		secondaryItems = secondary.Items
+		if secondary.Score != nil {
+			secondaryPct = *secondary.Score
+		}
+		readiness = 0.5*primaryPct + 0.5*secondaryPct
+	}
+
+	strong, weak := splitSkills(secondaryItems, primaryPct, primarySkills)
+
+	summary, nextSteps, model, err := s.summarizeReport(ctx, plan, readiness, primaryPct, secondaryPct, strong, weak)
+	if err != nil {
+		return Report{}, fmt.Errorf("interviewprep.GetReport: %w", err)
+	}
+
+	cardsAdded := s.createRevisionCards(ctx, userID, session.Items, secondaryItems)
+
+	report := Report{
+		ReadinessScore:     round1(readiness),
+		ConceptualScorePct: round1(primaryPct),
+		CodingPassRatePct:  round1(secondaryPct),
+		StrongSkills:       strong,
+		WeakSkills:         weak,
+		Summary:            summary,
+		NextSteps:          nextSteps,
+		CardsAdded:         cardsAdded,
+		AIModel:            model,
+	}
+
+	saved, err := s.repo.SaveReport(ctx, planID, report)
+	if err != nil {
+		return Report{}, fmt.Errorf("interviewprep.GetReport: %w", err)
+	}
+	if !saved {
+		refetched, err := s.repo.GetPlan(ctx, planID, userID)
+		if err != nil {
+			return Report{}, fmt.Errorf("interviewprep.GetReport: %w", err)
+		}
+		if refetched.Report != nil {
+			return *refetched.Report, nil
+		}
+	}
+	return report, nil
+}
+
+func scoreConceptualItems(items []practice.PracticeItem, technology string) (pct float64, skills []string, done bool) {
+	done = len(items) > 0
+	var total, scored float64
+	for _, item := range items {
+		if item.AnsweredAt == nil {
+			done = false
+		}
+		if item.AIFeedback == nil || item.AIFeedback.MaxScore == 0 {
+			continue
+		}
+		total += float64(item.AIFeedback.Score) / float64(item.AIFeedback.MaxScore) * 100
+		scored++
+	}
+	if scored > 0 {
+		pct = total / scored
+	}
+
+	skills = []string{}
+	for _, part := range strings.Split(technology, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			skills = append(skills, part)
+		}
+	}
+	return pct, skills, done
+}
+
+func (s *Service) createRevisionCards(ctx context.Context, userID string, conceptualItems []practice.PracticeItem, codingItems []CodingItem) int {
+	var cards []srs.CreateCardRequest
+	for _, item := range conceptualItems {
+		if item.AIFeedback == nil || item.AIFeedback.MaxScore == 0 {
+			continue
+		}
+		pct := float64(item.AIFeedback.Score) / float64(item.AIFeedback.MaxScore) * 100
+		if pct >= 70 {
+			continue
+		}
+		back := item.AIFeedback.SuggestedAnswer
+		if len(item.AIFeedback.Gaps) > 0 {
+			back += "\n\nGaps: " + strings.Join(item.AIFeedback.Gaps, "; ")
+		}
+		cards = append(cards, srs.CreateCardRequest{
+			Front:      item.QuestionText,
+			Back:       back,
+			SourceType: "interview_prep",
+		})
+	}
+
+	for _, item := range codingItems {
+		if item.Passed == nil || *item.Passed {
+			continue
+		}
+		back := fmt.Sprintf("Skill: %s\n\nRe-attempt this problem. You didn't pass all test cases last time.", item.Skill)
+		cards = append(cards, srs.CreateCardRequest{
+			Front:      item.Prompt,
+			Back:       back,
+			SourceType: "interview_prep",
+		})
+	}
+	if err := srs.MaybeCreateCards(ctx, s.pool, userID, cards); err != nil {
+		slog.WarnContext(ctx, "interviewprep: create revision cards failed", "error", err)
+		return 0
+	}
+	return len(cards)
+}
+
+func splitSkills(codingItems []CodingItem, conceptualPct float64, conceptualSkills []string) (strong, weak []string) {
+	seen := map[string]bool{}
+	add := func(skill string, isWeak bool) {
+		if skill == "" || seen[skill] {
+			return
+		}
+		seen[skill] = true
+		if isWeak {
+			weak = append(weak, skill)
+		} else {
+			strong = append(strong, skill)
+		}
+	}
+	for _, item := range codingItems {
+		add(item.Skill, item.Passed == nil || !*item.Passed)
+	}
+	for _, skill := range conceptualSkills {
+		add(skill, conceptualPct < 60)
+	}
+	return strong, weak
+}
+
+type reportSummary struct {
+	Summary   string   `json:"summary"`
+	NextSteps []string `json:"next_steps"`
+}
+
+func (s *Service) summarizeReport(ctx context.Context, plan Plan, readiness, conceptualPct, codingPct float64, strong, weak []string) (string, []string, string, error) {
+	userPrompt := fmt.Sprintf(
+		"Role: %s\nSeniority: %s\nReadiness score: %.0f/100\nConceptual round: %.0f%%\nCoding round: %.0f%%\nStrong skills: %s\nWeak skills: %s",
+		plan.ExtractedRole, plan.ExtractedSeniority, readiness, conceptualPct, codingPct,
+		strings.Join(strong, ", "), strings.Join(weak, ", "))
+
+	llmCtx, cancel := context.WithTimeout(ctx, s.cfg.LLMTimeout)
+	defer cancel()
+
+	resp, err := s.ai.Complete(llmCtx, llm.CompletionRequest{
+		Feature:      "interviewprep.summarizeReport",
+		SystemPrompt: ai.PrepReportSystemPrompt,
+		UserPrompt:   userPrompt,
+		MaxTokens:    512,
+		Temperature:  0.4,
+		JSONMode:     true,
+	})
+	if err != nil {
+		return "", nil, "", fmt.Errorf("interviewprep: summarize report: %w", err)
+	}
+
+	var out reportSummary
+	if err := json.Unmarshal([]byte(resp.Content), &out); err != nil {
+		return "", nil, "", fmt.Errorf("interviewprep: parse report summary: %w", err)
+	}
+	return out.Summary, out.NextSteps, resp.Model, nil
+}
+
+func round1(f float64) float64 {
+	return float64(int(f*10+0.5)) / 10
+}

@@ -1,0 +1,40 @@
+package middleware
+
+import (
+	"net/http"
+	"net/url"
+	"regexp"
+)
+
+var secretPathSegments = regexp.MustCompile(`^(/api/p/[^/]+/(?:submit|result)/)[^/?]+|^(/api/calendar/invites/)[^/?]+|^(/preview/)[^/?]+|^(/api/invitations/preview/)[^/?]+|^(/api/public/workspaces/)[^/?]+`)
+
+var secretQueryParams = []string{"token", "code", "state", "t"}
+
+const redacted = "REDACTED"
+
+func RedactedURI(requestURI string) string {
+	u, err := url.ParseRequestURI(requestURI)
+	if err != nil {
+		return "REDACTED-URI"
+	}
+	path := secretPathSegments.ReplaceAllString(u.Path, "${1}${2}${3}${4}${5}"+redacted)
+	q := u.Query()
+	for _, k := range secretQueryParams {
+		if q.Has(k) {
+			q.Set(k, redacted)
+		}
+	}
+	out := path
+	if enc := q.Encode(); enc != "" {
+		out += "?" + enc
+	}
+	return out
+}
+
+func RedactRequestURI(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r2 := r.Clone(r.Context())
+		r2.RequestURI = RedactedURI(r.RequestURI)
+		next.ServeHTTP(w, r2)
+	})
+}

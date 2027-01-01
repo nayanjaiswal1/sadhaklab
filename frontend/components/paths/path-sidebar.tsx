@@ -1,0 +1,25 @@
+"use client";
+
+import { ModuleToc } from "@/components/courses/module-toc";
+import { groupAnchorId } from "@/components/paths/group-accordion";
+import { GroupCount } from "@/components/paths/group-count";
+import type { ItemGroup } from "@/lib/paths/group-items";
+
+interface PathSidebarProps {
+  groups: ItemGroup[];
+  title: string;
+}
+
+export function PathSidebar({ groups, title }: PathSidebarProps) {
+  const entries = groups.map((group, i) => ({ id: groupAnchorId(i), text: group.label, level: 2 as const }));
+  return (
+    <aside className="card-base sticky top-20 hidden max-h-(--path-pane-h) flex-col overflow-hidden p-4 lg:flex">
+      <ModuleToc
+        className="min-h-0"
+        entries={entries}
+        renderTrailing={(id) => <GroupCount className="shrink-0 bg-muted" items={groups[entries.findIndex((e) => e.id === id)].items} />}
+        title={title}
+      />
+    </aside>
+  );
+}
