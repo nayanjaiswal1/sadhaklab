@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libcap-dev
 RUN git clone https://github.com/envicutor/isolate.git /tmp/isolate \
  && cd /tmp/isolate && git checkout af6db68042c3aa0ded80787fbb78bc0846ea2114 && make -j"$(nproc)" install
 
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 # The language packages were built on Debian 10. gcc serves Go's cgo, rename the TypeScript package's compile script; the
 # rest is what student programs link to.
 RUN apt-get update && apt-get upgrade -y \
