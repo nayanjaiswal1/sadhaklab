@@ -110,6 +110,11 @@ Read every bundle and attestation before the first DB write.
 
 With --all a course may have no result (it is a no-op when unchanged and refused otherwise).
 
+### `func publishSlugs`
+
+The courses come from the folders under --bundles. BackfillOrder only lists the courses that existed before bundles, so
+using it alone skipped every newer course without a word. Its courses stay first and a missing folder for one still fails.
+
 ## target.go
 
 ### `type target`
