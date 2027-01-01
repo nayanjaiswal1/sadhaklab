@@ -22,4 +22,6 @@ regexes = [
   '''Sec-WebSocket-Key:\s*\S+''',  # public example handshake header in the WebSocket lessons
   '''student:lab-student-pw''',  # fixed password of the throwaway Gitea in the lab-ci image
   '''mindforge-e2e-secret''',  # throwaway RustFS key of the CI-only e2e stack
+  '''e2e\.priority_bypass_\w+''',  # job names in backend/internal/jobs/e2e_test.go
+  '''EMBED_API_KEY=\s+ANTHROPIC_API_KEY''',  # two empty settings in k8s/secrets.env.example read as one
 ]
