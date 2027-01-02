@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { History, RotateCcw } from "lucide-react";
@@ -19,6 +19,7 @@ interface WikiVersionHistoryProps {
 }
 
 export function WikiVersionHistory({ pageId, canRestore }: WikiVersionHistoryProps) {
+  const { formatDateTime } = useI18n();
   const router = useRouter();
   const [history, setHistory] = useState<Page<WikiPageVersionSummary> | null>(null);
   const [restoringVersion, setRestoringVersion] = useState<number | null>(null);

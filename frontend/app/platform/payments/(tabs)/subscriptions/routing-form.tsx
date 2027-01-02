@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -28,8 +30,9 @@ function splitCodes(value: string): string[] {
 }
 
 export function RoutingForm({ gateways, rules }: { gateways: string[]; rules: RoutingRule[] }) {
+  const { t, text } = useI18n();
   const form = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: withLocalizedErrors(zodResolver(schema), text),
     defaultValues: { rules: rules.map((r) => ({ provider: r.provider, countries: r.countries.join(", "), currencies: r.currencies.join(", ") })) },
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "rules" });
@@ -38,30 +41,30 @@ export function RoutingForm({ gateways, rules }: { gateways: string[]; rules: Ro
     const { error } = await savePaymentRoutingAction(
       values.rules.map((r) => ({ provider: r.provider, countries: splitCodes(r.countries), currencies: splitCodes(r.currencies) })),
     );
-    if (error) toast.error(error);
+    if (error) toast.error(text(error));
     else {
       form.reset(values);
-      toast.success("Gateway rules saved.");
+      toast.success(t("Gateway rules saved."));
     }
   });
   return (
     <Form {...form}>
       <form noValidate className="flex flex-col gap-4" onSubmit={onSubmit}>
-        {fields.length === 0 && <p className="text-sm text-muted-foreground">No rules yet. The default gateway is used, and any other configured gateway is its backup.</p>}
+        {fields.length === 0 && <p className="text-sm text-muted-foreground">{t("No rules yet. The default gateway is used, and any other configured gateway is its backup.")}</p>}
         <ol className="flex flex-col gap-4">
           {fields.map((field, i) => (
             <li className="card-base grid items-start gap-4 p-4 sm:grid-cols-4" key={field.id}>
-              <FormInputField control={form.control} label="Countries" name={`rules.${i}.countries`} placeholder="Any" />
-              <FormInputField control={form.control} label="Currencies" name={`rules.${i}.currencies`} placeholder="Any" />
-              <FormSelectField control={form.control} label="Gateway" name={`rules.${i}.provider`} options={options} placeholder="Choose a gateway" />
-              <Button aria-label={`Remove rule ${i + 1}`} className="self-end justify-self-start" onClick={() => remove(i)} type="button" variant="outline">Remove</Button>
+              <FormInputField control={form.control} label={t("Countries")} name={`rules.${i}.countries`} placeholder={t("Any")} />
+              <FormInputField control={form.control} label={t("Currencies")} name={`rules.${i}.currencies`} placeholder={t("Any")} />
+              <FormSelectField control={form.control} label={t("Gateway")} name={`rules.${i}.provider`} options={options} placeholder={t("Choose a gateway")} />
+              <Button aria-label={t("Remove rule {number}", { number: i + 1 })} className="self-end justify-self-start" onClick={() => remove(i)} type="button" variant="outline">{t("Remove")}</Button>
             </li>
           ))}
         </ol>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => append({ provider: gateways[0] ?? "", countries: "", currencies: "" })} type="button" variant="outline">Add rule</Button>
+          <Button onClick={() => append({ provider: gateways[0] ?? "", countries: "", currencies: "" })} type="button" variant="outline">{t("Add rule")}</Button>
           <Button disabled={form.formState.isSubmitting || !form.formState.isDirty} type="submit">
-            {form.formState.isSubmitting ? "Saving…" : "Save rules"}
+            {form.formState.isSubmitting ? t("Saving…") : t("Save rules")}
           </Button>
         </div>
       </form>

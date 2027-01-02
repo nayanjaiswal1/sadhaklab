@@ -1,9 +1,10 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import { reportQuery, type SkillFilters, type SkillPage } from "@/lib/orgs/reports";
-
-const monthLabel = new Intl.DateTimeFormat("en", { month: "short", year: "2-digit", timeZone: "UTC" });
 
 function changeLabel(change: number | null): string {
   if (change === null) return "Not enough answers";
@@ -19,6 +20,7 @@ interface SkillProgressReportProps {
 }
 
 export function SkillProgressReport({ page, filters, href, showLearners = false }: SkillProgressReportProps) {
+  const { formatDate } = useI18n();
   const [first] = page.items;
   return (
     <>
@@ -31,7 +33,7 @@ export function SkillProgressReport({ page, filters, href, showLearners = false 
                 <th className="py-2 pe-4 font-medium" scope="col">Skill</th>
                 {showLearners && <th className="py-2 pe-4 font-medium" scope="col">Learners</th>}
                 {first.points.map((p) => (
-                  <th className="py-2 pe-4 font-medium" key={p.month} scope="col">{monthLabel.format(new Date(p.month))}</th>
+                  <th className="py-2 pe-4 font-medium" key={p.month} scope="col">{formatDate(p.month, { month: "short", year: "2-digit", timeZone: "UTC" })}</th>
                 ))}
                 <th className="py-2 font-medium" scope="col">Change</th>
               </tr>

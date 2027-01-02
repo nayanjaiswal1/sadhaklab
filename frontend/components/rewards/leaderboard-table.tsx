@@ -111,7 +111,7 @@ export function LeaderboardTable({
   myProgressPct,
   myAchievements,
 }: LeaderboardTableProps) {
-  const { t, intlLocale } = useI18n();
+  const { t, formatNumber } = useI18n();
   if (entries.length === 0) {
     return (
       <div className="empty-state py-12">
@@ -160,7 +160,7 @@ export function LeaderboardTable({
               </div>
 
               <p className="text-sm font-semibold tabular-nums">
-                {entry.total_xp.toLocaleString(intlLocale)}
+                {formatNumber(entry.total_xp)}
                 <span className="ms-1 text-xs font-normal text-muted-foreground">XP</span>
               </p>
             </div>

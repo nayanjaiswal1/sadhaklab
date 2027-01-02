@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import type { I18n } from "@/lib/i18n/translate";
+import { fromWall, toWall } from "@/lib/i18n/zoned";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import * as React from "react";
 import { toast } from "sonner";
@@ -20,23 +23,23 @@ function dateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function buildDayOptions(): DayOption[] {
-  const today = new Date();
+function buildDayOptions({ formatDate, timeZone }: Pick<I18n, "formatDate" | "timeZone">): DayOption[] {
+  const today = toWall(new Date(), timeZone);
   return Array.from({ length: DAYS_AHEAD }, (_, i) => {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
     return {
       key: dateKey(d),
-      weekday: d.toLocaleDateString(undefined, { weekday: "short" }),
-      dayLabel: d.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+      weekday: formatDate(d, { weekday: "short", timeZone: undefined }),
+      dayLabel: formatDate(d, { day: "numeric", month: "short", timeZone: undefined }),
     };
   });
 }
 
-function dayBounds(key: string): { from: string; to: string } {
+function dayBounds(key: string, timeZone: string | undefined): { from: string; to: string } {
   const [y, m, d] = key.split("-").map(Number);
   return {
-    from: new Date(y, m - 1, d, 0, 0, 0, 0).toISOString(),
-    to: new Date(y, m - 1, d, 23, 59, 59, 999).toISOString(),
+    from: fromWall(new Date(y, m - 1, d, 0, 0, 0, 0), timeZone).toISOString(),
+    to: fromWall(new Date(y, m - 1, d, 23, 59, 59, 999), timeZone).toISOString(),
   };
 }
 
@@ -53,7 +56,8 @@ interface SlotPickerProps {
 }
 
 export function SlotPicker({ mentorId, onSelect }: SlotPickerProps) {
-  const days = React.useMemo(() => buildDayOptions(), []);
+  const { formatDate, timeZone } = useI18n();
+  const days = React.useMemo(() => buildDayOptions({ formatDate, timeZone }), [formatDate, timeZone]);
 
   const [view, setView] = React.useState<DayView>({
     day: days[0].key,
@@ -71,7 +75,7 @@ export function SlotPicker({ mentorId, onSelect }: SlotPickerProps) {
       latest.current = token;
       setView((v) => ({ ...v, day, loading: true, selected: null }));
 
-      const { from, to } = dayBounds(day);
+      const { from, to } = dayBounds(day, timeZone);
       const result = await getMentorSlotsAction(mentorId, from, to);
       if (latest.current !== token) return;
 
@@ -83,7 +87,7 @@ export function SlotPicker({ mentorId, onSelect }: SlotPickerProps) {
       const { slots } = result.data;
       setView((v) => ({ ...v, loading: false, slots }));
     },
-    [mentorId, setView],
+    [mentorId, setView, timeZone],
   );
 
   const loadedFor = React.useRef<string | null>(null);

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
@@ -11,9 +12,8 @@ import { RecapToolbar } from "../_components/recap-toolbar";
 
 export const metadata: Metadata = { title: "Weekly recap" };
 
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
-
 export default async function WeeklyRecapPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
+  const { formatDate } = await getI18n();
   await requireAnyPermission([PERMISSIONS.CONTENT.SRS]);
   const recap = await getWeeklyRecap((await searchParams).week);
   const windowDays = Math.max(1, Math.ceil((Date.parse(recap.end) - Date.parse(recap.start)) / 86_400_000));
@@ -27,7 +27,7 @@ export default async function WeeklyRecapPage({ searchParams }: { searchParams: 
   return (
     <div className="flex flex-col gap-4">
       <RecapToolbar current={recap.week} next={recap.next_week} period="week" previous={recap.prev_week}>
-        {formatDay(recap.start)} to {formatDay(recap.end)}, compared with the week before.
+        {formatDate(recap.start, { month: "short", day: "numeric", timeZone: "UTC" })} to {formatDate(recap.end, { month: "short", day: "numeric", timeZone: "UTC" })}, compared with the week before.
         {studied !== null && <> You studied on {studied} of {windowDays} {windowDays === 1 ? "day" : "days"}.</>}
       </RecapToolbar>
 

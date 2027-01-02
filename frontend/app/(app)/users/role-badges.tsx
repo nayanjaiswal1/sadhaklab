@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { roleIcon } from "@/lib/auth/role-icons";
 import { humanizeKey } from "@/lib/humanize";
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function RoleBadges({ roleNames }: Props) {
+  const { text } = useI18n();
   const extra = roleNames.slice(MAX_SHOWN).map(humanizeKey).join(", ");
   return (
     <>
@@ -19,7 +21,7 @@ export function RoleBadges({ roleNames }: Props) {
         return (
           <Badge className="badge-muted" key={name} variant="outline">
             <Icon aria-hidden className="h-3.5 w-3.5" />
-            {humanizeKey(name)}
+            {text(humanizeKey(name))}
           </Badge>
         );
       })}

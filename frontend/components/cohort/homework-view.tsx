@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { notFound } from "next/navigation";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { HomeworkForm } from "@/components/cohort/homework-form";
@@ -10,8 +11,6 @@ import { LinkedText } from "@/components/shared/linked-text";
 import { getHomeworkDetail, getRecipients, getSubmissions } from "@/lib/cohort/server";
 import { HOMEWORK_KIND_LABEL, type Recipient } from "@/lib/cohort/types";
 import { nullIfMissing } from "@/lib/server/api";
-import { viewerTimeZone } from "@/lib/server/auth";
-import { formatDate } from "@/lib/tickets/format";
 
 interface HomeworkViewProps {
   groupId: string;
@@ -27,7 +26,8 @@ function recipientStatus(r: Recipient): string {
 }
 
 export async function HomeworkView({ groupId, homeworkId, staff, students }: HomeworkViewProps) {
-  const [detail, timeZone] = await Promise.all([getHomeworkDetail(groupId, homeworkId).catch(nullIfMissing), viewerTimeZone()]);
+  const { formatDate } = await getI18n();
+  const detail = await getHomeworkDetail(groupId, homeworkId).catch(nullIfMissing);
   if (!detail) notFound();
   const { homework, submission, to_review, received } = detail;
   const material = homework.kind === "material";
@@ -41,7 +41,7 @@ export async function HomeworkView({ groupId, homeworkId, staff, students }: Hom
         <h2 className="section-title">{homework.title}</h2>
         <div className="flex flex-wrap gap-2">
           <Badge variant="secondary">{HOMEWORK_KIND_LABEL[homework.kind]}</Badge>
-          <Badge variant="outline">{material ? "Read or watch by" : "Due"} {formatDate(homework.due_at, undefined, timeZone)}</Badge>
+          <Badge variant="outline">{material ? "Read or watch by" : "Due"} {formatDate(homework.due_at)}</Badge>
           {!material && <Badge variant="outline">{homework.max_points} points</Badge>}
           {!material && homework.allow_late && <Badge variant="outline">Late work loses {homework.late_penalty_percent}%</Badge>}
         </div>

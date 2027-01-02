@@ -41,6 +41,9 @@ func (s *InviteService) Create(ctx context.Context, orgID, actorUserID, actorRol
 	if req.Email == "" {
 		return nil, "", fmt.Errorf("invalid_email")
 	}
+	if !IsInvitableRole(req.Role) {
+		return nil, "", ErrInvalidRole
+	}
 	if !CanGrantRole(actorRole, req.Role) {
 		return nil, "", ErrForbidden
 	}

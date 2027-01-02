@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { Coins } from "lucide-react";
 import { requireAccess } from "@/lib/server/features";
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SessionCreditsPage() {
+  const { formatDate } = await getI18n();
   if (await isTutorOrg()) redirect(ROUTES.MY_CLASSES);
   await requireAccess(FEATURES.SESSION_BOOKING);
 
@@ -85,7 +87,7 @@ export default async function SessionCreditsPage() {
                 {entries.map((entry) => (
                   <tr className="whitespace-nowrap border-b border-border last:border-0" key={entry.id}>
                     <td className="py-3 pe-6 text-muted-foreground">
-                      {new Date(entry.created_at).toLocaleDateString(undefined, {
+                      {formatDate(entry.created_at, {
                         year: "numeric",
                         month: "short",
                         day: "numeric",

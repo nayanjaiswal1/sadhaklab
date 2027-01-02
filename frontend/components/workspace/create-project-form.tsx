@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso } from "@/lib/i18n/zoned";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,10 +16,6 @@ import { TagInput } from "@nayanjaiswal1/kit/ui/tag-input";
 import { createWorkspaceAction } from "@/lib/workspace/actions";
 import ROUTES from "@/lib/routes";
 import { DateInput } from "@/components/shared/date-input";
-
-function localInputToIso(value: string): string | null {
-  return value ? new Date(value).toISOString() : null;
-}
 
 const Schema = z
   .object({
@@ -45,6 +43,7 @@ function suggestKeyPrefix(title: string): string {
 }
 
 export function CreateProjectForm() {
+  const { timeZone } = useI18n();
   const router = useRouter();
   const form = useForm<FormData>({
     resolver: zodResolver(Schema),
@@ -70,7 +69,7 @@ export function CreateProjectForm() {
       skills: data.skills,
       team_size_min: Number(data.team_size_min),
       team_size_max: Number(data.team_size_max),
-      interest_deadline: localInputToIso(data.interest_deadline),
+      interest_deadline: (data.interest_deadline ? inputToIso(data.interest_deadline, timeZone) : null),
       key_prefix: data.key_prefix || suggestKeyPrefix(data.title),
     });
     if (result.error || !result.data) {

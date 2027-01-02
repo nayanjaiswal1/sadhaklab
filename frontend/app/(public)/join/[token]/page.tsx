@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function JoinWorkspacePage({ params }: PageProps) {
+  const { formatDate } = await getI18n();
   const { token } = await params;
   let project;
   try {

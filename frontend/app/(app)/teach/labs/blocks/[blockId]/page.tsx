@@ -1,5 +1,5 @@
+import { getI18n } from "@/lib/server/i18n";
 import { humanizeKey } from "@/lib/humanize";
-import { formatDate } from "@/lib/tickets/format";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Pencil } from "lucide-react";
@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: BlockPageProps): Promise<Meta
 }
 
 export default async function BlockPage({ params }: BlockPageProps) {
+  const { formatDate } = await getI18n();
   await requireLabAuthor();
   const { blockId } = await params;
   const [block, canManage, canYank] = await Promise.all([getBlock(blockId), canManageBlocks(), isPlatformAdmin()]);

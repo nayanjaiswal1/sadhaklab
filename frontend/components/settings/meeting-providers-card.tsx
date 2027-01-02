@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { MeetingProviderRow } from "@/components/settings/meeting-provider-row";
 import type { MeetingProvider } from "@/lib/meetings";
 
@@ -16,23 +19,23 @@ interface MeetingProvidersCardProps {
 }
 
 export function MeetingProvidersCard({ providers, result }: MeetingProvidersCardProps) {
+  const { t } = useI18n();
   const message = result ? CALLBACK_MESSAGES[result] : undefined;
   const usesManualLinks = providers?.every((p) => !p.is_default);
 
   return (
     <section aria-labelledby="meeting-providers-heading" className="card-base space-y-4">
       <div>
-        <h2 className="subsection-title text-foreground" id="meeting-providers-heading">Meeting links</h2>
+        <h2 className="subsection-title text-foreground" id="meeting-providers-heading">{t("Meeting links")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Connect the account that hosts your mentor sessions. Every booking without a link of its own then gets a room,
-          and the room follows when the session is moved or cancelled.
+          {t("Connect the account that hosts your mentor sessions. Every booking without a link of its own then gets a room, and the room follows when the session is moved or cancelled.")}
         </p>
       </div>
       {message && <output className="block text-sm text-foreground">{message}</output>}
-      {!providers && <p className="text-sm text-destructive">Meeting providers could not be loaded. Reload the page to try again.</p>}
+      {!providers && <p className="text-sm text-destructive">{t("Meeting providers could not be loaded. Reload the page to try again.")}</p>}
       {providers?.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Google Meet and Zoom aren’t available yet. Mentors can still add their own meeting links.
+          {t("Google Meet and Zoom aren’t available yet. Mentors can still add their own meeting links.")}
         </p>
       )}
       {providers && providers.length > 0 && (
@@ -41,7 +44,7 @@ export function MeetingProvidersCard({ providers, result }: MeetingProvidersCard
             {providers.map((provider) => <MeetingProviderRow key={provider.provider} provider={provider} />)}
           </ul>
           {usesManualLinks && (
-            <p className="text-sm text-muted-foreground">New sessions use manual links until you pick a provider.</p>
+            <p className="text-sm text-muted-foreground">{t("New sessions use manual links until you pick a provider.")}</p>
           )}
         </>
       )}

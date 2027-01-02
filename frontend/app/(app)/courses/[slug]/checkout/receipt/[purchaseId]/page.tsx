@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { nullIfMissing } from "@/lib/server/api";
 import { notFound } from "next/navigation";
 
@@ -16,6 +17,7 @@ interface Props {
 export const metadata = { title: "Receipt" };
 
 export default async function ReceiptPage({ params }: Props) {
+  const { formatDate } = await getI18n();
   const { slug, purchaseId } = await params;
   const [courses, enrollments] = await Promise.all([getCourses(), getEnrollments().catch(() => [])]);
   const course = findCourseBySlug(courses, enrollments, slug);
@@ -46,7 +48,7 @@ export default async function ReceiptPage({ params }: Props) {
 
         <dl className="grid grid-cols-2 gap-y-3 text-sm">
           <dt className="text-muted-foreground">Date</dt>
-          <dd className="text-end">{new Date(receipt.purchased_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</dd>
+          <dd className="text-end">{formatDate(receipt.purchased_at, { year: "numeric", month: "long", day: "numeric" })}</dd>
 
           <dt className="text-muted-foreground">Status</dt>
           <dd className="text-end capitalize">{receipt.status}</dd>

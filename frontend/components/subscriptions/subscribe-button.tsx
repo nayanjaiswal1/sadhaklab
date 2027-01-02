@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import type { PlanOffer, SubscriptionAccount } from "@/lib/subscriptions/types";
 import { usePlanInterval } from "@/lib/subscriptions/use-plan-interval";
 
 export function SubscribeButton({ account, offers }: { account: SubscriptionAccount; offers: PlanOffer[] }) {
+  const { t, text } = useI18n();
   const [interval] = usePlanInterval();
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -30,7 +32,7 @@ export function SubscribeButton({ account, offers }: { account: SubscriptionAcco
           onClose: () => {},
         });
       } else {
-        toast.error(error ?? "Checkout could not be started.");
+        toast.error(text(error ?? "Checkout could not be started."));
       }
     });
 
@@ -38,7 +40,7 @@ export function SubscribeButton({ account, offers }: { account: SubscriptionAcco
     <>
       <RazorpayScript />
       <Button className="mt-auto w-full" disabled={pending} onClick={subscribe}>
-        {pending ? "Starting checkout…" : offer.trial_days > 0 ? `Try ${offer.tier_name} free` : `Choose ${offer.tier_name}`}
+        {pending ? t("Starting checkout…") : offer.trial_days > 0 ? t("Try {tier} free", { tier: offer.tier_name }) : t("Choose {tier}", { tier: offer.tier_name })}
       </Button>
     </>
   );

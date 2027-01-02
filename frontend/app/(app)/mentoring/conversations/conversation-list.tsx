@@ -1,12 +1,13 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import { ProfileAvatar } from "@/components/shared/profile-avatar";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import type { MentorConversation } from "@/lib/server/mentoring";
-import { truncateId, formatDateTime } from "@/lib/tickets/format";
+import { truncateId } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import ROUTES from "@/lib/routes";
 import { LastOpenedItem } from "@/components/shared/last-opened-item";
@@ -26,6 +27,7 @@ interface ConversationListProps {
 }
 
 export function ConversationList({ page, currentUserId, parties }: ConversationListProps) {
+  const { formatDateTime } = useI18n();
   const { items: conversations, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreConversationsAction);
   const unreadThreads = useSyncExternalStore(subscribeUnreadThreads, getUnreadThreads, getServerUnreadThreads);
 

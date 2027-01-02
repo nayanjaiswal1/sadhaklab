@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ function todayInput(): string {
 }
 
 export function RevisionPanel({ item }: RevisionPanelProps) {
+  const { intlLocale } = useI18n();
   const { intervals } = useRevisionSchedule();
   const queue = useProgressQueue();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -83,7 +85,7 @@ export function RevisionPanel({ item }: RevisionPanelProps) {
               value={dayOf(item.solved_at)}
               onPick={(date) => apply({ type: "solved_at", solved_at: fromDateInput(date) }, "Solved day updated.")}
             >
-              {formatRevisionDate(new Date(item.solved_at))}
+              {formatRevisionDate(new Date(item.solved_at), intlLocale)}
             </DatePickButton>
           )}
         </p>

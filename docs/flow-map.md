@@ -194,7 +194,7 @@ The largest backend package in the repo — question bank, test authoring, batch
 
 ### Highlights
 **Frontend:** text-selection context menu on lesson/article content
-**API:** `POST /api/highlights`, `/highlights/explain` · `GET /api/highlights`, `/highlights/me` · `PATCH /{id}/revision` · `GET /api/admin/highlights/analytics` (super_admin)
+**API:** `POST /api/highlights`, `/highlights/explain` · `GET /api/highlights`, `/highlights/me` · `PATCH /{id}/revision` · `GET /api/admin/highlights/analytics`, `/analytics/groups` (platform staff)
 **Handlers:** `backend/internal/highlights/handler.go`
 **Service:** `highlights/{service.go, repo.go}` — AI called once per unique text, result cached
 **DB:** `highlights`, `highlight_explanations`

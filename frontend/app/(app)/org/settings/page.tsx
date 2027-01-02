@@ -1,7 +1,8 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { Building2, Users, Globe, Shield } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import type { Org } from "@/lib/orgs/types";
@@ -9,26 +10,18 @@ import { OrgTypeCard } from "@/app/(app)/org/settings/org-type-card";
 import { getPlacementSettings } from "@/lib/adaptive/server";
 import { PlacementSettingsForm } from "@/app/(app)/org/settings/placement-settings-form";
 import { OrgBrandingCard } from "@/app/(app)/org/settings/org-branding-card";
-import { apiGet } from "@/lib/server/api";
+import { apiGet, nullIfMissing } from "@/lib/server/api";
 import ROUTES from "@/lib/routes";
 import { getCurrentOrgId } from "@/lib/server/claims";
 import { getMyPermissions, permissionDenied } from "@/lib/server/permissions";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import { OrgChangeRequests } from "@/components/change-requests/org-change-requests";
 
-export const metadata: Metadata = {
-  title: "Overview · Organization settings",
-};
-
-
-
-async function fetchOrg(orgId: string): Promise<Org | null> {
-  try {
-    return await apiGet<Org>(`/api/orgs/${orgId}`);
-  } catch {
-    return null;
-  }
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Overview · Organization settings") };
 }
+
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   switch (status) {
@@ -41,8 +34,8 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 
 function statusLabel(status: string): string {
   switch (status) {
-    case "pending_verification": return "Pending Verification";
-    case "onboarding": return "Setting Up";
+    case "pending_verification": return "Pending verification";
+    case "onboarding": return "Setting up";
     case "active": return "Active";
     case "suspended": return "Suspended";
     case "archived": return "Archived";
@@ -51,6 +44,7 @@ function statusLabel(status: string): string {
 }
 
 export default async function OrgSettingsPage() {
+  const { rich, t, text } = await getI18n();
   const orgId = await getCurrentOrgId();
   if (!orgId) redirect(ROUTES.ORG_SELECT);
 
@@ -59,7 +53,7 @@ export default async function OrgSettingsPage() {
     permissionDenied();
   }
 
-  const [org, placement] = await Promise.all([fetchOrg(orgId), getPlacementSettings().catch(() => null)]);
+  const [org, placement] = await Promise.all([apiGet<Org>(`/api/orgs/${orgId}`).catch(nullIfMissing), getPlacementSettings().catch(() => null)]);
   if (!org) notFound();
   const canManageSecurity = myPerms.includes(PERMISSIONS.ADMIN.MANAGE_SECURITY);
 
@@ -77,7 +71,7 @@ export default async function OrgSettingsPage() {
             {org.logo_url ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
-                alt={`${org.name} logo`}
+                alt={t("{name} logo", { name: org.name })}
                 className="h-14 w-14 rounded-lg object-cover"
                 src={org.logo_url}
               />
@@ -91,11 +85,11 @@ export default async function OrgSettingsPage() {
                 {org.name}
               </h2>
               <Badge variant={statusVariant(org.status)}>
-                {statusLabel(org.status)}
+                {text(statusLabel(org.status))}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground mb-1">
-              Slug: <span className="font-mono text-foreground">{org.slug}</span>
+              {rich("Slug: {span}", { span: <span key="span" className="font-mono text-foreground">{org.slug}</span> })}
             </p>
             {org.description && (
               <p className="text-sm text-muted-foreground mt-2">{org.description}</p>
@@ -105,10 +99,11 @@ export default async function OrgSettingsPage() {
 
         <div className="mt-6 border-t border-border pt-5">
           <div className="flex-between mb-2">
-            <span className="text-sm font-medium text-foreground">Members</span>
+            <span className="text-sm font-medium text-foreground">{t("Members")}</span>
             <span className="text-sm text-muted-foreground">
-              {org.active_member_count}
-              {org.seat_limit !== null ? ` / ${org.seat_limit} seats` : " active"}
+              {org.seat_limit !== null
+                ? t("{used} / {limit} seats", { used: org.active_member_count, limit: org.seat_limit })
+                : t("{count} active", { count: org.active_member_count })}
             </span>
           </div>
           {seatPct !== null && (
@@ -123,10 +118,10 @@ export default async function OrgSettingsPage() {
         {org.status === "onboarding" && canManageSecurity && (
           <div className="mt-5 p-4 rounded-lg bg-muted border border-border">
             <p className="text-sm text-muted-foreground mb-3">
-              Your organization setup is almost complete. Activate to make it live for your members.
+              {t("Your organization setup is almost complete. Activate to make it live for your members.")}
             </p>
             <Button asChild size="sm">
-              <Link href={ROUTES.orgSetup(org.id)}>Complete Setup</Link>
+              <Link href={ROUTES.orgSetup(org.id)}>{t("Finish setup")}</Link>
             </Button>
           </div>
         )}
@@ -134,58 +129,15 @@ export default async function OrgSettingsPage() {
 
       <OrgBrandingCard logoUrl={org.logo_url} orgId={org.id} orgName={org.name} />
       <OrgTypeCard orgId={org.id} orgType={org.org_type} />
-      {placement && (
-        <div className="card-base flex flex-col gap-4">
-          <div>
-            <h2 className="section-title">Placement tests</h2>
-            <p className="text-sm text-muted-foreground">Scores that decide a learner&apos;s level on a path, and how long they wait before a retake.</p>
-          </div>
-          <PlacementSettingsForm initial={placement} />
+      <div className="card-base flex flex-col gap-4">
+        <div>
+          <h2 className="section-title">{t("Placement tests")}</h2>
+          <p className="text-sm text-muted-foreground">{t("Scores that decide a learner's level on a path, and how long they wait before a retake.")}</p>
         </div>
-      )}
-
-      <div className="grid-responsive-2 gap-4">
-        <Link
-          className="card-interactive flex items-center gap-4"
-          href={ROUTES.USERS}
-        >
-          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <Users aria-hidden className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <p className="font-medium text-foreground">Users</p>
-            <p className="text-sm text-muted-foreground">Manage team access and roles</p>
-          </div>
-        </Link>
-
-        {canManageSecurity && (
-          <>
-            <Link
-              className="card-interactive flex items-center gap-4"
-              href={ROUTES.ORG_SETTINGS_DOMAINS}
-            >
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <Globe aria-hidden className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="font-medium text-foreground">Domains</p>
-                <p className="text-sm text-muted-foreground">Configure verified domains</p>
-              </div>
-            </Link>
-
-            <Link
-              className="card-interactive flex items-center gap-4"
-              href={ROUTES.ORG_SETTINGS_AUTH}
-            >
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <Shield aria-hidden className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="font-medium text-foreground">Authentication</p>
-                <p className="text-sm text-muted-foreground">SSO and login policies</p>
-              </div>
-            </Link>
-          </>
+        {placement ? (
+          <PlacementSettingsForm initial={placement} />
+        ) : (
+          <p className="text-sm text-destructive" role="alert">{t("Couldn't load the placement settings. Refresh to try again.")}</p>
         )}
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import Link from "next/link";
 
@@ -24,6 +24,7 @@ interface MeetingListProps {
 }
 
 export function MeetingList({ workspaceId, initialPage, members, wikiSpaceSlug }: MeetingListProps) {
+  const { formatDateTime } = useI18n();
   const { atLeast } = useProjectRole();
   const { items: meetings, hasMore, loading, fetchNext } = useInfinitePage(initialPage, apiFetchLoader((cursor) =>
     `/workspaces/${workspaceId}/meetings?cursor=${encodeURIComponent(cursor)}&limit=20`));

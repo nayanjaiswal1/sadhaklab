@@ -240,7 +240,7 @@ The `HighlightProvider` component must **not** be mounted on assessment attempt 
 - Saved highlights visible at `/highlights` (My Saved Highlights page)
 
 ### Analytics
-`GET /api/admin/highlights/analytics` returns top N most-served explanations, ranked by `serve_count` — shows which concepts students find most confusing.
+`GET /api/admin/highlights/analytics` returns top N most-served explanations, ranked by `serve_count` — shows which concepts students find most confusing. `GET /api/admin/highlights/analytics/groups?by=source_type|model_used` returns totals per source or AI model over all explanations.
 
 ---
 

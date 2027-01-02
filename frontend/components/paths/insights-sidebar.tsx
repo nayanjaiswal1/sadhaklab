@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { ChartNoAxesColumn, Flame, List, NotebookText, RotateCcw } from "lucide-react";
 import { InsightsPanel } from "@/components/paths/insights-panel";
@@ -13,9 +16,9 @@ const ACTIONS = [
 ] as const;
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-const weekday = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 export function InsightSidebar({ streak, schedule, week }: Pick<Insights, "streak" | "schedule" | "week">) {
+  const { formatDate } = useI18n();
   const planned = schedule.filter((d) => d.count > 0);
   const done = week.solved + week.revised;
   return (
@@ -31,7 +34,7 @@ export function InsightSidebar({ streak, schedule, week }: Pick<Insights, "strea
           <ul className="flex flex-col gap-2 text-sm">
             {planned.map((d) => (
               <li className="flex justify-between gap-3" key={d.date}>
-                <span className="text-muted-foreground">{weekday(d.date)}</span>
+                <span className="text-muted-foreground">{formatDate(`${d.date}T12:00:00`, { weekday: "short", month: "short", day: "numeric", timeZone: undefined })}</span>
                 <span className="tabular-nums">{plural(d.count, "problem")}</span>
               </li>
             ))}

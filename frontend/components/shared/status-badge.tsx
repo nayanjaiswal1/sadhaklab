@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { humanizeKey } from "@/lib/humanize";
 import { cn } from "@/lib/utils";
@@ -26,9 +29,10 @@ const TONE: Record<string, string> = {
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const { text } = useI18n();
   return (
     <Badge className={cn(TONE[status] ?? "badge-muted", className)} variant="outline">
-      {humanizeKey(status)}
+      {text(humanizeKey(status))}
     </Badge>
   );
 }

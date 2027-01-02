@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ interface CommentNodeProps {
 }
 
 export function CommentNode({ comment, qnaId, depth = 0 }: CommentNodeProps) {
+  const { formatDate } = useI18n();
   const [showReply, setShowReply] = useState(false);
   const indent = INDENT_CLASS[Math.min(depth, INDENT_CLASS.length - 1)];
 

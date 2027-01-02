@@ -1,5 +1,7 @@
 "use client";
 
+import { toWall } from "@/lib/i18n/zoned";
+import { useI18n } from "@/lib/i18n/context";
 import * as React from "react";
 import {
   PX_PER_HOUR,
@@ -67,12 +69,13 @@ export function TimeGridView({
   onCreateSubmit,
   onCreateCancel,
 }: TimeGridViewProps) {
+  const { formatTime, intlLocale, timeZone } = useI18n();
   const resizeOrigin = React.useRef<{ clientY: number; originEndMinutes: number; day: Date } | null>(null);
   const now = useNow();
 
   const scrollToNow = React.useCallback((el: HTMLDivElement | null) => {
-    if (el) el.scrollTop = Math.max(0, (minutesSinceMidnight(new Date()) / 60 - 1) * PX_PER_HOUR);
-  }, []);
+    if (el) el.scrollTop = Math.max(0, (minutesSinceMidnight(toWall(new Date(), timeZone)) / 60 - 1) * PX_PER_HOUR);
+  }, [timeZone]);
 
   function minutesFromPointer(container: HTMLElement, clientY: number): number {
     const rect = container.getBoundingClientRect();
@@ -150,7 +153,7 @@ export function TimeGridView({
                 // eslint-disable-next-line no-restricted-syntax -- hour marker offset is computed from PX_PER_HOUR, not expressible as a static token
                 style={{ top: `${h * PX_PER_HOUR}px` }}
               >
-                {h === 0 ? "" : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" })}
+                {h === 0 ? "" : formatTime(new Date(2000, 0, 1, h), { hour: "numeric", timeZone: undefined })}
               </div>
             ))}
           </div>
@@ -182,7 +185,7 @@ export function TimeGridView({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onSlotClick(dateAtMinutes(dayStart, minutesSinceMidnight(new Date())));
+                    onSlotClick(dateAtMinutes(dayStart, minutesSinceMidnight(toWall(new Date(), timeZone))));
                   }
                 }}
               >
@@ -257,7 +260,7 @@ export function TimeGridView({
             >
               <div className="absolute start-14 end-0 top-1/2 h-px bg-primary/40" />
               <span className="relative ms-0.5 inline-block rounded-pill bg-primary px-1 text-xs font-semibold tabular-nums text-primary-foreground">
-                {formatTimeLabel(now)}
+                {formatTimeLabel(now, intlLocale)}
               </span>
             </div>
           )}

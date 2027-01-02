@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import type { PlanLimit } from "@/lib/server/entitlements";
 import type { PricingTier } from "@/lib/server/pricing";
@@ -9,7 +10,8 @@ interface PricingTierCardProps {
   limits: PlanLimit[];
 }
 
-export function PricingTierCard({ tier, limits }: PricingTierCardProps) {
+export async function PricingTierCard({ tier, limits }: PricingTierCardProps) {
+  const { t } = await getI18n();
   return (
     <article className="card-base flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
@@ -17,8 +19,8 @@ export function PricingTierCard({ tier, limits }: PricingTierCardProps) {
           <h3 className="subsection-title">{tier.name}</h3>
           <p className="text-sm text-muted-foreground">{tier.tagline}</p>
         </div>
-        {tier.highlighted && !tier.cta_disabled && <Badge>Most popular</Badge>}
-        {tier.highlighted && tier.cta_disabled && <Badge variant="outline">Highlight hidden: not on sale</Badge>}
+        {tier.highlighted && !tier.cta_disabled && <Badge>{t("Most popular")}</Badge>}
+        {tier.highlighted && tier.cta_disabled && <Badge variant="outline">{t("Highlight hidden: not on sale")}</Badge>}
       </div>
 
       <div className="flex items-baseline gap-1.5">
@@ -34,7 +36,7 @@ export function PricingTierCard({ tier, limits }: PricingTierCardProps) {
 
       <div className="mt-auto flex-between gap-2 border-t border-border pt-3">
         <span className="text-xs text-muted-foreground">
-          {tier.cta_disabled ? "Not on sale" : `Button opens ${tier.cta_href}`}
+          {tier.cta_disabled ? t("Not on sale") : t("Button opens {ctaHref}", { ctaHref: tier.cta_href ?? "" })}
         </span>
         <div className="flex gap-2">
           <EditPlanLimitsDialog limits={limits} tierId={tier.id} tierName={tier.name} />

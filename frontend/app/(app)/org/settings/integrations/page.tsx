@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { apiGet } from "@/lib/server/api";
@@ -12,17 +13,11 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import { getCurrentOrgId } from "@/lib/server/claims";
 
-export const metadata: Metadata = {
-  title: "Integrations · Organization settings",
-};
-
-async function fetchGitlabOrgConfig(): Promise<GitlabOrgConfig> {
-  try {
-    return await apiGet<GitlabOrgConfig>("/api/gitlab/org-config");
-  } catch {
-    return { allow_project_override: true };
-  }
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Integrations · Organization settings") };
 }
+
 
 async function fetchMeetingProviders(): Promise<MeetingProvider[] | null> {
   try {
@@ -37,6 +32,7 @@ interface Props {
 }
 
 export default async function OrgIntegrationsPage({ searchParams }: Props) {
+  const { t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_SECURITY)) {
     permissionDenied();
@@ -49,7 +45,7 @@ export default async function OrgIntegrationsPage({ searchParams }: Props) {
     searchParams,
     fetchMeetingProviders(),
     apiGet<GitlabInstallationStatus[]>("/api/gitlab/installations"),
-    fetchGitlabOrgConfig(),
+    apiGet<GitlabOrgConfig>("/api/gitlab/org-config").catch(() => null),
     getOrgAIConnectorConfig(orgId),
   ]);
 
@@ -57,7 +53,7 @@ export default async function OrgIntegrationsPage({ searchParams }: Props) {
     <div className="space-y-6">
       <OrgChangeRequests kinds={["ai_connector_config"]} orgId={orgId} />
       <div className="card-base">
-        <h2 className="subsection-title text-foreground mb-4">AI Connector</h2>
+        <h2 className="subsection-title text-foreground mb-4">{t("AI connector")}</h2>
         <AIConnectorToggleForm config={aiConnectorConfig} orgId={orgId} />
       </div>
       <MeetingProvidersCard providers={meetingProviders} result={typeof meetings === "string" ? meetings : undefined} />

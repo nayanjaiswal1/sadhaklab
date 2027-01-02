@@ -1,12 +1,12 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { setAdaptiveAction, skipTopicsAction, startPlacementAction } from "@/lib/adaptive/actions";
 import type { PlacementQuestion, PlacementStatus } from "@/lib/adaptive/types";
 import { formatMinutes } from "@/lib/courses/tracker";
-import { formatDate } from "@/lib/tickets/format";
 import { PlacementTest } from "@/components/paths/placement-test";
 
 interface PlacementPanelProps {
@@ -15,6 +15,7 @@ interface PlacementPanelProps {
 }
 
 export function PlacementPanel({ pathId, status }: PlacementPanelProps) {
+  const { formatDate } = useI18n();
   const [openedAt] = useState(() => Date.now());
   const [questions, setQuestions] = useState<PlacementQuestion[] | null>(null);
   const [pending, startTransition] = useTransition();

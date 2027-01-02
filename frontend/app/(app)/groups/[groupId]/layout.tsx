@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import { nullIfMissing } from "@/lib/server/api";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -42,6 +42,7 @@ function parentChain(all: Group[], leaf: Group): GroupTrailItem[] {
 }
 
 export default async function GroupLayout({ params, children }: Props) {
+  const { formatDate } = await getI18n();
   const { groupId } = await params;
   const [orgId, orgType, permissions, { entitlements }, allGroups] = await Promise.all([
     getCurrentOrgId(),

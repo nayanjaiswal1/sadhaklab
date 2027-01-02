@@ -22,6 +22,8 @@ Growth is signups and active users over the trailing 7 and 30 days.
 
 Ops is the owner-only operations health block (jobs and backups are owner pages).
 
+`FailedWebhooks` uses the same condition as the failed filter in platformpayments, so the tile and the list agree.
+
 ### `type Overview`
 
 Overview is the GET /api/admin/platform/overview payload. Ops is null for

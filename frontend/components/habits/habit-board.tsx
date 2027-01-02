@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -48,6 +49,7 @@ interface HabitBoardProps {
 }
 
 export function HabitBoard({ month, today, initialHabits, initialCompletions }: HabitBoardProps) {
+  const { intlLocale } = useI18n();
   const [view] = useQueryState("view", parseAsStringLiteral(VIEWS).withDefault(DEFAULT_VIEW));
   const [selectedTags, setSelectedTags] = useQueryState("tags", parseAsArrayOf(parseAsString).withDefault([]));
   const [wheelEditable] = useQueryState("edit", parseAsBoolean.withDefault(false));
@@ -193,7 +195,7 @@ export function HabitBoard({ month, today, initialHabits, initialCompletions }: 
               <ChevronLeft aria-hidden className="size-4" />
             </Link>
           </Button>
-          <h2 className="subsection-title min-w-36 text-center">{monthLabel(month)}</h2>
+          <h2 className="subsection-title min-w-36 text-center">{monthLabel(month, intlLocale)}</h2>
           <Button asChild size="icon" variant="ghost">
             <Link aria-label="Next month" href={monthHref(1)}>
               <ChevronRight aria-hidden className="size-4" />

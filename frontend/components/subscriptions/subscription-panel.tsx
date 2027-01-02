@@ -1,38 +1,44 @@
 "use client";
 
+import type { I18n } from "@/lib/i18n/translate";
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { formatMoney } from "@nayanjaiswal1/kit/lib/money";
 import { ReasonActionButton } from "@/components/shared/reason-action-button";
 import { PortalButton } from "@/components/subscriptions/portal-button";
 import { cancelSubscriptionAction, changePlanAction, resumeSubscriptionAction, undoPlanChangeAction } from "@/lib/subscriptions/actions";
 import type { PlanOffer, Subscription, SubscriptionAccount } from "@/lib/subscriptions/types";
-import { formatDate } from "@/lib/tickets/format";
 
 const STATUS_LABEL: Record<Subscription["status"], string> = { trialing: "Free trial", active: "Active", past_due: "Payment failed" };
 
-const priceOf = (o: PlanOffer) => `${formatMoney(o.amount_cents, o.currency)} a ${o.interval}`;
-const nameOf = (o: PlanOffer) => `${o.tier_name} ${o.interval === "year" ? "yearly" : "monthly"}`;
+const priceOf = (o: PlanOffer, t: I18n["t"]) => {
+  const price = formatMoney(o.amount_cents, o.currency);
+  return o.interval === "year" ? t("{price} a year", { price }) : t("{price} a month", { price });
+};
+const nameOf = (o: PlanOffer, t: I18n["t"]) => (o.interval === "year" ? t("{name} yearly", { name: o.tier_name }) : t("{name} monthly", { name: o.tier_name }));
 
-function statusText(s: Subscription): string {
-  const end = s.period_end ? formatDate(s.period_end) : "the end of this period";
-  if (s.status === "past_due") return `The last payment did not go through. You keep access until ${s.access_until ? formatDate(s.access_until) : end}.`;
-  if (s.cancel_at_period_end) return `Your plan ends on ${end}. You will not be charged again.`;
-  if (s.status === "trialing") return `Your trial ends on ${s.trial_end ? formatDate(s.trial_end) : end}. Then it is ${priceOf(s)}.`;
-  return `${priceOf(s)}. Renews on ${end}.`;
+function statusText(s: Subscription, { t, formatDate }: Pick<I18n, "t" | "formatDate">): string {
+  const end = s.period_end ? formatDate(s.period_end) : t("the end of this period");
+  const price = priceOf(s, t);
+  if (s.status === "past_due") return t("The last payment did not go through. You keep access until {date}.", { date: s.access_until ? formatDate(s.access_until) : end });
+  if (s.cancel_at_period_end) return t("Your plan ends on {date}. You will not be charged again.", { date: end });
+  if (s.status === "trialing") return t("Your trial ends on {date}. Then it is {price}.", { date: s.trial_end ? formatDate(s.trial_end) : end, price });
+  return t("{price}. Renews on {date}.", { price, date: end });
 }
 
 export function SubscriptionPanel({ account, subscription: s }: { account: SubscriptionAccount; subscription: Subscription }) {
-  const end = s.period_end ? formatDate(s.period_end) : "the end of this period";
+  const { t, text, formatDate } = useI18n();
+  const end = s.period_end ? formatDate(s.period_end) : t("the end of this period");
   return (
-    <section aria-label="Your subscription" className="card-base flex flex-col gap-4">
+    <section aria-label={t("Your subscription")} className="card-base flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="subsection-title">{s.tier_name}</h3>
-        <Badge variant={s.status === "past_due" ? "destructive" : "default"}>{STATUS_LABEL[s.status]}</Badge>
+        <Badge variant={s.status === "past_due" ? "destructive" : "default"}>{text(STATUS_LABEL[s.status])}</Badge>
       </div>
-      <p className="text-sm text-muted-foreground">{statusText(s)}</p>
+      <p className="text-sm text-muted-foreground">{statusText(s, { t, formatDate })}</p>
       {s.pending && (
         <p className="text-sm text-muted-foreground">
-          Changes to {nameOf(s.pending)} at {priceOf(s.pending)} on {end}.
+          {t("Changes to {plan} at {price} on {end}.", { plan: nameOf(s.pending, t), price: priceOf(s.pending, t), end })}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -41,32 +47,32 @@ export function SubscriptionPanel({ account, subscription: s }: { account: Subsc
             action={() => changePlanAction(account, c)}
             description={
               c.now
-                ? `You move to ${nameOf(c)} at ${priceOf(c)} now. You are charged the difference for the rest of this period.`
-                : `You keep ${s.tier_name} until ${end}, then move to ${nameOf(c)} at ${priceOf(c)}.`
+                ? t("You move to {plan} at {price} now. You are charged the difference for the rest of this period.", { plan: nameOf(c, t), price: priceOf(c, t) })
+                : t("You keep {tier} until {end}, then move to {plan} at {price}.", { tier: s.tier_name, end, plan: nameOf(c, t), price: priceOf(c, t) })
             }
             key={`${c.tier_id}-${c.interval}`}
-            label={`Switch to ${nameOf(c)}`}
-            successMessage={c.now ? "Your plan is changing." : "Your plan will change at renewal."}
-            title={`Switch to ${nameOf(c)}?`}
+            label={t("Switch to {plan}", { plan: nameOf(c, t) })}
+            successMessage={c.now ? t("Your plan is changing.") : t("Your plan will change at renewal.")}
+            title={t("Switch to {plan}?", { plan: nameOf(c, t) })}
           />
         ))}
         {s.pending && (
-          <ReasonActionButton action={() => undoPlanChangeAction(account)} description={`You stay on ${s.tier_name}.`} label="Keep this plan" successMessage="The change was cancelled." title="Cancel the plan change?" />
+          <ReasonActionButton action={() => undoPlanChangeAction(account)} description={t("You stay on {tier}.", { tier: s.tier_name })} label={t("Keep this plan")} successMessage={t("The change was cancelled.")} title={t("Cancel the plan change?")} />
         )}
         {s.can_manage && <PortalButton account={account} />}
         {s.can_resume && (
-          <ReasonActionButton action={() => resumeSubscriptionAction(account)} description={`Your plan renews on ${end} at ${priceOf(s)}.`} label="Resume" successMessage="Your plan will renew." title="Resume your plan?" />
+          <ReasonActionButton action={() => resumeSubscriptionAction(account)} description={t("Your plan renews on {end} at {price}.", { end, price: priceOf(s, t) })} label={t("Resume")} successMessage={t("Your plan will renew.")} title={t("Resume your plan?")} />
         )}
         {!s.cancel_at_period_end && s.status !== "past_due" && (
-          <ReasonActionButton action={() => cancelSubscriptionAction(account, false)} description={`You keep ${s.tier_name} until ${end}. Nothing is deleted.`} label="Cancel plan" successMessage="Your plan is cancelled." title="Cancel your plan?" />
+          <ReasonActionButton action={() => cancelSubscriptionAction(account, false)} description={t("You keep {tier} until {end}. Nothing is deleted.", { tier: s.tier_name, end })} label={t("Cancel plan")} successMessage={t("Your plan is cancelled.")} title={t("Cancel your plan?")} />
         )}
         <ReasonActionButton
           action={() => cancelSubscriptionAction(account, true)}
-          description="You lose the paid features right away. The time you already paid for is not refunded automatically. Your work is not deleted."
+          description={t("You lose the paid features right away. The time you already paid for is not refunded automatically. Your work is not deleted.")}
           destructive
-          label="End now"
-          successMessage="Your plan has ended."
-          title="End your plan now?"
+          label={t("End now")}
+          successMessage={t("Your plan has ended.")}
+          title={t("End your plan now?")}
         />
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ExternalLink } from "lucide-react";
@@ -65,8 +66,9 @@ export default async function ReviewQueuePage({ params }: PageProps) {
   );
 }
 
-function ReviewRow({ item }: { item: ReviewQueueItem }) {
-  const flaggedAt = new Date(item.created_at).toLocaleDateString("en-GB", {
+async function ReviewRow({ item }: { item: ReviewQueueItem }) {
+  const { formatDate } = await getI18n();
+  const flaggedAt = formatDate(item.created_at, {
     day: "2-digit",
     month: "short",
     year: "numeric",

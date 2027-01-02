@@ -96,8 +96,8 @@ export function cumulativeDays(intervals: number[]): number[] {
   return intervals.map((d) => (total += d));
 }
 
-export function formatRevisionDate(d: Date): string {
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+export function formatRevisionDate(d: Date, intlLocale: string | undefined): string {
+  return d.toLocaleDateString(intlLocale, { month: "short", day: "numeric" });
 }
 
 export function toDateInput(d: Date): string {

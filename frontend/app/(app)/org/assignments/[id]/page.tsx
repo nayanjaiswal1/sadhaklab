@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -26,6 +27,7 @@ export default async function AssignmentReportPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  const { formatDate } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_ASSIGNMENTS)) permissionDenied();
 
@@ -36,7 +38,7 @@ export default async function AssignmentReportPage({
   return (
     <div className="page-container space-y-6">
       <PageHeader
-        description={`${a.assignee_name} · ${a.due_at ? `due ${formatDue(a.due_at)}` : "no due date"}`}
+        description={`${a.assignee_name} · ${a.due_at ? `due ${formatDue(a.due_at, { formatDate })}` : "no due date"}`}
         title={a.content_title}
       >
         <Button asChild className="touch-target" variant="outline">

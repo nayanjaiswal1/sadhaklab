@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ScanSearch } from "lucide-react";
@@ -37,6 +37,7 @@ interface OriginalityReportProps {
 }
 
 export function OriginalityReport({ assignmentId, reports, teamsById }: OriginalityReportProps) {
+  const { formatDateTime } = useI18n();
   const [pending, setPending] = React.useState(false);
   const latest = reports[0];
   const scanning = latest?.status === "pending" || latest?.status === "running";

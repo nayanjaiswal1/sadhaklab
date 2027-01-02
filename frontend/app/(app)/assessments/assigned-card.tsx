@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { humanizeKey } from "@/lib/humanize";
 import Link from "next/link";
 import { CalendarClock, Loader2 } from "lucide-react";
@@ -6,7 +9,6 @@ import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import type { AssignedState } from "@/lib/assessments/student-view";
 import type { AssignedAssessment } from "@/lib/assessments/types";
-import { formatLastActive } from "@/lib/mentoring/format";
 import ROUTES from "@/lib/routes";
 
 const UNLIMITED_ATTEMPTS = 100;
@@ -66,13 +68,14 @@ export function AssignedCard({ assessment: a, state }: AssignedCardProps) {
 }
 
 function AssignedWindow({ assessment: a, state }: AssignedCardProps) {
+  const { formatRelative } = useI18n();
   const at = state === "upcoming" ? a.starts_at : a.ends_at;
   if (!at || state === "exhausted") return null;
   const verb = state === "upcoming" ? "Opens" : state === "closed" ? "Closed" : "Closes";
   return (
     <p className="flex items-center gap-1.5 text-sm text-foreground">
       <CalendarClock aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <time dateTime={at}>{verb} {formatLastActive(at)}</time>
+      <time dateTime={at}>{verb} {formatRelative(at)}</time>
     </p>
   );
 }

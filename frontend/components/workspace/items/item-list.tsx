@@ -1,7 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { humanizeKey } from "@/lib/humanize";
-import { formatDate } from "@/lib/tickets/format";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -19,6 +19,7 @@ interface ItemListProps {
 }
 
 export function ItemList({ workspaceId, initialPage }: ItemListProps) {
+  const { formatDate } = useI18n();
   const searchParams = useSearchParams();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(initialPage, apiFetchLoader((cursor) => {
     const params = new URLSearchParams(searchParams.toString());

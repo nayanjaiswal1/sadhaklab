@@ -1,4 +1,6 @@
-import { formatDateTime } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { UserLink } from "@/components/shared/user-link";
 import type { AuditEntry, SecurityEvent } from "@/app/(app)/users/[id]/types";
@@ -26,19 +28,20 @@ export function AuditTab({ entries, userId, securityEvents }: { entries: AuditEn
 }
 
 function SecurityEvents({ events }: { events: SecurityEvent[] }) {
+  const { t, formatDateTime } = useI18n();
   return (
     <section>
-      <h2 className="section-title mb-3">Sign-in and account security</h2>
+      <h2 className="section-title mb-3">{t("Sign-in and account security")}</h2>
       {events.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No security events recorded.</p>
+        <p className="text-sm text-muted-foreground">{t("No security events recorded.")}</p>
       ) : (
         <ResponsiveTable>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-start text-muted-foreground whitespace-nowrap">
-                <th className="pb-2 pe-4 font-medium">When</th>
-                <th className="pb-2 pe-4 font-medium">Event</th>
-                <th className="pb-2 font-medium">IP network</th>
+                <th className="pb-2 pe-4 font-medium">{t("When")}</th>
+                <th className="pb-2 pe-4 font-medium">{t("Event")}</th>
+                <th className="pb-2 font-medium">{t("IP network")}</th>
               </tr>
             </thead>
             <tbody>
@@ -58,10 +61,11 @@ function SecurityEvents({ events }: { events: SecurityEvent[] }) {
 }
 
 function AdminActions({ entries, userId }: { entries: AuditEntry[]; userId: string }) {
+  const { t, text, formatDateTime } = useI18n();
   if (entries.length === 0) {
     return (
       <div className="empty-state">
-        <p>No admin changes to this user and no actions by them yet.</p>
+        <p>{t("No admin changes to this user and no actions by them yet.")}</p>
       </div>
     );
   }
@@ -71,9 +75,9 @@ function AdminActions({ entries, userId }: { entries: AuditEntry[]; userId: stri
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-start text-muted-foreground whitespace-nowrap">
-            <th className="pb-2 pe-4 font-medium">When</th>
-            <th className="pb-2 pe-4 font-medium">Action</th>
-            <th className="pb-2 font-medium">Done by</th>
+            <th className="pb-2 pe-4 font-medium">{t("When")}</th>
+            <th className="pb-2 pe-4 font-medium">{t("Action")}</th>
+            <th className="pb-2 font-medium">{t("Done by")}</th>
           </tr>
         </thead>
         <tbody>
@@ -83,10 +87,10 @@ function AdminActions({ entries, userId }: { entries: AuditEntry[]; userId: stri
                 {formatDateTime(e.created_at)}
               </td>
               <td className="py-3 pe-4 whitespace-nowrap">
-                <Badge variant={ACTION_BADGE[e.action] ?? "outline"}>{humanizeKey(e.action)}</Badge>
+                <Badge variant={ACTION_BADGE[e.action] ?? "outline"}>{text(humanizeKey(e.action))}</Badge>
                 {e.diff && (
                   <details className="mt-1.5">
-                    <summary className="cursor-pointer text-xs text-primary">diff</summary>
+                    <summary className="cursor-pointer text-xs text-primary">{t("diff")}</summary>
                     <pre className="mt-1 max-w-md whitespace-pre-wrap break-all rounded-md bg-muted p-2 text-xs text-muted-foreground">
                       {JSON.stringify(e.diff, null, 2)}
                     </pre>
@@ -95,13 +99,13 @@ function AdminActions({ entries, userId }: { entries: AuditEntry[]; userId: stri
               </td>
               <td className="py-3 text-muted-foreground text-xs whitespace-nowrap">
                 {e.actor_id === userId ? (
-                  <span>This user</span>
+                  <span>{t("This user")}</span>
                 ) : e.actor_id ? (
                   <UserLink className="hover:text-foreground hover:underline" userId={e.actor_id}>
                     <span title={e.actor_id}>{e.actor_name ?? e.actor_email ?? e.actor_id}</span>
                   </UserLink>
                 ) : (
-                  <span className="italic">system</span>
+                  <span className="italic">{t("system")}</span>
                 )}
               </td>
             </tr>

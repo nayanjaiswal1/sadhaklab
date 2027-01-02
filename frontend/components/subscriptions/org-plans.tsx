@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { PlanIntervalToggle } from "@/components/subscriptions/plan-interval-toggle";
 import { PlanPrice } from "@/components/subscriptions/plan-price";
 import { SubscribeButton } from "@/components/subscriptions/subscribe-button";
@@ -5,10 +8,11 @@ import { bestYearlySaving, hasBothIntervals, offersOf } from "@/lib/subscription
 import type { PlanOffer } from "@/lib/subscriptions/types";
 
 export function OrgPlans({ offers }: { offers: PlanOffer[] }) {
+  const { t } = useI18n();
   const tiers = [...new Map(offers.map((o) => [o.tier_id, o.tier_name]))];
   return (
     <section aria-labelledby="org-plans" className="space-y-4">
-      <h2 className="section-title" id="org-plans">Upgrade your organization</h2>
+      <h2 className="section-title" id="org-plans">{t("Upgrade your organization")}</h2>
       {hasBothIntervals(offers) && <PlanIntervalToggle saving={bestYearlySaving(offers)} />}
       <div className="grid-responsive">
         {tiers.map(([id, name]) => (

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { StatusBadge } from "@/components/shared/status-badge";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -15,7 +16,7 @@ import { ResolveReportControl } from "@/components/mentoring/resolve-report-cont
 import { LifecycleRecordCard } from "@/components/mentoring/lifecycle-record-card";
 import { getMentorTicketDetail, getMentors } from "@/lib/server/mentoring";
 import { getCurrentUser } from "@/lib/server/auth";
-import { ESCALATION_LABEL, truncateId, formatDateTime } from "@/lib/tickets/format";
+import { ESCALATION_LABEL, truncateId } from "@/lib/tickets/format";
 import ROUTES from "@/lib/routes";
 import { apiGet } from "@/lib/server/api";
 import type { Ticket } from "@/lib/server/tickets";
@@ -37,6 +38,7 @@ interface LifecycleEvent {
 }
 
 export default async function TicketDetailPage({ params }: Props) {
+  const { formatDateTime } = await getI18n();
   const { ticketId } = await params;
 
   const [detail, mentors, currentUser] = await Promise.all([

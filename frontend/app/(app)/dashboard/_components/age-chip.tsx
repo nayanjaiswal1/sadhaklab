@@ -1,6 +1,8 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Clock } from "lucide-react";
 
-import { formatLastActive } from "@/lib/mentoring/format";
 import { cn } from "@/lib/utils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,15 +24,16 @@ interface AgeChipProps {
 }
 
 export function AgeChip({ since }: AgeChipProps) {
-  const t = tone(since);
+  const { t, formatDateTime, formatRelative } = useI18n();
+  const age = tone(since);
   return (
     <span
-      className={cn("inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium tabular-nums", TONE_CLASS[t])}
-      title={new Date(since).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium tabular-nums", TONE_CLASS[age])}
+      title={formatDateTime(since, { dateStyle: "medium", timeStyle: "short" })}
     >
       <Clock aria-hidden className="h-3 w-3" />
-      {formatLastActive(since)}
-      {t === "overdue" && <span className="sr-only">, overdue</span>}
+      {formatRelative(since)}
+      {age === "overdue" && <span className="sr-only">{t("Overdue")}</span>}
     </span>
   );
 }

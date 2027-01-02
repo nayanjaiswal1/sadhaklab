@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
@@ -9,7 +10,6 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import { FLAG_SOURCE_LABEL, formatScore, isFlagStatus } from "@/lib/integrity/types";
 import { requireAnyPermission } from "@/lib/server/permissions";
 import { getSimilarityFlags } from "@/lib/server/similarity-flags";
-import { formatDateTime } from "@/lib/tickets/format";
 import ROUTES from "@/lib/routes";
 
 interface CodeSimilarityPageProps {
@@ -20,6 +20,7 @@ interface CodeSimilarityPageProps {
 export const metadata = { title: "Code similarity" };
 
 export default async function CodeSimilarityPage({ params, searchParams }: CodeSimilarityPageProps) {
+  const { formatDateTime } = await getI18n();
   await requireAnyPermission([PERMISSIONS.INTEGRITY.REVIEW]);
   const { status: segments } = await params;
   const status = segments?.[0] ?? "open";

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
@@ -7,7 +8,10 @@ import { requirePlatformStaff } from "@/lib/server/auth";
 import { LogFilters } from "../log-filters";
 import { LogTable } from "../log-table";
 
-export const metadata: Metadata = { title: "Email delivery log · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Email delivery log · Platform") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PlatformEmailLogPage({
@@ -15,6 +19,7 @@ export default async function PlatformEmailLogPage({
 }: {
   searchParams: Promise<{ search?: string; status?: string; category?: string }>;
 }) {
+  const { t } = await getI18n();
   await requirePlatformStaff();
   const sp = await searchParams;
   const params = new URLSearchParams();
@@ -31,7 +36,7 @@ export default async function PlatformEmailLogPage({
       <section className="mt-6">
         {page.items.length === 0 ? (
           <div className="empty-state">
-            <p className="text-muted-foreground">No emails match.</p>
+            <p className="text-muted-foreground">{t("No emails match.")}</p>
           </div>
         ) : (
           <LogTable page={page} query={query} />

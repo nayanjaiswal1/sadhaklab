@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { apiGet } from "@/lib/server/api";
@@ -7,7 +8,10 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import { InviteManager } from "./invite-manager";
 
-export const metadata: Metadata = { title: "Invite members" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Invite members") };
+}
 
 interface OrgRef {
   id: string;
@@ -42,6 +46,7 @@ interface SearchParams { status?: string }
 interface Props { searchParams: Promise<SearchParams> }
 
 export default async function OrgInvitesPage({ searchParams }: Props) {
+  const { rich, t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_MEMBERS)) {
     permissionDenied();
@@ -64,10 +69,9 @@ export default async function OrgInvitesPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="subsection-title text-foreground mb-1">Invite members</h2>
+        <h2 className="subsection-title text-foreground mb-1">{t("Invite members")}</h2>
         <p className="text-sm text-muted-foreground">
-          Send invitations and manage pending, accepted, and revoked invites for{" "}
-          <span className="font-medium text-foreground">{activeOrg.name}</span>.
+          {rich("Send invitations and manage pending, accepted, and revoked invites for {span}.", { span: <span key="span" className="font-medium text-foreground">{activeOrg.name}</span> })}
         </p>
       </div>
 

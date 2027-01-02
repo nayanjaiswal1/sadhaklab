@@ -1,5 +1,8 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { translateOptions } from "@/lib/i18n/translate";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,19 +22,20 @@ interface RetentionFormProps {
 }
 
 export function RetentionForm({ retention }: RetentionFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<FormData>({
-    resolver: zodResolver(Schema),
+    resolver: withLocalizedErrors(zodResolver(Schema), text),
     defaultValues: { history: retentionValue(retention.history_days) },
   });
 
   const save = async (data: FormData) => {
     const res = await saveRetentionAction({ history_days: retentionDays(data.history) });
     if (!res.ok) {
-      toast.error(res.error ?? "Failed to save the retention setting.");
+      toast.error(text(res.error ?? "Failed to save the retention setting."));
       return;
     }
     form.reset(data);
-    toast.success("Retention setting saved.");
+    toast.success(t("Retention setting saved."));
   };
 
   return (
@@ -39,14 +43,14 @@ export function RetentionForm({ retention }: RetentionFormProps) {
       <form className="form-stack" onSubmit={form.handleSubmit(save)}>
         <FormSelectField
           control={form.control}
-          description="Activity (XP) and proctoring events older than this are deleted every night. Scores, pass/fail results, enrollments and progress are never deleted. Deleted history cannot be recovered, so export first if you need it."
-          label="Keep activity and attempt history for"
+          description={t("Activity (XP) and proctoring events older than this are deleted every night. Scores, pass/fail results, enrollments and progress are never deleted. Deleted history cannot be recovered, so export first if you need it.")}
+          label={t("Keep activity and attempt history for")}
           name="history"
-          options={retentionOptions(retention.history_days)}
+          options={translateOptions(retentionOptions(retention.history_days), text)}
         />
         <div className="flex justify-end">
           <Button disabled={form.formState.isSubmitting || !form.formState.isDirty} type="submit">
-            {form.formState.isSubmitting ? "Saving…" : "Save"}
+            {form.formState.isSubmitting ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </form>

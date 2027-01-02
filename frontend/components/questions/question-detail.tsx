@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { CopyButton } from "@nayanjaiswal1/kit/ui/copy-button";
@@ -11,11 +14,9 @@ import ROUTES from "@/lib/routes";
 
 const SOURCE_LABEL = { app: "AI graded", self: "Self rated", claude: "With Claude", claude_code: "Claude Code" } as const;
 
-function day(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "-";
-}
-
 export function QuestionDetail({ q, access, flat = false }: { q: Detail; access: { ai: boolean; knowledge: boolean }; flat?: boolean }) {
+  const { formatDate } = useI18n();
+  const day = (iso: string | null) => (iso ? formatDate(iso) : "-");
   const due = isDue(q);
 
   return (

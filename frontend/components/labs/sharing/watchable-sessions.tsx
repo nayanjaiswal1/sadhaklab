@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Eye } from "lucide-react"
@@ -11,7 +12,6 @@ import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table"
 import type { WatchableSession } from "@/lib/labs/sharing"
 import { loadWatchableSessionsAction, requestAttachmentAction } from "@/lib/labs/sharing-actions"
 import ROUTES from "@/lib/routes"
-import { formatDateTime } from "@/lib/tickets/format"
 import { useInfinitePage } from "@/lib/use-infinite-page"
 
 interface WatchableSessionsProps {
@@ -24,6 +24,7 @@ function actionLabel(status: WatchableSession["attach_status"]): string {
 }
 
 export function WatchableSessions({ initial }: WatchableSessionsProps) {
+  const { formatDateTime } = useI18n();
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const { items, hasMore, loading, fetchNext } = useInfinitePage(initial, loadWatchableSessionsAction)

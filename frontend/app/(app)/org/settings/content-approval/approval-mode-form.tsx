@@ -1,5 +1,8 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { translateOptions } from "@/lib/i18n/translate";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -20,18 +23,19 @@ interface ApprovalModeFormProps {
 }
 
 export function ApprovalModeForm({ mode }: ApprovalModeFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<FormData>({
-    resolver: zodResolver(Schema),
+    resolver: withLocalizedErrors(zodResolver(Schema), text),
     defaultValues: { content_approval: mode },
   });
 
   const onSubmit = async (data: FormData) => {
     const res = await saveContentApprovalAction(data.content_approval);
     if (!res.ok) {
-      toast.error(res.error ?? "Couldn't save the approval setting.");
+      toast.error(text(res.error ?? "Couldn't save the approval setting."));
       return;
     }
-    toast.success("Content approval setting saved.");
+    toast.success(t("Content approval setting saved."));
   };
 
   return (
@@ -39,14 +43,14 @@ export function ApprovalModeForm({ mode }: ApprovalModeFormProps) {
       <form className="form-stack" onSubmit={form.handleSubmit(onSubmit)}>
         <FormSelectField
           control={form.control}
-          description="Imported courses need an admin's approval before learners can be served the new version. Changing this only affects versions activated afterwards."
-          label="Imported course approval"
+          description={t("Imported courses need an admin's approval before learners can be served the new version. Changing this only affects versions activated afterwards.")}
+          label={t("Imported course approval")}
           name="content_approval"
-          options={CONTENT_APPROVAL_OPTIONS}
+          options={translateOptions(CONTENT_APPROVAL_OPTIONS, text)}
         />
         <div className="flex justify-end">
           <Button disabled={form.formState.isSubmitting} type="submit">
-            {form.formState.isSubmitting ? "Saving…" : "Save"}
+            {form.formState.isSubmitting ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </form>

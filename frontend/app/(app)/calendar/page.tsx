@@ -1,3 +1,6 @@
+import { firstWeekday } from "@/lib/i18n/region";
+import { fromWall, toWall } from "@/lib/i18n/zoned";
+import { getFormats } from "@/lib/server/i18n";
 import { requireAnyPermission } from "@/lib/server/permissions";
 import { ACCESS } from "@/lib/auth/permission-codes";
 import type { Metadata } from "next";
@@ -31,10 +34,10 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const params = await searchParams;
   const view: CalendarView = VALID_VIEWS.has(params.view ?? "") ? (params.view as CalendarView) : CALENDAR_VIEW.MONTH;
   const anchor = parseAnchor(params.date);
-
-  const { from, to } = rangeForView(view, anchor);
+  const { intlLocale, timeZone } = await getFormats();
+  const { from, to } = rangeForView(view, toWall(anchor, timeZone), firstWeekday(intlLocale));
   const [eventsResult, currentUser, features] = await Promise.all([
-    listEventsAction(isoDateParam(from), isoDateParam(to)),
+    listEventsAction(isoDateParam(fromWall(from, timeZone)), isoDateParam(fromWall(to, timeZone))),
     getCurrentUser(),
     getFeatureConfig(),
   ]);

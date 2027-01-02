@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { ArrowLeft, History, UserPlus } from "lucide-react";
 import { parseAsBoolean, parseAsStringEnum, useQueryState } from "nuqs";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function AddPeoplePanel({ orgId }: Props) {
+  const { t } = useI18n();
   const [open, setOpen] = useQueryState("add-people", parseAsBoolean.withDefault(false));
   const [view, setView] = useQueryState("people-view", parseAsStringEnum<View>([...VIEWS]).withDefault("add"));
 
@@ -28,7 +30,7 @@ export function AddPeoplePanel({ orgId }: Props) {
       <DialogTrigger asChild>
         <Button size="sm">
           <UserPlus aria-hidden className="me-1.5 h-4 w-4" />
-          Add people
+          {t("Add people")}
         </Button>
       </DialogTrigger>
       <DialogContent className="modal-responsive max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -36,7 +38,7 @@ export function AddPeoplePanel({ orgId }: Props) {
           {view === "history" ? (
             <>
               <Button
-                aria-label="Back to add people"
+                aria-label={t("Back to add people")}
                 className="touch-target -ms-2 shrink-0"
                 size="icon"
                 variant="ghost"
@@ -44,13 +46,13 @@ export function AddPeoplePanel({ orgId }: Props) {
               >
                 <ArrowLeft aria-hidden className="h-4 w-4" />
               </Button>
-              <DialogTitle>Invite history</DialogTitle>
+              <DialogTitle>{t("Invite history")}</DialogTitle>
             </>
           ) : (
             <>
-              <DialogTitle className="flex-1">Add people</DialogTitle>
+              <DialogTitle className="flex-1">{t("Add people")}</DialogTitle>
               <Button
-                aria-label="View invite history"
+                aria-label={t("View invite history")}
                 className="touch-target shrink-0"
                 size="icon"
                 variant="ghost"

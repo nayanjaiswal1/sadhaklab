@@ -308,7 +308,7 @@ func scanHighlightRow(rows pgx.Rows) (Highlight, error) {
 
 func (r *Repo) TopExplanations(ctx context.Context, limit int) ([]AnalyticsEntry, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT text_hash, selected_text, source_type, serve_count, model_used, created_at
+		`SELECT text_hash, selected_text, source_type, serve_count, model_used, updated_at
 		 FROM highlight_explanations
 		 ORDER BY serve_count DESC
 		 LIMIT $1`, limit)
@@ -320,10 +320,34 @@ func (r *Repo) TopExplanations(ctx context.Context, limit int) ([]AnalyticsEntry
 	out := []AnalyticsEntry{}
 	for rows.Next() {
 		var e AnalyticsEntry
-		if err := rows.Scan(&e.TextHash, &e.SelectedText, &e.SourceType, &e.ServeCount, &e.ModelUsed, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.TextHash, &e.SelectedText, &e.SourceType, &e.ServeCount, &e.ModelUsed, &e.LastServedAt); err != nil {
 			return nil, fmt.Errorf("highlights: scan analytics entry: %w", err)
 		}
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) ExplanationGroups(ctx context.Context, column string) ([]AnalyticsGroup, error) {
+	col := pgx.Identifier{column}.Sanitize()
+	rows, err := r.pool.Query(ctx,
+		`SELECT `+col+`, COUNT(*), SUM(serve_count), (array_agg(selected_text ORDER BY serve_count DESC))[1]
+		 FROM highlight_explanations
+		 GROUP BY `+col+`
+		 ORDER BY SUM(serve_count) DESC
+		 LIMIT 100`)
+	if err != nil {
+		return nil, fmt.Errorf("highlights: explanation groups: %w", err)
+	}
+	defer rows.Close()
+
+	out := []AnalyticsGroup{}
+	for rows.Next() {
+		var g AnalyticsGroup
+		if err := rows.Scan(&g.Key, &g.EntryCount, &g.TotalServed, &g.TopText); err != nil {
+			return nil, fmt.Errorf("highlights: scan explanation group: %w", err)
+		}
+		out = append(out, g)
 	}
 	return out, rows.Err()
 }

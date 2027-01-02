@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -17,19 +18,20 @@ export interface GitlabOrgConfig {
 
 interface GitlabInstallationManagerProps {
   installations: GitlabInstallationStatus[];
-  orgConfig: GitlabOrgConfig;
+  orgConfig: GitlabOrgConfig | null;
 }
 
 export function GitlabInstallationManager({ installations, orgConfig }: GitlabInstallationManagerProps) {
+  const { t, text } = useI18n();
   const [showAddForm, setShowAddForm] = useState(installations.length === 0);
 
   async function handleToggleOverride(checked: boolean) {
     const result = await setGitlabOrgConfigAction(checked);
     if (result.error) {
-      toast.error(result.error);
+      toast.error(text(result.error));
       return;
     }
-    toast.success(checked ? "Project assignments can now pick their own GitLab connection." : "Every project assignment will follow the default connection.");
+    toast.success(checked ? t("Project assignments can now pick their own GitLab connection.") : t("Every project assignment will follow the default connection."));
   }
 
   return (
@@ -37,21 +39,23 @@ export function GitlabInstallationManager({ installations, orgConfig }: GitlabIn
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="section-title" id="gitlab-installation-heading">
-            GitLab connections
+            {t("GitLab connections")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Connect one or more GitLab instances so members can link their own accounts and
-            project assignments can provision real repos. Admin-only.
+            {t("Connect one or more GitLab instances so members can link their own accounts and project assignments can provision real repos. Admin-only.")}
           </p>
         </div>
         {!showAddForm && (
           <Button size="sm" variant="outline" onClick={() => setShowAddForm(true)}>
-            <Plus aria-hidden className="h-4 w-4" /> Add connection
+            <Plus aria-hidden className="h-4 w-4" />{" "}{t("Add connection")}
           </Button>
         )}
       </div>
 
-      {installations.length > 0 && (
+      {!orgConfig && (
+        <p className="text-sm text-destructive" role="alert">{t("Couldn't load the GitLab settings. Refresh to try again.")}</p>
+      )}
+      {orgConfig && installations.length > 0 && (
         <div className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm">
           <Checkbox
             checked={orgConfig.allow_project_override}
@@ -60,10 +64,9 @@ export function GitlabInstallationManager({ installations, orgConfig }: GitlabIn
             onCheckedChange={(checked) => handleToggleOverride(checked === true)}
           />
           <label htmlFor="allow-project-override">
-            <span className="font-medium text-foreground">Allow project assignments to override the default connection</span>
+            <span className="font-medium text-foreground">{t("Allow project assignments to override the default connection")}</span>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              When off, every assignment uses the default connection above and instructors won&apos;t
-              see a connection picker when creating one.
+              {t("When off, every assignment uses the default connection above and instructors won't see a connection picker when creating one.")}
             </p>
           </label>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { humanizeKey } from "@/lib/humanize";
+import { useI18n } from "@/lib/i18n/context";
 import * as React from "react";
 import { useTransition } from "react";
 import { RotateCw } from "lucide-react";
@@ -29,13 +30,14 @@ const STATUS_LABEL: Record<InviteStatus, string> = {
   expired:  "Expired",
 };
 
-function statusBadge(status: InviteStatus) {
+function InviteStatusBadge({ status }: { status: InviteStatus }) {
+  const { text } = useI18n();
   return (
     <Badge
       className={status === "accepted" ? "badge-success" : undefined}
       variant={status === "accepted" ? "outline" : status === "pending" ? "secondary" : "destructive"}
     >
-      {STATUS_LABEL[status]}
+      {text(STATUS_LABEL[status])}
     </Badge>
   );
 }
@@ -46,19 +48,20 @@ interface ResendButtonProps {
 }
 
 function ResendButton({ invite, orgId }: ResendButtonProps) {
+  const { t, text } = useI18n();
   const [isPending, startTransition] = useTransition();
 
   function handleResend() {
     startTransition(async () => {
       const result = await resendInviteAction(orgId, invite.id);
-      if (result.error) toast.error(result.error);
-      else toast.success(`Invite resent to ${invite.email}.`);
+      if (result.error) toast.error(text(result.error));
+      else toast.success(t("Invite resent to {email}.", { email: invite.email }));
     });
   }
 
   return (
     <Button
-      aria-label={`Resend invite to ${invite.email}`}
+      aria-label={t("Resend invite to {email}", { email: invite.email })}
       className="touch-target"
       disabled={isPending}
       size="icon"
@@ -75,6 +78,7 @@ interface Props {
 }
 
 export function InviteHistory({ orgId }: Props) {
+  const { t, formatDate, text } = useI18n();
   const [invites, setInvites] = React.useState<Invite[] | null>(null);
   const [loadFailed, setLoadFailed] = React.useState(false);
 
@@ -86,7 +90,7 @@ export function InviteHistory({ orgId }: Props) {
   }, [orgId]);
 
   if (loadFailed) {
-    return <p className="text-sm text-destructive">Could not load invite history.</p>;
+    return <p className="text-sm text-destructive">{t("Could not load invite history.")}</p>;
   }
 
   if (invites === null) {
@@ -102,7 +106,7 @@ export function InviteHistory({ orgId }: Props) {
   if (invites.length === 0) {
     return (
       <div className="empty-state py-8">
-        <p className="text-sm text-muted-foreground">No invites have been sent yet.</p>
+        <p className="text-sm text-muted-foreground">{t("No invites have been sent yet.")}</p>
       </div>
     );
   }
@@ -120,10 +124,10 @@ export function InviteHistory({ orgId }: Props) {
             <div className="flex-1 min-w-0">
               <div className="font-medium text-foreground truncate">{invite.email}</div>
               <div className="text-xs text-muted-foreground">
-                {invite.role} · {formatDate(invite.created_at)}
+                {text(humanizeKey(invite.role))} · {formatDate(invite.created_at)}
               </div>
             </div>
-            {statusBadge(status)}
+            <InviteStatusBadge status={status} />
             {status === "pending" && (
               <div className="flex items-center gap-0.5 shrink-0">
                 <ResendButton invite={invite} orgId={orgId} />

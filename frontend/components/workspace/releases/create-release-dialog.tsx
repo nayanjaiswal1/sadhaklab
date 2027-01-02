@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso } from "@/lib/i18n/zoned";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,13 +30,14 @@ const Schema = z.object({
 type FormData = z.infer<typeof Schema>;
 
 export function CreateReleaseDialog({ workspaceId }: { workspaceId: string }) {
+  const { timeZone } = useI18n();
   const [open, setOpen] = useState(false);
   const form = useForm<FormData>({ resolver: zodResolver(Schema), defaultValues: { version: "", target_at: "" } });
 
   async function onSubmit(data: FormData) {
     const result = await createReleaseAction(workspaceId, {
       version: data.version,
-      target_at: data.target_at ? new Date(data.target_at).toISOString() : null,
+      target_at: data.target_at ? inputToIso(data.target_at, timeZone) : null,
     });
     if (result.error) {
       toast.error(result.error);

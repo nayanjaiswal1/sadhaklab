@@ -25,16 +25,6 @@ Emails the user a fresh verification link.
 
 Removes one passkey.
 
-## confirm-action-button.tsx
-
-### `action: () => Promise<ActionResult>;`
-
-A server action already bound to the user (and passkey) it acts on.
-
-### `export function ConfirmActionButton({`
-
-A support action that asks for confirmation first, then reports the outcome in a toast.
-
 ## page.tsx
 
 ### `export const dynamic = "force-dynamic";`

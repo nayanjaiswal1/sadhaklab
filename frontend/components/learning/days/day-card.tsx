@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { BookOpen, CheckCircle2, ChevronRight, GraduationCap, Route, type LucideIcon } from "lucide-react";
 
@@ -96,9 +99,10 @@ function TopicBlock({ topic }: { topic: DayTopic }) {
 }
 
 export function DayCard({ day }: DayCardProps) {
+  const { formatDate } = useI18n();
   const date = new Date(`${day.date}T00:00:00`);
-  const weekday = date.toLocaleDateString(undefined, { weekday: "long" });
-  const rest = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const weekday = formatDate(date, { weekday: "long", timeZone: undefined });
+  const rest = formatDate(date, { month: "short", day: "numeric", year: "numeric", timeZone: undefined });
   const topics = groupDayTopics(day.items);
   return (
     <section aria-label={`${weekday}, ${rest}`} className="flex min-w-0 flex-col gap-4 border-t border-border pt-5">

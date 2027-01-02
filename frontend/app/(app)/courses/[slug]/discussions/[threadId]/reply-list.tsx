@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -7,7 +8,6 @@ import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import { ReportContentButton } from "@/components/shared/report-content-button";
 import { cn } from "@/lib/utils";
-import { formatDateTime } from "@/lib/tickets/format";
 import { acceptAction, deleteReplyAction, loadMoreRepliesAction } from "@/lib/discussions/actions";
 import type { DiscussionReply } from "@/lib/discussions/types";
 import type { ActionResult } from "@/lib/server/api";
@@ -30,6 +30,7 @@ async function report(work: Promise<ActionResult>) {
 }
 
 export function ReplyList({ slug, threadId, page, acceptedId, canAccept, canModerate, userId }: ReplyListProps) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) => loadMoreRepliesAction(threadId, cursor));
   return (
     <section className="flex flex-col gap-3">

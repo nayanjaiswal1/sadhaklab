@@ -1,7 +1,9 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Skeleton } from "@nayanjaiswal1/kit/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatDateTime } from "@/lib/tickets/format";
 import type { PracticeHistory } from "@/lib/courses/use-practice-history";
 import { PRACTICE_LANGUAGE_LABEL, PRACTICE_VERDICT_LABEL, type PracticeSubmission } from "@/lib/courses/practice-types";
 
@@ -12,6 +14,7 @@ interface PracticeSubmissionsProps {
 }
 
 export function PracticeSubmissions({ history, problemId, onUseCode }: PracticeSubmissionsProps) {
+  const { formatDateTime } = useI18n();
   const current = history.problemId === problemId ? history : null;
   if (current?.error) return <p className="text-sm text-destructive" role="alert">{current.error}</p>;
   if (!current?.items) return <Skeleton className="h-24 w-full" />;

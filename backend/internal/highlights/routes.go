@@ -34,5 +34,6 @@ func (rt *Router) RegisterRoutes(r chi.Router, authzSvc *authz.Service) {
 	r.Group(func(r chi.Router) {
 		r.Use(apimiddleware.RequirePlatformStaff(rt.pool))
 		r.Get("/api/admin/highlights/analytics", rt.handler.Analytics)
+		r.Get("/api/admin/highlights/analytics/groups", rt.handler.AnalyticsGroups)
 	})
 }

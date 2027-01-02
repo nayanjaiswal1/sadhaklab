@@ -76,3 +76,12 @@ export interface AuditEntry {
   diff: Record<string, unknown> | null;
   created_at: string;
 }
+
+export const TAB_VALUES = [
+  "overview",
+  "courses",
+  "access",
+  "audit",
+] as const
+
+export type TabValue = (typeof TAB_VALUES)[number]

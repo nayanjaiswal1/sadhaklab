@@ -1,8 +1,11 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import type { PeerFeedbackRow } from "@/lib/workspace/types";
 
 export function AllFeedbackTable({ rows }: { rows: PeerFeedbackRow[] }) {
+  const { formatDate } = useI18n();
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">No ratings submitted yet.</p>;
 
   return (

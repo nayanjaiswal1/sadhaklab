@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 interface AuditStateDiffProps {
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
@@ -15,13 +18,14 @@ function StateBlock({ label, state }: { label: string; state: Record<string, unk
 }
 
 export function AuditStateDiff({ before, after }: AuditStateDiffProps) {
+  const { t } = useI18n();
   if (!before && !after) return null;
   return (
-    <details className="mt-2">
-      <summary className="touch-target cursor-pointer text-xs text-muted-foreground">Details</summary>
+    <details>
+      <summary className="w-fit cursor-pointer py-3 text-xs text-muted-foreground lg:py-1">{t("Details")}</summary>
       <div className="mt-2 flex flex-col gap-3 sm:flex-row">
-        {before && <StateBlock label="Before" state={before} />}
-        {after && <StateBlock label="After" state={after} />}
+        {before && <StateBlock label={t("Before")} state={before} />}
+        {after && <StateBlock label={t("After")} state={after} />}
       </div>
     </details>
   );

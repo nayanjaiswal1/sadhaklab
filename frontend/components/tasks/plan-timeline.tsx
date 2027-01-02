@@ -1,5 +1,7 @@
 "use client";
 
+import { fromWall, toWall } from "@/lib/i18n/zoned";
+import { useI18n } from "@/lib/i18n/context";
 import * as React from "react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
@@ -53,6 +55,7 @@ export function PlanTimeline({
   onResizeMove,
   onResizeEnd,
 }: PlanTimelineProps) {
+  const { formatTime, intlLocale, timeZone } = useI18n();
   const dayStart = startOfDay(new Date(`${date}T00:00:00`));
   const resizeOrigin = React.useRef<{ clientY: number; originDurationMin: number } | null>(null);
   const [draftMinutes, setDraftMinutes] = React.useState<number | null>(null);
@@ -113,7 +116,7 @@ export function PlanTimeline({
         <Button size="sm" variant="ghost" onClick={() => onNavigate(-1)}>
           Previous day
         </Button>
-        <p className="text-sm font-semibold tabular-nums">{dayTitle(date)}</p>
+        <p className="text-sm font-semibold tabular-nums">{dayTitle(date, intlLocale)}</p>
         <Button size="sm" variant="ghost" onClick={() => onNavigate(1)}>
           Next day
         </Button>
@@ -130,7 +133,7 @@ export function PlanTimeline({
               style={{ top: `${h * PX_PER_HOUR}px` }}
             >
               <span className="absolute -translate-y-1/2 ps-2 text-xs text-muted-foreground">
-                {h === 0 ? "" : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" })}
+                {h === 0 ? "" : formatTime(new Date(2000, 0, 1, h), { hour: "numeric", timeZone: undefined })}
               </span>
             </div>
           ))}
@@ -145,7 +148,7 @@ export function PlanTimeline({
               const source = e.dataTransfer.getData(TASK_SOURCE_MIME);
               const minutes = minutesFromPointer(e.currentTarget, e.clientY);
               onSchedule(taskId, {
-                scheduled_start: dateAtMinutes(dayStart, minutes).toISOString(),
+                scheduled_start: fromWall(dateAtMinutes(dayStart, minutes), timeZone).toISOString(),
                 ...(source === "inbox" ? { status: "planned" as const } : {}),
               });
             }}
@@ -160,7 +163,7 @@ export function PlanTimeline({
               }}
             />
             {tasks.map((task) => {
-              const start = task.scheduled_start ? new Date(task.scheduled_start) : dayStart;
+              const start = task.scheduled_start ? toWall(task.scheduled_start, timeZone) : dayStart;
               const startMinutes = minutesSinceMidnight(start);
               let durationMinutes = task.duration_min ?? 30;
               if (resizePreview?.taskId === task.id) {
@@ -176,7 +179,7 @@ export function PlanTimeline({
                   // eslint-disable-next-line no-restricted-syntax -- computed pixel position/height is inherently dynamic, no token can express it
                   style={{ top: `${top}px`, height: `${height}px` }}
                   task={task}
-                  timeLabel={formatTimeLabel(start)}
+                  timeLabel={formatTimeLabel(start, intlLocale)}
                   onDragStart={(e) => {
                     e.dataTransfer.setData(TASK_DRAG_MIME, task.id);
                     e.dataTransfer.setData(TASK_SOURCE_MIME, "scheduled");
@@ -198,10 +201,10 @@ export function PlanTimeline({
                 }}
               >
                 <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                  New time block · {formatTimeLabel(dateAtMinutes(dayStart, draftMinutes))}
+                  New time block · {formatTimeLabel(dateAtMinutes(dayStart, draftMinutes), intlLocale)}
                 </span>
                 <Input
-                  aria-label={`New task at ${formatTimeLabel(dateAtMinutes(dayStart, draftMinutes))}`}
+                  aria-label={`New task at ${formatTimeLabel(dateAtMinutes(dayStart, draftMinutes), intlLocale)}`}
                   className="h-9 px-2.5 text-sm shadow-none"
                   placeholder="What are you blocking time for?"
                   ref={draftInputRef}

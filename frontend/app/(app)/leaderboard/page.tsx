@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { requireAnyPermission } from "@/lib/server/permissions";
 import { ACCESS } from "@/lib/auth/permission-codes";
 import type { Metadata } from "next";
@@ -36,6 +37,7 @@ function sanitizeScope(raw?: string): LeaderboardScope {
 }
 
 export default async function LeaderboardPage({ searchParams }: LeaderboardPageProps) {
+  const { formatNumber } = await getI18n();
   await requireAnyPermission([...ACCESS.PRACTICE]);
   const user = await getCurrentUser();
   if (!user) redirect(ROUTES.LOGIN);
@@ -84,7 +86,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
       {myRankData && myRankData.rank > 0 && (
         <p className="mb-6 text-sm text-muted-foreground">
           Your rank is <span className="font-semibold tabular-nums text-foreground">#{myRankData.rank}</span> with{" "}
-          <span className="font-semibold tabular-nums text-foreground">{myRankData.xp.toLocaleString()} XP</span>.
+          <span className="font-semibold tabular-nums text-foreground">{formatNumber(myRankData.xp)} XP</span>.
         </p>
       )}
 

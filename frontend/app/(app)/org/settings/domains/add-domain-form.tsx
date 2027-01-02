@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { PLACEHOLDER_DOMAIN } from "@/lib/constants";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
 import { Label } from "@nayanjaiswal1/kit/ui/label";
@@ -19,6 +20,7 @@ interface AddDomainFormProps {
 }
 
 export function AddDomainForm({ orgId }: AddDomainFormProps) {
+  const { t, text } = useI18n();
   const [state, action, isPending] = useGatedForm(addDomainAction);
 
   return (
@@ -27,7 +29,7 @@ export function AddDomainForm({ orgId }: AddDomainFormProps) {
 
       <div className="stack-md">
         <div className="flex-1 space-y-1.5">
-          <Label htmlFor="domain-input">Domain</Label>
+          <Label htmlFor="domain-input">{t("Domain")}</Label>
           <Input
             required
             id="domain-input"
@@ -38,24 +40,24 @@ export function AddDomainForm({ orgId }: AddDomainFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="verification-method">Verification method</Label>
+          <Label htmlFor="verification-method">{t("Verification method")}</Label>
           <Select defaultValue="dns_txt" name="verification_method">
-            <SelectTrigger aria-label="Select verification method" id="verification-method">
-              <SelectValue placeholder="Select method" />
+            <SelectTrigger aria-label={t("Select verification method")} id="verification-method">
+              <SelectValue placeholder={t("Select method")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="dns_txt">DNS TXT record</SelectItem>
+              <SelectItem value="dns_txt">{t("DNS TXT record")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
 
       {state.outcome === "error" && (
-        <p className="text-sm text-destructive" role="alert">{state.error}</p>
+        <p className="text-sm text-destructive" role="alert">{text(state.error)}</p>
       )}
 
       <Button disabled={isPending} type="submit">
-        {isPending ? "Adding…" : "Add Domain"}
+        {isPending ? t("Adding…") : t("Add domain")}
       </Button>
     </form>
   );

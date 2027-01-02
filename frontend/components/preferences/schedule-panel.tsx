@@ -4,7 +4,6 @@ import { Button } from "@nayanjaiswal1/kit/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select"
 import { Slider } from "@nayanjaiswal1/kit/ui/slider"
 import { SettingsSection } from "@/components/profile/settings-section"
-import { LanguageSelect } from "@/components/preferences/language-select"
 import { PrefRow } from "@/components/preferences/pref-row"
 import { DEFAULT_LANDING_PAGE_OPTIONS } from "@/lib/constants"
 import type { PreferenceValues } from "@/lib/preferences/types"
@@ -15,20 +14,17 @@ const GOAL_STARTING_HOURS = 5
 
 interface SchedulePanelProps {
   values: PreferenceValues
-  timezones: readonly string[]
   onChange: (changes: Partial<PreferenceValues>) => void
 }
 
-export function SchedulePanel({ values, timezones, onChange }: SchedulePanelProps) {
+export function SchedulePanel({ values, onChange }: SchedulePanelProps) {
   const { t } = useI18n()
   const goal = values.weekly_goal_hrs
   const landing = DEFAULT_LANDING_PAGE_OPTIONS.find((o) => o.value === values.default_landing_page)
   const sliderMax = Math.max(GOAL_SLIDER_MAX, goal ?? 0)
-  const device = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const zones = values.timezone && !timezones.includes(values.timezone) ? [values.timezone, ...timezones] : timezones
 
   return (
-    <SettingsSection description={t("Your weekly target, time zone, language and starting page.")} id="schedule" title={t("Schedule & region")}>
+    <SettingsSection description={t("Your weekly target and starting page.")} id="schedule" title={t("Schedule")}>
       <div className="divide-y divide-border">
         <PrefRow description={t("Hours of learning you aim for each week.")} label={t("Weekly goal")} labelId="pref-goal-hrs">
           {goal === null || goal === undefined ? (
@@ -71,30 +67,6 @@ export function SchedulePanel({ values, timezones, onChange }: SchedulePanelProp
               ))}
             </SelectContent>
           </Select>
-        </PrefRow>
-
-        <PrefRow description={t("Used for reminders, streaks and your calendar.")} label={t("Time zone")} labelId="pref-timezone">
-          <div className="flex flex-col gap-1.5 sm:w-64">
-            <Select value={values.timezone ?? undefined} onValueChange={(timezone) => onChange({ timezone })}>
-              <SelectTrigger aria-labelledby="pref-timezone" className="w-full">
-                <SelectValue placeholder={t("Choose a time zone")}>{values.timezone?.replaceAll("_", " ")}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {zones.map((z) => (
-                  <SelectItem key={z} value={z}>{z.replaceAll("_", " ")}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {device && device !== values.timezone && (
-              <Button className="self-start px-0" size="sm" type="button" variant="link" onClick={() => onChange({ timezone: device })}>
-                {t("Use this device: {zone}", { zone: device.replaceAll("_", " ") })}
-              </Button>
-            )}
-          </div>
-        </PrefRow>
-
-        <PrefRow label={t("Language")} labelId="pref-language">
-          <LanguageSelect className="w-full sm:w-64" labelledBy="pref-language" />
         </PrefRow>
       </div>
     </SettingsSection>

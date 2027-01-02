@@ -8,3 +8,7 @@ Update the entry when you change the code it describes.
 ### `const rupees = (paise: number) => formatMoney(paise, "INR", "en-IN");`
 
 the backend fields are explicitly paise
+
+### `started`
+
+With no lab session in the window the API sends 0 seconds. The page shows "No data yet", because 0.0s reads as a perfect result.

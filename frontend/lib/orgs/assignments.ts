@@ -1,3 +1,5 @@
+import type { Translate } from "@/lib/i18n/translate";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 export type AssignmentState = "not_started" | "in_progress" | "completed";
 
 export interface Assignment {
@@ -59,17 +61,14 @@ export const STATE_LABEL: Record<AssignmentState, string> = {
   completed: "Completed",
 };
 
-export function formatDue(due: string | null, locale?: string): string {
-  return due ? new Date(due).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "No due date";
+export function formatDue(due: string | null, { formatDate }: Pick<Translate, "formatDate">): string {
+  return due ? formatDate(due) : "No due date";
 }
 
-export function dueFromDateInput(day: string): string | null {
-  return day ? new Date(`${day}T23:59:00`).toISOString() : null;
+export function dueFromDateInput(day: string, timeZone: string | undefined): string | null {
+  return day ? inputToIso(`${day}T23:59`, timeZone) : null;
 }
 
-export function dateInputFromDue(due: string | null): string {
-  if (!due) return "";
-  const d = new Date(due);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export function dateInputFromDue(due: string | null, timeZone: string | undefined): string {
+  return due ? isoToInput(due, timeZone).slice(0, 10) : "";
 }
