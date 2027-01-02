@@ -32,6 +32,12 @@ Fixtures are discovered from the embed FS (a hand-kept list drifted and dev seed
 `dev_seed.sql`, then `*.generated.sql` (needs its org and users), then the rest. All statements are idempotent;
 runs only in development against a local database.
 
+## migrations/044_course_permanent_delete.sql
+
+Instructors hold `courses.delete`, which also opened the permanent delete, even for courses they did not create. The new
+code goes to `tenant_admin` only. Custom roles do not get it, because the permanent delete was a day old and nobody had
+chosen to give it; an admin can add it.
+
 ## migrations/040_booking_policy_permission.sql
 
 The org-wide booking policy got its own permission because instructors holding

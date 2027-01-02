@@ -88,6 +88,8 @@ Codes whose meaning is not obvious:
 | `groups.manage` | Lifts mentor scoping across the organization. Without it, results and review queues show a mentor only their groups and the groups below them |
 | `assessments.manage_batches` | Group courses and offline test scores; the code keeps its old name |
 | `mentoring.manage_batches` | Navigation and dashboard marker only; the backend never checks it |
+| `courses.delete` | Archive and restore courses, see archived ones; not the permanent delete |
+| `courses.delete_permanently` | Permanent delete; `tenant_admin` only, an admin can add it to a custom role |
 | `courses.enroll` | No route enforces it; an admin keeps it to preview a course |
 | `mentoring.claim_tickets` | Mentor only; holders get the escalation email |
 | `labs.attach` | Also needs the teaching relationship and the learner's consent ([labs.md](../labs/labs.md)) |

@@ -6,6 +6,7 @@ export const PERMISSIONS = {
     EDIT:           "courses.edit",
     PUBLISH:        "courses.publish",
     DELETE:         "courses.delete",
+    DELETE_PERMANENTLY: "courses.delete_permanently",
     VIEW_ANALYTICS: "courses.view_analytics",
   },
   ASSESSMENTS: {

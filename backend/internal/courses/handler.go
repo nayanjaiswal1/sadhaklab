@@ -34,6 +34,7 @@ const (
 	PermissionEdit    = "courses.edit"
 	PermissionPublish = "courses.publish"
 	PermissionDelete  = "courses.delete"
+	PermissionPurge   = "courses.delete_permanently"
 )
 
 const maxUploadSize = 500 << 20

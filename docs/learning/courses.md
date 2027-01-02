@@ -20,7 +20,8 @@ progress, purchase, bundles and library. See also [analytics](analytics.md).
   activation needs a verified release.
 - Fork deep-copies sections and modules; lab modules keep referencing the same lab (`lab_id`, `lab_is_required`
   must be copied).
-- `DELETE /api/courses/{id}` archives; restore returns it to draft. Permanent delete (archived only) is refused with
+- `DELETE /api/courses/{id}` archives; restore returns it to draft (both `courses.delete`).
+  Permanent delete (`courses.delete_permanently`, archived only) is refused with
   409 when anyone else has progress, reviews or discussions, or there are purchases, certificates, paths, bundles,
   contests, wiki docs or content releases using it (`deleteBlockersSQL`, `delete.go`).
 - Only `pdf`/`notes`-style modules complete through `PATCH .../progress`. Video completes through watch heartbeats,
