@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.13.1](https://github.com/nayanjaiswal1/sadhaklab/compare/v0.13.0...v0.13.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **courses:** let only admins delete a course for good ([#15](https://github.com/nayanjaiswal1/sadhaklab/issues/15)) ([7c9dec0](https://github.com/nayanjaiswal1/sadhaklab/commit/7c9dec0e53f0162ebe0b4a136e98776b0e30c19d))
+* **nav:** show real names in every breadcrumb and one message on denied pages ([#13](https://github.com/nayanjaiswal1/sadhaklab/issues/13)) ([695f2bb](https://github.com/nayanjaiswal1/sadhaklab/commit/695f2bbf4afe2682f71fb868a73fa5c14b88ca15))
+* **orgs:** only let allowed email domains join an organization ([#10](https://github.com/nayanjaiswal1/sadhaklab/issues/10)) ([4a96f41](https://github.com/nayanjaiswal1/sadhaklab/commit/4a96f41298680afdbb81754245e21153587a054d))
+
 ## [0.13.0](https://github.com/nayanjaiswal1/sadhaklab/compare/v0.12.0...v0.13.0) (2027-01-02)
 
 
