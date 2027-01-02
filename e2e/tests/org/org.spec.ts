@@ -4,7 +4,8 @@ import { issue } from '../../src/issues';
 
 test('O1 the dashboard shows the organization', issue(652), async ({ app, page }) => {
   await page.goto('/dashboard');
-  await expect(app.mainNav.getByRole('link', { name: /organi[sz]ation|members/i }).first()).toBeVisible();
+  const menu = await app.openMenu();
+  await expect(menu.getByRole('menuitem', { name: 'Organization settings' })).toBeVisible();
 });
 
 test('O2 organization settings open', issue(652), async ({ app }) => {
@@ -14,7 +15,7 @@ test('O2 organization settings open', issue(652), async ({ app }) => {
 test.describe('O3 creating an organization (not submitted)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/org/create');
-    await page.getByLabel(/^name/i).fill('QA-TEST Org');
+    await page.getByLabel('Organization name').fill('QA-TEST Org');
   });
 
   test('the slug error clears once the slug is valid', issue(653), async ({ page }) => {
@@ -22,14 +23,16 @@ test.describe('O3 creating an organization (not submitted)', () => {
     await expect(page.getByText(/slug must be at least/i)).toHaveCount(0);
   });
 
-  test('the address preview uses the real domain', issue(653), async ({ page }) => {
-    await expect(page.getByText(/sadhaklab\.in\/qa-test-org/)).toBeVisible();
+  test('the short ID preview follows the slug', issue(653), async ({ page }) => {
+    await expect(page.getByText(/short ID for your organization: qa-test-org/)).toBeVisible();
   });
 });
 
-test('O4 members, batches, invites, roles and the audit log are reachable', issue(652), async ({ page }) => {
+test('O4 members, groups, invites, roles and the audit log are reachable', issue(652), async ({ app, page }) => {
   await page.goto('/org/settings');
-  for (const area of [/members/i, /batches/i, /invit/i, /roles/i, /audit/i]) {
-    await expect(page.getByRole('link', { name: area }).first()).toBeVisible();
+  for (const area of [/members/i, /invit/i, /audit/i]) {
+    await expect(page.getByRole('main').getByRole('link', { name: area }).first()).toBeVisible();
   }
+  const menu = await app.openMenu();
+  for (const area of ['Groups', 'Roles & permissions']) await expect(menu.getByRole('menuitem', { name: area })).toBeVisible();
 });

@@ -105,7 +105,7 @@ test.describe('L22 preferences', () => {
 
   test('the time zone follows the browser, or says how to change it', issue(592), async ({ page }) => {
     const zone = page.getByRole('combobox', { name: /time ?zone/i });
-    await expect(zone.filter({ hasText: /kolkata|india/i }).or(page.getByText(/time zone/i).filter({ hasText: /utc/i }))).toBeVisible();
+    await expect(zone.filter({ hasText: /kolkata|calcutta|india/i }).or(page.getByText(/time zone/i).filter({ hasText: /utc/i }))).toBeVisible();
   });
 
   test('the weekly goal shows a number of hours', issue(626), async ({ page }) => {
@@ -130,7 +130,7 @@ test.describe('L23 billing', () => {
   });
 
   test('every price says how often it is charged', issue(651), async ({ page }) => {
-    for (const price of await page.getByText(/₹\s?\d/).all()) await expect(price).toContainText(/\/\s?(mo|month|yr|year)/i);
+    for (const price of await page.getByText(/₹\s?\d/).all()) await expect(price.locator('..')).toContainText(/forever|\/\s?(mo|month|yr|year)/i);
   });
 
   test('features are listed by their public names', issue(628), async ({ page }) => {

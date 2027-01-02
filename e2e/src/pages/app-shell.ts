@@ -6,7 +6,7 @@ export class AppShell {
   readonly refused: Locator;
   readonly crash: Locator;
   readonly footer: Locator;
-  readonly searchDialog: Locator;
+  readonly finder: Locator;
 
   constructor(readonly page: Page) {
     this.mainNav = page.getByRole('navigation', { name: /main navigation/i });
@@ -14,7 +14,14 @@ export class AppShell {
     this.refused = page.getByRole('heading', { name: /not available for your account/i });
     this.crash = page.getByRole('heading', { name: /something went wrong/i });
     this.footer = page.getByRole('contentinfo');
-    this.searchDialog = page.getByRole('dialog').filter({ has: page.getByRole('combobox').or(page.getByRole('searchbox')) });
+    this.finder = page.getByPlaceholder('Search pages…').filter({ visible: true });
+  }
+
+  async openMenu(): Promise<Locator> {
+    await this.mainNav.getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = this.page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    return menu;
   }
 
   message(text: string | RegExp): Locator {
@@ -39,9 +46,11 @@ export class AppShell {
   }
 
   async search(query: string): Promise<Locator> {
-    await this.page.keyboard.press('ControlOrMeta+K');
-    await expect(this.searchDialog).toBeVisible();
-    await this.searchDialog.getByRole('combobox').or(this.searchDialog.getByRole('searchbox')).fill(query);
-    return this.searchDialog.getByRole('option');
+    await expect(async () => {
+      await this.page.keyboard.press('ControlOrMeta+K');
+      await expect(this.finder).toBeFocused({ timeout: 1_000 });
+    }).toPass();
+    await this.finder.fill(query);
+    return this.page.getByRole('option');
   }
 }
