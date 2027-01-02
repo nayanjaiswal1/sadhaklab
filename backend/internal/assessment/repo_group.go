@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -14,6 +15,8 @@ import (
 	"github.com/mindforge/backend/internal/authz/sysrole"
 	"github.com/mindforge/backend/internal/groups"
 	"github.com/mindforge/backend/internal/middleware"
+	"github.com/mindforge/backend/internal/orgpolicy"
+	"github.com/mindforge/backend/internal/tenant"
 	"github.com/nayanjaiswal1/kit/pagination"
 )
 
@@ -192,6 +195,27 @@ func (r *Repo) ListGroupCourses(ctx context.Context, orgID, groupID string) ([]G
 
 const invitationTTL = 7 * 24 * time.Hour
 
+func (r *Repo) BlockedInviteEmails(ctx context.Context, orgID string, emails []string) ([]string, error) {
+	domains, err := orgpolicy.LoadDomains(ctx, r.pool, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("assessment: check invite domains: %w", err)
+	}
+	var outside []string
+	for _, e := range emails {
+		if !domains.Allows(e) {
+			outside = append(outside, e)
+		}
+	}
+	if len(outside) == 0 {
+		return nil, nil
+	}
+	members, err := r.ActiveMemberUserIDs(ctx, orgID, outside)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(outside, func(e string) bool { return members[e] != "" }), nil
+}
+
 func (r *Repo) CreateGroupInvitations(ctx context.Context, orgID, groupID, invitedBy string, emails []string, jobID *string) ([]InvitationToken, error) {
 	expiresAt := time.Now().Add(invitationTTL)
 	out := make([]InvitationToken, 0, len(emails))
@@ -368,6 +392,16 @@ func (r *Repo) AcceptInvitation(ctx context.Context, rawToken, userID, userEmail
 		}
 
 		if newMember {
+			var domains orgpolicy.Domains
+			if err := tenant.InOrg(ctx, tx, orgID, func() (e error) {
+				domains, e = orgpolicy.LoadDomains(ctx, tx, orgID)
+				return e
+			}); err != nil {
+				return fmt.Errorf("assessment: accept invitation: %w", err)
+			}
+			if !domains.Allows(invEmail) {
+				return orgpolicy.ErrEmailDomain
+			}
 			if err := sysrole.Sync(ctx, tx, orgID, userID, middleware.RoleLearner, ""); err != nil {
 				return fmt.Errorf("assessment: add org member: %w", err)
 			}

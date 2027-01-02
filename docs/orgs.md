@@ -47,6 +47,14 @@ Every membership insert or role change also assigns the RBAC system role mapped 
 
 Auth config endpoints are in `auth.md`.
 
+## Allowed email domains
+
+`org_auth_config.allowed_domains` limits who can join through an invite. It is set in organization setup (step 2) or Organization > Authentication; an empty list allows every email. The match is exact: `school.edu` does not cover `mail.school.edu`.
+
+- Checked when an org or group invite is accepted, and again when one is created so the inviter hears about it first. Bulk invites skip those emails, a group import marks the rows failed.
+- Active members are never affected, including when they accept another group or project invite.
+- SSO and SCIM do not use this list: SSO needs the organization's verified domain, and SCIM follows the company directory.
+
 ---
 
 ## Member title

@@ -2,6 +2,7 @@ package assessment
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/groups"
+	"github.com/mindforge/backend/internal/orgpolicy"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
 
@@ -25,6 +27,8 @@ func writeGroupError(w http.ResponseWriter, err error) {
 		httputil.WriteError(w, http.StatusConflict, "This invitation has already been declined.")
 	case errors.Is(err, ErrEmailMismatch):
 		httputil.WriteError(w, http.StatusForbidden, "This invitation was sent to a different email address.")
+	case errors.Is(err, orgpolicy.ErrEmailDomain):
+		httputil.WriteError(w, http.StatusForbidden, "This organization only accepts people with certain email domains. Ask for an invite to your work or school email.")
 	case errors.Is(err, ErrUserNotFound):
 		httputil.WriteError(w, http.StatusNotFound, "Please register an account before accepting this invitation.")
 	default:
@@ -111,6 +115,16 @@ func (h *Handler) BulkInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(valid) == 0 {
 		httputil.WriteError(w, http.StatusBadRequest, "No valid email addresses provided.")
+		return
+	}
+	blocked, err := h.repo.BlockedInviteEmails(r.Context(), claims.OrgID, valid)
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	if len(blocked) > 0 {
+		httputil.WriteError(w, http.StatusUnprocessableEntity, fmt.Sprintf(
+			"%d of these emails are outside your organization's allowed domains, starting with %s. Remove them and try again.", len(blocked), blocked[0]))
 		return
 	}
 	tokens, err := h.repo.CreateGroupInvitations(r.Context(), claims.OrgID, groupID, claims.UserID, valid, nil)

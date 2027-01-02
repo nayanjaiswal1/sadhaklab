@@ -1257,7 +1257,7 @@ Tables: assessment_attempts, assessment_questions, assessments, attempt_answers,
 - `repo_attempt.go`: AssignedAssessment, ExpiredAttemptRef, SavedAnswer, AttemptView, AnswerRow, AttemptQuestionContent, GradedAnswer, ReviewItem, ReviewOption, EventTally, ProctoringEvent, ListAssignedForUser, CountFinalAttempts, FindActiveAttempt, CreateAttempt, GetAttempt, GetAssessmentTitle, RotateSessionToken, ListExpiredInProgressAttempts, SetAttemptRewardResult, SaveAnswer, ListSavedAnswers, SaveMarks, ListAnswersForGrading, GetAttemptQuestionContent, FinalizeAttempt, OverrideAnswerScore, RecordCodingSubmission, AttemptReview, InsertEvent, TallyEvents, ListEvents
 - `repo_dashboard.go`: ClassHealth, ChapterMasteryCell, ChapterHintStat, BlockerBucket, BlockersBreakdown, EngagementPoint, GroupAnalytics, ChapterMastery, ChapterHintRanking, EngagementScatter
 - `repo_eval.go`: EvaluationStatus, FullEvaluation, EvaluationRow, SkillScore, SkillTrend, ReviewQueueItem, StudentProgress, SaveEvaluation, GetEvaluationStatus, GetEvaluation, SavedQuestionResults, SaveSkillScores, GetSkillTrends, FlagIfAnomaly, GetReviewQueue, GetStudentProgress, LoadSubjectiveAnswers, LoadCandidateContext, SetAttemptEvalStatus, RecoverStuckAttempts, GetEvalEmailInfo
-- `repo_group.go`: GroupCourse, GroupInvitation, MemberProgress, InvitationToken, InvitationPreview, MemberStatus, AssignGroupCourse, UnassignGroupCourse, ListGroupCourses, CreateGroupInvitations, ListGroupInvitations, RevokeInvitation, ResendInvitation, GetInvitationPreview, AcceptInvitation, DeclineInvitation, GetGroupProgress
+- `repo_group.go`: GroupCourse, GroupInvitation, MemberProgress, InvitationToken, InvitationPreview, MemberStatus, AssignGroupCourse, UnassignGroupCourse, ListGroupCourses, BlockedInviteEmails, CreateGroupInvitations, ListGroupInvitations, RevokeInvitation, ResendInvitation, GetInvitationPreview, AcceptInvitation, DeclineInvitation, GetGroupProgress
 - `repo_import.go`: MemberDetailRow, PendingImportRow, ImportReport, FailedImportRow, ValidateAndStatusRows, ActiveMemberUserIDs, ExistingInvitationEmails, UpsertGroupMemberDetails, GetPendingImportRows, MarkImportRowStatus, GetGroupOrgAndName, GetImportReport
 - `repo_offline_tests.go`: TestTemplate, OfflineTestScoreEntry, OfflineTestSummary, OfflineTestScoreRow, OfflineTestDetail, CreateTestTemplate, ListTestTemplates, CreateOfflineTestScores, ListOfflineTests, GetOfflineTestScores, UpdateOfflineTestScore
 - `repo_public.go`: PublicAttempt, GetAssessmentByShortCode, CreatePublicAttempt, GetPublicAttemptByToken, FinalizePublicAttempt, OverridePublicAttemptScore, ListPublicAttempts
@@ -2195,6 +2195,7 @@ Tables: assessment_attempts, assessments, attempt_events, audit_logs, course_mod
 
 Tables: org_auth_config, refresh_tokens, user_mfa
 
+- `domains.go`: Domains, NormalizeDomains, Allows, LoadDomains
 - `policy.go`: Policy, None, IPAllowed, MFADeadline, MFAEnforced, SessionExpired, Validate, NormalizeCIDRs
 - `store.go`: Store, DB, NewStore, LoadFrom, Get, Invalidate, Save, SessionTimes, HasMFA, Message, CheckAccess
 

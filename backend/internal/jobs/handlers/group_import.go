@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -125,6 +126,22 @@ func (h *GroupImportHandler) processExistingMembers(ctx context.Context, orgID, 
 }
 
 func (h *GroupImportHandler) processInvitees(ctx context.Context, orgID, groupID, invitedBy, groupName, jobID string, emails []string, fullNames map[string]string) {
+	blocked, err := h.repo.BlockedInviteEmails(ctx, orgID, emails)
+	if err != nil {
+		slog.ErrorContext(ctx, "handlers.group_import: check allowed domains", "group_id", groupID, "error", err)
+		return
+	}
+	if len(blocked) > 0 {
+		msg := "This email's domain is not on your organization's allowed list."
+		if err := h.repo.MarkImportRowStatus(ctx, groupID, blocked, "failed", &msg); err != nil {
+			slog.ErrorContext(ctx, "handlers.group_import: mark blocked rows", "group_id", groupID, "error", err)
+		}
+		emails = slices.DeleteFunc(slices.Clone(emails), func(e string) bool { return slices.Contains(blocked, e) })
+		if len(emails) == 0 {
+			return
+		}
+	}
+
 	alreadyInvited, err := h.repo.ExistingInvitationEmails(ctx, groupID, emails)
 	if err != nil {
 		slog.ErrorContext(ctx, "handlers.group_import: check existing invitations", "group_id", groupID, "error", err)
