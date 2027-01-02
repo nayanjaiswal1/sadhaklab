@@ -125,12 +125,8 @@ rm -rf labset lab-cache-new bundle-verify
 | Bug in a deployed build | `helm rollback mindforge -n mindforge`, then fix forward. Applied migrations stay applied |
 | Bad data or destructive migration | restore the pre-deploy dump from `~/mindforge-db-backups` (below) |
 
-k3s dumps are plain `pg_dump` without `--clean`: restore into an empty database with writers stopped, never over a populated
-one. No script does this for k3s. `scripts/restore-prod.sh` is for the Compose stack only ([backup-dr.md](backup-dr.md)).
-
-```bash
-gunzip -c <file> | kubectl -n mindforge exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
+`bash scripts/restore-k8s.sh mindforge <file>` ([backup-dr.md](backup-dr.md#restore-k3s)). Never pipe a dump into the live
+database by hand: it has no `--clean`. `scripts/restore-prod.sh` is for the Compose stack only.
 
 ## Database migrations
 - `backend/db/migrations/*.sql` apply in name order, each in a transaction, by the `migrate` init container

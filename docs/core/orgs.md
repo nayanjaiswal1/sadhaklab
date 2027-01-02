@@ -29,6 +29,8 @@ sign-in policy in [sso.md](sso.md), row security in [tenant-row-security.md](ten
 
 - Status is `active`, `suspended` or `removed`. Removing is a soft delete: it removes the person's roles and overrides in
   the organization and revokes their sessions. Projects they own stay theirs.
+- Access to GitLab repositories follows the status, also through SCIM, a platform account suspension and account deletion:
+  see [project-workspace.md](../collab/project-workspace.md#leaving).
 - A role or status change bumps `session_version` and clears the permission cache. Suspending also revokes MCP
   connections in that organization.
 - A member title (at most 100 characters) is display text and never affects permissions.

@@ -126,44 +126,44 @@ func (s *Service) SyncTeamMembers(ctx context.Context, teamID string) error {
 		return fmt.Errorf("gitlab: sync members: resolve client: %w", err)
 	}
 
+	return s.syncTeamMembers(ctx, client, team)
+}
+
+func (s *Service) syncTeamMembers(ctx context.Context, client *Client, team *ProjectTeam) error {
+	revokes, err := s.repo.ListMembersToRevoke(ctx, team.ID)
+	if err != nil {
+		return fmt.Errorf("gitlab: sync members: list revokes: %w", err)
+	}
+	var failed error
+	for _, m := range revokes {
+		if err := s.revokeTeamMember(ctx, client, team, m); err != nil {
+			failed = errors.Join(failed, err)
+			if recErr := s.repo.RecordRevokeError(ctx, team.ID, m.UserID, err.Error()); recErr != nil {
+				failed = errors.Join(failed, recErr)
+			}
+		}
+	}
+
+	pending, err := s.repo.ListMembersNeedingSync(ctx, team.ID)
+	if err != nil {
+		return errors.Join(failed, fmt.Errorf("gitlab: sync members: list pending: %w", err))
+	}
+	if len(pending) == 0 {
+		return failed
+	}
 	glMembers, err := client.ListProjectMembers(ctx, *team.GitlabProjectID)
 	if err != nil {
-		return fmt.Errorf("gitlab: sync members: list gitlab members: %w", err)
+		return errors.Join(failed, fmt.Errorf("gitlab: sync members: list gitlab members: %w", err))
 	}
 	byGitlabUserID := make(map[int64]ProjectMember, len(glMembers))
 	for _, m := range glMembers {
 		byGitlabUserID[m.ID] = m
 	}
-
-	removing, err := s.repo.ListMembersRemoving(ctx, teamID)
-	if err != nil {
-		return fmt.Errorf("gitlab: sync members: list removing: %w", err)
-	}
-	for _, m := range removing {
-		conn, connErr := s.repo.GetConnection(ctx, team.OrgID, m.UserID)
-		if connErr == nil {
-			if err := client.RemoveProjectMember(ctx, *team.GitlabProjectID, conn.GitlabUserID); err != nil {
-				msg := err.Error()
-				s.recordMemberSyncResult(ctx, teamID, m.UserID, SyncStatusFailed, &msg)
-				slog.ErrorContext(ctx, "gitlab: remove project member failed", "team_id", teamID, "user_id", m.UserID, "error", err)
-				continue
-			}
-		}
-
-		if err := s.repo.DeleteTeamMember(ctx, teamID, m.UserID); err != nil {
-			slog.ErrorContext(ctx, "gitlab: delete removed team member row failed", "team_id", teamID, "user_id", m.UserID, "error", err)
-		}
-	}
-
-	pending, err := s.repo.ListMembersNeedingSync(ctx, teamID)
-	if err != nil {
-		return fmt.Errorf("gitlab: sync members: list pending: %w", err)
-	}
 	for _, m := range pending {
 		conn, connErr := s.repo.GetConnection(ctx, team.OrgID, m.UserID)
 		if connErr != nil {
 			msg := "member has not connected their GitLab account yet"
-			s.recordMemberSyncResult(ctx, teamID, m.UserID, SyncStatusFailed, &msg)
+			s.recordMemberSyncResult(ctx, team.ID, m.UserID, SyncStatusFailed, &msg)
 			continue
 		}
 
@@ -175,12 +175,38 @@ func (s *Service) SyncTeamMembers(ctx context.Context, teamID string) error {
 		}
 		if syncErr != nil {
 			msg := syncErr.Error()
-			s.recordMemberSyncResult(ctx, teamID, m.UserID, SyncStatusFailed, &msg)
+			s.recordMemberSyncResult(ctx, team.ID, m.UserID, SyncStatusFailed, &msg)
 			continue
 		}
-		s.recordMemberSyncResult(ctx, teamID, m.UserID, SyncStatusSynced, nil)
+		current, err := s.repo.MarkMemberSynced(ctx, team.ID, m.UserID, conn.GitlabUserID)
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		if !current {
+			failed = errors.Join(failed, client.RemoveProjectMember(ctx, *team.GitlabProjectID, conn.GitlabUserID))
+		}
 	}
-	return nil
+	return failed
+}
+
+func (s *Service) revokeTeamMember(ctx context.Context, client *Client, team *ProjectTeam, m ProjectTeamMember) error {
+	gitlabUserID := m.GitlabUserID
+	if gitlabUserID == nil {
+		conn, err := s.repo.GetConnection(ctx, team.OrgID, m.UserID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return fmt.Errorf("gitlab: revoke member: %w", err)
+		}
+		if err == nil {
+			gitlabUserID = &conn.GitlabUserID
+		}
+	}
+	if gitlabUserID != nil {
+		if err := client.RemoveProjectMember(ctx, *team.GitlabProjectID, *gitlabUserID); err != nil {
+			return fmt.Errorf("gitlab: revoke member: %w", err)
+		}
+	}
+	return s.repo.FinishRevoke(ctx, team.ID, m.UserID)
 }
 
 func (s *Service) SyncAllPendingTeams(ctx context.Context) error {

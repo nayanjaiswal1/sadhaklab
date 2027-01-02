@@ -458,6 +458,8 @@ func NewRouter(events *realtime.Hub, cfg *config.Config, pool *pgxpool.Pool, cac
 		r.Post("/api/auth/accounts/signout-all", authHandler.HandleAccountsSignOutAll)
 		r.Delete("/api/auth/accounts/{user_id}", authHandler.HandleAccountRemove)
 		r.Post("/api/auth/change-password", authHandler.HandleChangePassword)
+		r.Get("/api/auth/step-up", authHandler.HandleStepUpFactors)
+		r.Post("/api/auth/step-up/code", authHandler.HandleStepUpCode)
 		r.Get("/api/auth/mfa", authHandler.HandleMFAStatus)
 		r.Post("/api/auth/mfa/setup", authHandler.HandleMFASetup)
 		r.Post("/api/auth/mfa/enable", authHandler.HandleMFAEnable)

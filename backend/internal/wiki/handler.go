@@ -300,7 +300,7 @@ func (h *Handler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	c, err := h.service.UpdateComment(r.Context(), claims.UserID, acc, chi.URLParam(r, "id"), req.Content)
+	c, err := h.service.UpdateComment(r.Context(), claims.OrgID, claims.UserID, acc, chi.URLParam(r, "id"), req.Content)
 	if err != nil {
 		writeDomainError(w, err)
 		return
@@ -313,7 +313,7 @@ func (h *Handler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteComment(r.Context(), claims.UserID, acc, chi.URLParam(r, "id")); err != nil {
+	if err := h.service.DeleteComment(r.Context(), claims.OrgID, claims.UserID, acc, chi.URLParam(r, "id")); err != nil {
 		writeDomainError(w, err)
 		return
 	}

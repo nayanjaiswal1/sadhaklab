@@ -51,6 +51,12 @@ disables hooks that keep failing or timing out.
 ### `const SyncStatusPending, SyncStatusSynced, SyncStatusFailed, ...`
 
 `removing` exists so a provisioned member's row is not deleted before the sync job has revoked GitLab access.
+`suspending` and `suspended` do the same for a suspended person but keep the row, so the access can come back.
+
+### `ProjectTeamMember.GitlabUserID`
+
+Copied from the connection when access is given, because disconnecting or erasing an account deletes the connection
+before the revoke job runs.
 
 ### `type ProjectAssignment`
 
@@ -153,6 +159,15 @@ staff retry always runs.
 ### `func (Service) enqueueSyncMembers`
 
 No idempotency key on purpose: a fixed key would let only the first sync ever run.
+
+### `func (Service) syncTeamMembers`
+
+Revokes run first and never change state on failure: the row stays `removing`/`suspending` with the error, and the job
+fails so it is retried. Marking it `failed` would make the next pass add the person again.
+
+### `func (Repo) MarkMemberSynced`
+
+Reports false when the person was removed while GitLab was being called; the caller then takes the access back.
 
 ## service_webhook.go
 

@@ -216,9 +216,15 @@ Only fills an empty avatar; a user's own avatar is never overwritten.
 ## stepup.go
 
 ### `type StepUp`
-Re-check before sensitive self-service (export, deletion): password if the account has one, plus TOTP/recovery if
-MFA is on. With neither, the session is the boundary. Failures share the MFA rate limit and answer 403 so the
-frontend does not treat them as a dead session.
+Re-check before sensitive self-service. Failures share the MFA rate limit and answer 403 so the frontend does not treat
+them as a dead session. The table of proofs is in `docs/core/auth.md`.
+
+### `func (Handler) requireRecentSignIn`
+For accounts with no password, MFA or usable address (providers that hide the email get a `@noreply.invalid` one). The
+age is that of the refresh-token family, so refreshing does not make a session look new.
+
+### `func (Handler) redeemStepUpCode`
+Checking and consuming are separate statements; the consume decides, so two parallel requests cannot use one code twice.
 
 ## verification.go
 

@@ -240,3 +240,56 @@ func TestInvite_AllowedDomains(t *testing.T) {
 		t.Fatalf("active member must not be blocked: %v", err)
 	}
 }
+
+func seedGitlabTeam(t *testing.T, pool *pgxpool.Pool, orgID, userID string, projectID any) string {
+	t.Helper()
+	var teamID string
+	if err := pool.QueryRow(context.Background(), `
+		WITH a AS (INSERT INTO project_assignments (org_id, title, slug, created_by) VALUES ($1, 'P', gen_random_uuid()::text, $2) RETURNING id),
+		     t AS (INSERT INTO project_teams (org_id, assignment_id, name, slug, gitlab_project_id) SELECT $1, id, 'T', 't', $3 FROM a RETURNING id, assignment_id)
+		INSERT INTO project_team_members (team_id, user_id, assignment_id, gitlab_access_level, sync_status, gitlab_user_id)
+		SELECT id, $2, assignment_id, 30, 'synced', 77 FROM t RETURNING team_id`, orgID, userID, projectID).Scan(&teamID); err != nil {
+		t.Fatalf("seed team: %v", err)
+	}
+	return teamID
+}
+
+func TestMemberExit_QueuesGitlabRevoke(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	owner, learner := rbacSeedUser(t, pool, "exit-owner"), rbacSeedUser(t, pool, "exit-learner")
+	org, err := NewOrgService(pool, nil, nil).Create(ctx, owner, CreateOrgRequest{Name: "Exit Org", Slug: "exit-org"})
+	if err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO org_members (org_id, user_id, role, status) VALUES ($1, $2, 'learner', 'active')`, org.ID, learner); err != nil {
+		t.Fatalf("seed member: %v", err)
+	}
+	teamID := seedGitlabTeam(t, pool, org.ID, learner, 502)
+	members := NewMemberService(pool, nil)
+	row := memberRowID(t, pool, org.ID, learner)
+	expect := func(want string, jobs int) {
+		t.Helper()
+		var status string
+		var queued int
+		if err := pool.QueryRow(ctx,
+			`SELECT sync_status, (SELECT count(*) FROM jobs WHERE handler = 'gitlab.sync_members' AND payload ->> 'team_id' = $1::text)
+			   FROM project_team_members WHERE team_id = $1::uuid`, teamID).Scan(&status, &queued); err != nil {
+			t.Fatalf("read roster: %v", err)
+		}
+		if status != want || queued != jobs {
+			t.Fatalf("roster status=%s jobs=%d, want %s %d", status, queued, want, jobs)
+		}
+	}
+
+	for i, step := range []struct{ member, roster string }{{MemberSuspended, "suspending"}, {MemberActive, "pending"}} {
+		if _, err := members.Update(ctx, org.ID, owner, RoleOwner, row, UpdateMemberRequest{Status: &step.member}); err != nil {
+			t.Fatalf("set %s: %v", step.member, err)
+		}
+		expect(step.roster, i+1)
+	}
+	if err := members.Remove(ctx, org.ID, owner, RoleOwner, row); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	expect("removing", 3)
+}

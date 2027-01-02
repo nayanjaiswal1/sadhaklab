@@ -17,14 +17,12 @@ Not the assessment interview features.
 ## Data
 - A post may have no rounds; Q&A with null `entry_id` hangs off the post.
 - Comment nesting depth is unlimited.
-- Vote score is summed on read. ponytail: no stored counter; add one only if it shows as a bottleneck.
+- One vote per person and item, in `content_reactions` (`interview_exp_qna`, `interview_exp_comment`); a new vote replaces
+  the old one. Vote score is summed on read. ponytail: no stored counter; add one only if it shows as a bottleneck.
 - FAQ page: every Q&A, ordered by vote score (stands in for "frequency"), grouped by first tag, with per-user
   `todo`/`done`/`revisit` and star in `interview_exp_qna_progress`. No spaced-repetition scheduling.
 
 ## Limits and open problems
-- BUG: voting fails. `Repo.Vote` writes `target_type` `qna`/`comment`, but the `content_reactions` check constraint
-  allows only `group_message` and `interview_exp_qna`; `ListFaq` reads `interview_exp_qna` while `GetPostDetail` reads
-  `qna`/`comment`. The unique key includes `reaction`, so a fix must also remove the opposite vote.
 - FAQ returns at most 500 rows.
 - Rounds have no edit or delete route.
 

@@ -37,8 +37,8 @@ Commands run on the ideapad in the deploy checkout; "deploy" is `bash scripts/de
    # deploy
    bash scripts/move-object-store.sh ideapad drop-old-keys
    ```
-6. Point the nightly off-site backup at RustFS: `~/db-backup.sh` (private `ideapad-config` repo) reads pod `minio-0`; change
-   it to `rustfs-0` (folder stays `/data`). Until then new files are not backed up off site.
+6. Point the nightly off-site backup at RustFS: `~/db-backup.sh` (private `ideapad-config` repo) must read pod
+   `rustfs-0` (folder stays `/data`), otherwise new files are not backed up off site.
 
 To stop MinIO set `minio.enabled: false` and deploy. The disk `data-minio-0` stays; deleting it is a separate manual
 decision that ends the way back.

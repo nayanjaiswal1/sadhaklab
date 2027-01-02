@@ -25,6 +25,11 @@ Exported so build publish/preview report placement and lab-start errors identica
 ### `Service.List`
 Unknown kinds are dropped, not errors: a stale filter chip must not 400 the search.
 
+## repo.go
+
+### `Repo.List`
+`debug` is a filter, not a kind: debug labs are returned as `lab`, so placing and trying them works unchanged.
+
 ### `Service.AttachTx`
 The single placement path (build publish calls it inside the tx that creates the lab). Locking the section with an
 org-scoped query is the "actor may edit this course" check. Position shifting relies on

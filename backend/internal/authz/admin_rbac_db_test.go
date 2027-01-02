@@ -166,3 +166,20 @@ func TestDeleteRoleRefusesRolesInUse(t *testing.T) {
 		t.Fatalf("delete unused role: %v", err)
 	}
 }
+
+func TestAdminService_GuardsFailClosedOnLookupError(t *testing.T) {
+	pool := testdb.New(t)
+	s := NewAdminService(NewAdminRepo(pool), NewAuditRepo(pool), newDBService(pool), nil)
+	ctx := context.Background()
+
+	org, _ := seedOrgAndUser(t, pool, "rbac-closed")
+	_, admin := seedOrgAndUser(t, pool, "rbac-closed-admin")
+	seedMember(t, pool, org, admin, "admin", "active", "tenant_admin")
+
+	if err := s.requireOutranks(ctx, admin, org, "not-a-uuid"); err == nil {
+		t.Fatal("requireOutranks allowed the change although the target's role could not be read")
+	}
+	if err := s.requireNotLastOwnerAdmin(ctx, org, "not-a-uuid", roleIDByName(t, s, "tenant_admin")); err == nil {
+		t.Fatal("requireNotLastOwnerAdmin allowed the change although the target's role could not be read")
+	}
+}

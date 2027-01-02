@@ -14,6 +14,7 @@ import (
 	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/jobs"
+	"github.com/nayanjaiswal1/kit/netguard"
 )
 
 const (
@@ -22,6 +23,7 @@ const (
 	pushTTLSeconds   = 24 * 60 * 60
 	pushJobTimeoutMS = 30000
 	maxPushErrorLen  = 300
+	pushTimeout      = 15 * time.Second
 )
 
 type pushJobPayload struct {
@@ -51,8 +53,14 @@ func NewPushSender(pool *pgxpool.Pool, publicKey, privateKey, subject string) *P
 	return &PushSender{
 		repo: NewRepo(pool), publicKey: publicKey, privateKey: privateKey,
 		subscriber: strings.TrimPrefix(subject, "mailto:"),
-		client:     &http.Client{Timeout: 15 * time.Second},
+		client:     newPushClient(),
 	}
+}
+
+func newPushClient() *http.Client {
+	client := netguard.NewHTTPClient(pushTimeout)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
 }
 
 type pushOutcome int

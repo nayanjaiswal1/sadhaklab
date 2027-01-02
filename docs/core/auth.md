@@ -125,8 +125,17 @@ Sign-in, sessions, tokens, passkeys, two-factor login, account security and priv
 
 ### Step-up (`VerifyStepUp`)
 
-Sensitive actions (passkeys, MFA setup, data export, account deletion) ask for the password if there is one, plus a code
-if MFA is on. They share the MFA limits.
+Sensitive actions (adding a passkey, MFA setup, data export, account deletion) ask for a proof that depends on the account.
+`GET /api/auth/step-up` tells the page which one; `components/settings/step-up-dialog.tsx` asks for it.
+
+| Account has | Proof |
+|---|---|
+| password and/or MFA | the password if there is one, plus a code if MFA is on |
+| neither, verified email | a 6-digit code from `POST /api/auth/step-up/code`: 15 minutes, 5 attempts, works once |
+| neither, no usable email | the session must have started less than 10 minutes ago, so sign out and in again |
+
+They share the MFA limits. A refusal is 403; `step_up_code_required` and `step_up_sign_in_required` are the codes a client
+can act on.
 
 ### Security events (`auth_events`)
 

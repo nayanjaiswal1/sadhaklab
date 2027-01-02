@@ -65,7 +65,11 @@ Paths sharing a `Bucket` share one budget, so varying a token in the path does n
 
 ## role.go
 
+### `func LookupOrgRole`
+Use it where "not a member" allows something: it returns a database error instead of hiding it.
+
 ### `func LiveOrgRole`
+False on a database error too, so use it only where false means "deny".
 Never trust the JWT `org_role` claim (it outlives a demotion). Authorization is permission-code based
 (`authz.RequirePermission`); the label is only for membership, ownership and `OrgRoleRank` grant ceilings.
 

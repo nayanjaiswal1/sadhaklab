@@ -182,3 +182,38 @@ func TestAttach_RejectsLabImageTheOrgDisallows(t *testing.T) {
 	_, err := svc.Attach(ctx, f.orgID, f.userID, AttachReq{SectionID: f.sectionID, Kind: KindLab, ItemID: f.labID})
 	require.ErrorIs(t, err, labs.ErrImageNotAllowed)
 }
+
+func TestList_DebugAndCatalogFilters(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	f := seedLibraryFixture(t, ctx, pool)
+	repo := NewRepo(pool)
+
+	var debugID string
+	require.NoError(t, pool.QueryRow(ctx,
+		`INSERT INTO lab_definitions (org_id, title, lab_type, environment, is_published, created_by, library_visibility, scope, published_version_id)
+		 SELECT org_id, 'Broken API', 'debug', environment, true, created_by, 'org', 'standalone', published_version_id
+		   FROM lab_definitions WHERE id = $1 RETURNING id`, f.labID).Scan(&debugID))
+	_, err := pool.Exec(ctx, `INSERT INTO lab_catalog_meta (lab_id, stack, category, difficulty) VALUES ($1, 'django', 'api', 'beginner')`, debugID)
+	require.NoError(t, err)
+
+	for name, tc := range map[string]struct {
+		filter ListFilter
+		want   []string
+	}{
+		"labs include debug labs": {ListFilter{Kinds: []string{"lab"}}, []string{debugID, f.labID}},
+		"debug only":              {ListFilter{Kinds: []string{"debug"}}, []string{debugID}},
+		"all catalog filters":     {ListFilter{Stack: "django", Category: "api", Difficulty: "beginner"}, []string{debugID}},
+		"other stack":             {ListFilter{Stack: "node"}, nil},
+		"other category":          {ListFilter{Category: "db"}, nil},
+		"other difficulty":        {ListFilter{Difficulty: "expert"}, nil},
+	} {
+		page, err := repo.List(ctx, f.orgID, tc.filter)
+		require.NoError(t, err, name)
+		var ids []string
+		for _, it := range page.Items {
+			ids = append(ids, it.ID)
+		}
+		require.ElementsMatch(t, tc.want, ids, name)
+	}
+}

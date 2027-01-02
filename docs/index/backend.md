@@ -213,6 +213,8 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `GET /api/auth/sso/{slug}/callback` → `authHandler.HandleSSOCallback` · `backend/internal/api/router.go`
 - `GET /api/auth/sso/{slug}/login` → `authHandler.HandleSSOLogin` · `backend/internal/api/router.go`
 - `GET /api/auth/sso/{slug}/metadata` → `authHandler.HandleSAMLMetadata` · `backend/internal/api/router.go`
+- `GET /api/auth/step-up` → `authHandler.HandleStepUpFactors` · `backend/internal/api/router.go`
+- `POST /api/auth/step-up/code` → `authHandler.HandleStepUpCode` · `backend/internal/api/router.go`
 - `POST /api/auth/verify-email` → `authHandler.HandleVerifyEmail` · `backend/internal/api/router.go`
 - `GET /api/auth/view-as/history` → `rt.history` · `backend/internal/impersonation/impersonationapi/routes.go`
 - `GET /api/auth/webauthn/credentials` → `authHandler.HandleWebAuthnCredentialsList` · `backend/internal/api/router.go`
@@ -1285,7 +1287,7 @@ Tables: auth_tokens, device_accounts, group_invitations, jobs, legal_acceptances
 
 - `accounts.go`: HandleAccountsList, HandleDeviceAccounts, HandleAccountSwitch, HandleAccountRemove, HandleAccountsSignOutAll
 - `context.go`: GetClaims, RequireClaims, SetClaims
-- `email.go`: SendVerification, SendPasswordReset, SendCalendarInvite, DuplicateRegistrationMessage, PasskeyCloneAlertMessage, SessionEvictedMessage, SendSecurityNotice
+- `email.go`: SendVerification, StepUpCodeMessage, SendPasswordReset, SendCalendarInvite, DuplicateRegistrationMessage, PasskeyCloneAlertMessage, SessionEvictedMessage, SendSecurityNotice
 - `handler.go`: Handler, IsValidEmail, NewHandler, HandleRegister, HandleLogin, HandleRefresh, HandleLogout, HandleLogoutAll, HandleVerifyEmail, HandleResendVerification, HandleForgotPassword, HandleResetPassword, HandleMe, HandleCSRFToken, SetAccessCookie
 - `jwt.go`: Claims, ViewAs, CreateAccessToken, ParseToken
 - `mfa.go`: HandleMFAVerify, HandleMFAEnrollBegin, HandleMFAEnrollFinish, HandleMFAStatus, HandleMFASetup, HandleMFAEnable, HandleMFADisable, HandleMFARecoveryRegenerate
@@ -1296,7 +1298,7 @@ Tables: auth_tokens, device_accounts, group_invitations, jobs, legal_acceptances
 - `social.go`: HandleOAuthRedirect, HandleOAuthCallback, HandleSocialExchange
 - `sso.go`: Error, SSOProviderKey, HandleSSOAvailable, HandleSSOStart, HandleSSOLogin, HandleSSOCallback
 - `sso_saml.go`: Consume, HandleSAMLMetadata, HandleSAMLACS
-- `stepup.go`: StepUp, VerifyStepUp
+- `stepup.go`: StepUp, VerifyStepUp, HandleStepUpFactors, HandleStepUpCode
 - `verification.go`: Execer, QueueVerificationEmail
 - `verifycode.go`
 - `webauthn.go`: WebAuthnID, WebAuthnName, WebAuthnDisplayName, WebAuthnCredentials, HandleWebAuthnRegisterBegin, HandleWebAuthnRegisterFinish, HandleWebAuthnCredentialsList, HandleWebAuthnCredentialRename, HandleWebAuthnCredentialDelete, HandleWebAuthnLoginBegin, HandleWebAuthnLoginFinish
@@ -1683,7 +1685,7 @@ Tables: auth_tokens, gitlab_commit_files, gitlab_commits, gitlab_connections, gi
 - `repo_dashboard.go`: GetTeamContributions, GetAssignmentLeaderboard, GetAssignmentBurndown, GetAssignmentDashboard, GetTeamMembersByAssignment, GetTeamActivityByAssignment, GetMyProject
 - `repo_design.go`: CreateDesignProposal, GetDesignProposal, ListDesignProposals, ListAllDesignProposalsForCheckpoint, VoteForProposal, RemoveVote, AcceptDesignProposal, DeleteDesignProposal
 - `repo_report.go`: CreateOriginalityReport, GetOriginalityReportByID, ListOriginalityReports, SetOriginalityReportStatus, CompleteOriginalityReport, DeleteOriginalityMatches, InsertOriginalityMatches, ListOriginalityMatches
-- `repo_team.go`: AssignmentScope, CreateAssignment, GetAssignment, GetAssignmentByID, ListAssignments, UpdateAssignment, DeleteAssignment, SetAssignmentStatus, SetAssignmentTemplateID, SetAssignmentInstallation, SetAssignmentGroup, CreateTeam, GetTeam, GetTeamByID, ListTeams, ListTeamsNeedingSync, ListTeamsByGitlabProjectID, GetTeamByOrgGitlabProjectID, SetTeamHookID, ListTeamsNeedingPoll, DeleteTeam, SetTeamProvisionStatus, SetTeamForkResult, UpdateTeamPagesURL, MarkTeamReady, AddTeamMember, GetTeamMember, ListTeamMembers, ListMembersNeedingSync, ListMembersRemoving, MarkMemberRemoving, UpdateMemberSyncResult, DeleteTeamMember, CreateTeamWithMembers, CreateTeamWithMembersTx
+- `repo_team.go`: AssignmentScope, CreateAssignment, GetAssignment, GetAssignmentByID, ListAssignments, UpdateAssignment, DeleteAssignment, SetAssignmentStatus, SetAssignmentTemplateID, SetAssignmentInstallation, SetAssignmentGroup, CreateTeam, GetTeam, GetTeamByID, ListTeams, ListTeamsNeedingSync, ListTeamsByGitlabProjectID, GetTeamByOrgGitlabProjectID, SetTeamHookID, ListTeamsNeedingPoll, DeleteTeam, SetTeamProvisionStatus, SetTeamForkResult, UpdateTeamPagesURL, MarkTeamReady, AddTeamMember, GetTeamMember, ListTeamMembers, ListMembersNeedingSync, ListMembersToRevoke, MarkMemberRemoving, UpdateMemberSyncResult, MarkMemberSynced, RecordRevokeError, FinishRevoke, DeleteTeamMember, CreateTeamWithMembers, CreateTeamWithMembersTx
 - `routes.go`: New, Service, RegisterRoutes, RegisterPublicRoutes
 - `service.go`: Service, GitlabRefInfo, WorkItemLinker, SetWorkItemLinker, ClientForOrg, NewService, GetStatus, InstallationExists, ListInstallations, SetDefaultInstallation, GetOrgConfig, SetOrgConfig, VerifyInstallation, DeleteInstallation, Disconnect
 - `service_ai_review.go`: ReviewMergeRequest
@@ -1701,6 +1703,12 @@ Tables: auth_tokens, gitlab_commit_files, gitlab_commits, gitlab_connections, gi
 - `service_template.go`: RequestTemplateSync, RunTemplateSync
 - `service_webhook.go`: HandleWebhook, IngestEvent, FetchPendingCommitStats
 - `service_workspace_provision.go`: WorkspaceTeamMember, ProvisionWorkspaceProject, GetTeam, ResolveGitlabUserID, GrantWorkspaceAccess, RevokeWorkspaceAccess
+
+### gitlabaccess
+
+Tables: gitlab_connections, jobs, org_members, project_team_members, project_teams, users
+
+- `gitlabaccess.go`: State, ForStatus, SyncTx, SyncAllTx
 
 ### groups
 
@@ -2020,7 +2028,7 @@ Tables: legal_acceptances
 
 ### library
 
-Tables: assessments, audit_logs, course_modules, courses, lab_definitions
+Tables: assessments, audit_logs, course_modules, courses, lab_catalog_meta, lab_definitions
 
 - `errors.go`
 - `handler.go`: Handler, NewHandler, WriteError, HandleList, HandlePreview, HandleTry, HandleAttach
@@ -2126,7 +2134,7 @@ Tables: idempotency_keys, org_members, organizations, users
 - `org.go`: OrgCtx, GetOrgCtx, OrgCtxOr403, RequireOrgMember, RequireActiveOrg
 - `orgsecurity.go`: RequireOrgSecurity
 - `ratelimit.go`: PathLimit, RateLimit, RateLimitPaths, WithoutUserRateLimit, RateLimitUser
-- `role.go`: LiveOrgRole, IsPlatformSuperAdmin, IsPlatformStaff, RequirePlatformStaff, RequirePlatformRole
+- `role.go`: LookupOrgRole, LiveOrgRole, IsPlatformSuperAdmin, IsPlatformStaff, RequirePlatformStaff, RequirePlatformRole
 - `trustedip.go`: TrustedClientIPHeader
 
 ### mistakes
@@ -2685,7 +2693,7 @@ Tables: audit_logs, brief_approvals, calendar_events, comments, content_versions
 - `repo_ai_cache.go`: GetAICache, SetAICache, SetAICacheForce
 - `repo_assignees.go`: LeavingItemAssignment, ListAssigneesByItem, ListAssigneesForItems, InsertAssignee, DeleteAssignee, ListOpenAssignmentsForUser, IsApprovedTrackMember
 - `repo_brief.go`: UpsertBriefApproval, ListBriefApprovals, IsBriefAgreed, SetBriefWikiPageID, SetBriefStatus
-- `repo_comments.go`: ListComments, InsertComment
+- `repo_comments.go`: ListComments, CommentOnSubject, InsertComment
 - `repo_dashboard.go`: ProjectItemTotals, ListBlockedItems, ListOverdueItems, ListStaleReviewItems, ListOpenS1S2Bugs, ListStuckOnboardingPeople, ListInactiveMembers, ListLeaderlessTracks, Burndown, WeeklyDoneThroughput, LeadTimeHours, BlockedHoursTotal, ListDoneItemTitles, BugsBySeverity, BugInflowVsFix, ReopenStats, EscapedBugsCount, GitlabQualitySignals, PersonMetricsRows, PlanTreeRows, TrackMetricsRows
 - `repo_digest.go`: ListActiveProjectIDs, InsertDigestIfAbsent, PreviousDigestHealth
 - `repo_events.go`: InsertItemEvent, ListItemEvents, CountItemEvents, CountCommentsByItem, ListRecentEventsForItems, GetUserName

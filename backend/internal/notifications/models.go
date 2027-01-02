@@ -3,8 +3,12 @@ package notifications
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
+	"strings"
 	"time"
+
+	"github.com/nayanjaiswal1/kit/netguard"
 )
 
 const (
@@ -83,9 +87,24 @@ func validEndpoint(endpoint string) error {
 	return nil
 }
 
+func publicHost(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if ip := net.ParseIP(host); ip != nil {
+		return !netguard.IsDenylisted(ip)
+	}
+	return strings.Contains(host, ".")
+}
+
 func (in PushSubscriptionInput) Validate() error {
 	if err := validEndpoint(in.Endpoint); err != nil {
 		return err
+	}
+	if !publicHost(in.Endpoint) {
+		return fmt.Errorf("endpoint must be a public push service: %w", ErrInvalidSubscription)
 	}
 	if in.Keys.P256dh == "" || len(in.Keys.P256dh) > 200 || in.Keys.Auth == "" || len(in.Keys.Auth) > 100 {
 		return fmt.Errorf("keys.p256dh and keys.auth are required: %w", ErrInvalidSubscription)

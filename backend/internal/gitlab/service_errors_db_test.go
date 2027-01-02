@@ -3,6 +3,9 @@ package gitlab
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -135,5 +138,54 @@ func TestRecordMemberSyncResult_PersistsFailure(t *testing.T) {
 	}
 	if got.SyncError == nil || *got.SyncError != cause {
 		t.Fatalf("sync error = %v, want %q", got.SyncError, cause)
+	}
+}
+
+func TestSyncTeamMembers_FailedRevokeStaysQueued(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	repo := NewRepo(pool)
+	svc := &Service{repo: repo}
+
+	orgID, userID := seedTeamTestOrg(t, pool), seedTeamTestUser(t, pool)
+	var teamID string
+	if err := pool.QueryRow(ctx, `
+		WITH a AS (INSERT INTO project_assignments (org_id, title, slug, created_by) VALUES ($1, 'P', 'revoke-p', $2) RETURNING id),
+		     t AS (INSERT INTO project_teams (org_id, assignment_id, name, slug, gitlab_project_id) SELECT $1, id, 'T', 't', 505 FROM a RETURNING id, assignment_id)
+		INSERT INTO project_team_members (team_id, user_id, assignment_id, gitlab_access_level, sync_status, gitlab_user_id)
+		SELECT id, $2, assignment_id, 30, 'removing', 77 FROM t RETURNING team_id`, orgID, userID).Scan(&teamID); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	team, err := repo.GetTeam(ctx, orgID, teamID)
+	if err != nil {
+		t.Fatalf("get team: %v", err)
+	}
+
+	status := http.StatusForbidden
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		w.WriteHeader(status)
+	}))
+	defer srv.Close()
+	client := &Client{baseURL: srv.URL, http: srv.Client()}
+
+	if err := svc.syncTeamMembers(ctx, client, team); err == nil {
+		t.Fatal("a failed revoke must fail the job so it is retried")
+	}
+	m, err := repo.GetTeamMember(ctx, teamID, userID)
+	if err != nil || m.SyncStatus != SyncStatusRemoving || m.SyncError == nil {
+		t.Fatalf("after failure = %+v, %v; want removing with an error", m, err)
+	}
+
+	status = http.StatusNoContent
+	if err := svc.syncTeamMembers(ctx, client, team); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if _, err := repo.GetTeamMember(ctx, teamID, userID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("after the revoke: err=%v, want ErrNotFound", err)
+	}
+	if len(calls) != 2 || calls[0] != calls[1] || !strings.HasPrefix(calls[0], "DELETE ") || !strings.HasSuffix(calls[0], "/projects/505/members/77") {
+		t.Fatalf("gitlab calls = %v, want the same DELETE twice", calls)
 	}
 }

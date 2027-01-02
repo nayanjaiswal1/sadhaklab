@@ -61,11 +61,11 @@ func (s *Service) GetPostDetail(ctx context.Context, userID, postID string) (Pos
 		commentIDs[i] = c.ID
 	}
 
-	qnaScores, qnaMine, err := s.repo.VoteScores(ctx, "qna", qnaIDs, userID)
+	qnaScores, qnaMine, err := s.repo.VoteScores(ctx, voteTargets["qna"], qnaIDs, userID)
 	if err != nil {
 		return PostDetail{}, fmt.Errorf("interviewexp.GetPostDetail: %w", err)
 	}
-	commentScores, commentMine, err := s.repo.VoteScores(ctx, "comment", commentIDs, userID)
+	commentScores, commentMine, err := s.repo.VoteScores(ctx, voteTargets["comment"], commentIDs, userID)
 	if err != nil {
 		return PostDetail{}, fmt.Errorf("interviewexp.GetPostDetail: %w", err)
 	}
@@ -239,6 +239,8 @@ func (s *Service) DeleteComment(ctx context.Context, userID string, moderator bo
 	return s.repo.DeleteComment(ctx, id)
 }
 
+var voteTargets = map[string]string{"qna": "interview_exp_qna", "comment": "interview_exp_comment"}
+
 func (s *Service) Vote(ctx context.Context, userID string, req VoteRequest) error {
 	if req.Value < -1 || req.Value > 1 {
 		return ErrValidation
@@ -255,7 +257,7 @@ func (s *Service) Vote(ctx context.Context, userID string, req VoteRequest) erro
 	default:
 		return ErrValidation
 	}
-	return s.repo.Vote(ctx, userID, req.TargetType, req.TargetID, req.Value)
+	return s.repo.Vote(ctx, userID, voteTargets[req.TargetType], req.TargetID, req.Value)
 }
 
 var validFaqStatuses = map[string]struct{}{"todo": {}, "done": {}, "revisit": {}}

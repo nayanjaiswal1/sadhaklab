@@ -6,6 +6,7 @@ import { beginMfaSetupAction, enableMfaAction } from "@/app/(app)/settings/secur
 import { MfaRecoveryRegenerate } from "@/components/settings/mfa-recovery-regenerate";
 import { MfaDisableForm } from "@/components/settings/mfa-disable-form";
 import { MfaEnrollment } from "@/components/shared/mfa-enrollment";
+import type { StepUpFactors } from "@/lib/auth/step-up";
 import { useI18n } from "@/lib/i18n/context";
 
 export interface MfaStatus {
@@ -15,10 +16,11 @@ export interface MfaStatus {
 }
 
 interface MfaCardProps {
+  factors: StepUpFactors;
   status: MfaStatus;
 }
 
-export function MfaCard({ status }: MfaCardProps) {
+export function MfaCard({ factors, status }: MfaCardProps) {
   const { t, plural } = useI18n();
   const router = useRouter();
   const refresh = () => router.refresh();
@@ -48,6 +50,7 @@ export function MfaCard({ status }: MfaCardProps) {
           begin={beginMfaSetupAction}
           continueLabel={t("Done")}
           finish={enableMfaAction}
+          stepUpFactors={factors}
           startLabel={t("Set up two-factor authentication")}
           onComplete={refresh}
         />

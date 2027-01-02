@@ -21,18 +21,12 @@ import {
   type CoursePickerOption,
   type SectionPickerOption,
 } from "@/lib/library/actions";
-import type { LibraryItem, LibraryItemPage, LibraryKind } from "@/lib/library/types";
+import { LIBRARY_KIND_FILTERS, type LibraryItem, type LibraryItemPage, type LibraryKindFilter } from "@/lib/library/types";
 import ROUTES from "@/lib/routes";
 import { LAST_OPENED_ROW, scrollIfLastOpened, setLastOpened, useLastOpenedId } from "@/lib/paths/last-opened";
 import { LAST_OPENED_SCOPE } from "@/lib/paths/last-opened-scope";
 
 const DEBOUNCE_MS = 300;
-const KIND_FILTERS: { label: string; value: LibraryKind | "all" }[] = [
-  { label: "All", value: "all" },
-  { label: "Labs", value: "lab" },
-  { label: "Quizzes", value: "quiz" },
-  { label: "Notes", value: "notes" },
-];
 
 interface AddFlow {
   courses: CoursePickerOption[];
@@ -55,7 +49,7 @@ interface LibraryBrowserProps {
 const itemKey = (item: LibraryItem) => `${item.kind}-${item.id}`;
 
 export function LibraryBrowser({ initialPage }: LibraryBrowserProps) {
-  const [list, setList] = useState<{ query: string; kind: LibraryKind | "all"; items: LibraryItem[] }>({
+  const [list, setList] = useState<{ query: string; kind: LibraryKindFilter; items: LibraryItem[] }>({
     query: "", kind: "all", items: initialPage.items,
   });
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -65,7 +59,7 @@ export function LibraryBrowser({ initialPage }: LibraryBrowserProps) {
   const [isWorking, startWork] = useTransition();
   const [query] = useQueryState("q", { defaultValue: "" });
 
-  function runSearch(query: string, kind: LibraryKind | "all") {
+  function runSearch(query: string, kind: LibraryKindFilter) {
     startSearch(async () => {
       const result = await listLibraryItemsAction({ q: query.trim() || undefined, types: kind === "all" ? undefined : [kind] });
       setList((prev) => ({ ...prev, items: result.ok ? (result.data?.items ?? []) : [] }));
@@ -82,7 +76,7 @@ export function LibraryBrowser({ initialPage }: LibraryBrowserProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runSearch is recreated each render
   }, [query]);
 
-  function handleKindChange(kind: LibraryKind | "all") {
+  function handleKindChange(kind: LibraryKindFilter) {
     setList((prev) => ({ ...prev, kind }));
     runSearch(list.query, kind);
   }
@@ -149,7 +143,7 @@ export function LibraryBrowser({ initialPage }: LibraryBrowserProps) {
     <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap gap-1.5" role="tablist">
-          {KIND_FILTERS.map((f) => (
+          {LIBRARY_KIND_FILTERS.map((f) => (
             <Button aria-selected={list.kind === f.value}
               className={cn(
                 "touch-target rounded-full border px-3 py-1 text-xs font-medium transition-colors",

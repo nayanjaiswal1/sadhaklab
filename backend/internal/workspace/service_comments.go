@@ -33,6 +33,15 @@ func (s *Service) createComment(ctx context.Context, subjectType, subjectID, aut
 	if len(content) < CommentMinLen || len(content) > CommentMaxLen {
 		return nil, fmt.Errorf("%w: content must be %d-%d characters", ErrInvalidInput, CommentMinLen, CommentMaxLen)
 	}
+	if req.ParentID != nil {
+		ok, err := s.repo.CommentOnSubject(ctx, s.pool, subjectType, subjectID, *req.ParentID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, fmt.Errorf("%w: parent_id must be a comment on the same item", ErrInvalidInput)
+		}
+	}
 	return s.repo.InsertComment(ctx, s.pool, subjectType, subjectID, authorID, content, req.ParentID)
 }
 

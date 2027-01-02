@@ -140,3 +140,52 @@ func TestWiki_SearchRespectsSpaceList(t *testing.T) {
 		t.Fatalf("Search with readable space = %d err=%v, want 1", len(got), err)
 	}
 }
+
+func TestWiki_CommentTenantIsolation(t *testing.T) {
+	pool := testdb.New(t)
+	repo := NewRepo(pool)
+	s := NewService(repo, nil)
+	ctx := context.Background()
+	acc := Access{Manage: true, Moderate: true}
+
+	var orgA, orgB, userID string
+	for slug, dst := range map[string]*string{"cmt-a": &orgA, "cmt-b": &orgB} {
+		if err := pool.QueryRow(ctx, `INSERT INTO organizations (slug, name) VALUES ($1, $1) RETURNING id`, slug).Scan(dst); err != nil {
+			t.Fatalf("seed org %s: %v", slug, err)
+		}
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, name) VALUES ('cmt@`+testdomain.Domain+`', 'Cmt') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	space, err := repo.CreateSpace(ctx, orgA, "Space", "space", nil, nil, nil, "members", userID)
+	if err != nil {
+		t.Fatalf("create space: %v", err)
+	}
+	var pages [2]Page
+	for i, slug := range []string{"one", "two"} {
+		if pages[i], err = repo.CreatePage(ctx, space.ID, slug, slug, nil, nil, json.RawMessage(`{}`), "", userID); err != nil {
+			t.Fatalf("create page: %v", err)
+		}
+	}
+	comment, err := s.CreateComment(ctx, orgA, userID, acc, pages[0].ID, CreateCommentRequest{Content: "original"})
+	if err != nil {
+		t.Fatalf("create comment: %v", err)
+	}
+
+	if err := s.DeleteComment(ctx, orgB, userID, acc, comment.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("DeleteComment org B: err=%v, want ErrNotFound", err)
+	}
+	if _, err := s.UpdateComment(ctx, orgB, userID, acc, comment.ID, "hijacked"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("UpdateComment org B: err=%v, want ErrNotFound", err)
+	}
+	reply := CreateCommentRequest{Content: "reply", ParentID: &comment.ID}
+	if _, err := s.CreateComment(ctx, orgA, userID, acc, pages[1].ID, reply); !errors.Is(err, ErrValidation) {
+		t.Fatalf("reply to a comment of another page: err=%v, want ErrValidation", err)
+	}
+	if _, err := s.CreateComment(ctx, orgA, userID, acc, pages[0].ID, reply); err != nil {
+		t.Fatalf("reply on the same page: %v", err)
+	}
+	if err := s.DeleteComment(ctx, orgA, userID, acc, comment.ID); err != nil {
+		t.Fatalf("DeleteComment org A: %v", err)
+	}
+}

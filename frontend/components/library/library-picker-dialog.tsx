@@ -24,16 +24,10 @@ import {
   previewLibraryItemAction,
   tryLibraryItemAction,
 } from "@/lib/library/actions";
-import type { LibraryItem, LibraryKind } from "@/lib/library/types";
+import { LIBRARY_KIND_FILTERS, type LibraryItem, type LibraryKindFilter } from "@/lib/library/types";
 import ROUTES from "@/lib/routes";
 
 const DEBOUNCE_MS = 300;
-const KIND_FILTERS: { label: string; value: LibraryKind | "all" }[] = [
-  { label: "All", value: "all" },
-  { label: "Labs", value: "lab" },
-  { label: "Quizzes", value: "quiz" },
-  { label: "Notes", value: "notes" },
-];
 
 interface LibraryPickerDialogProps {
   sectionId: string;
@@ -44,7 +38,7 @@ interface LibraryPickerDialogProps {
 
 interface ListState {
   query: string;
-  kind: LibraryKind | "all";
+  kind: LibraryKindFilter;
   items: LibraryItem[];
 }
 
@@ -63,7 +57,7 @@ export function LibraryPickerDialog({ sectionId, open, onOpenChange, onAdded }: 
   const [isWorking, startWork] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function runSearch(query: string, kind: LibraryKind | "all") {
+  function runSearch(query: string, kind: LibraryKindFilter) {
     startSearch(async () => {
       const result = await listLibraryItemsAction({
         q: query.trim() || undefined,
@@ -84,7 +78,7 @@ export function LibraryPickerDialog({ sectionId, open, onOpenChange, onAdded }: 
     debounceRef.current = setTimeout(() => runSearch(query, list.kind), DEBOUNCE_MS);
   }
 
-  function handleKindChange(kind: LibraryKind | "all") {
+  function handleKindChange(kind: LibraryKindFilter) {
     setList((prev) => ({ ...prev, kind }));
     runSearch(list.query, kind);
   }
@@ -153,7 +147,7 @@ export function LibraryPickerDialog({ sectionId, open, onOpenChange, onAdded }: 
                 />
               </div>
               <div className="flex flex-wrap gap-1.5" role="tablist">
-                {KIND_FILTERS.map((f) => (
+                {LIBRARY_KIND_FILTERS.map((f) => (
                   <Button aria-selected={list.kind === f.value}
                     className={cn(
                       "touch-target rounded-full border px-3 py-1 text-xs font-medium transition-colors",

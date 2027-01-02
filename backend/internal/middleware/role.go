@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -39,25 +40,31 @@ const (
 
 var PlatformStaff = []string{PlatformRoleAdmin, PlatformRoleSuperAdmin}
 
-func LiveOrgRole(ctx context.Context, pool *pgxpool.Pool, userID, orgID string) (string, bool) {
+func LookupOrgRole(ctx context.Context, pool *pgxpool.Pool, userID, orgID string) (role string, active bool, err error) {
 	if orgID == "" {
-		return "", false
+		return "", false, nil
 	}
-
-	var role string
-	err := pool.QueryRow(ctx,
+	err = pool.QueryRow(ctx,
 		`SELECT role FROM org_members
 		 WHERE org_id = $1 AND user_id = $2 AND status = 'active'`,
 		orgID, userID,
 	).Scan(&role)
-	if err != nil {
-		if !errors.Is(err, pgx.ErrNoRows) {
-			slog.ErrorContext(ctx, "LiveOrgRole: db query failed",
-				"org_id", orgID, "user_id", userID, "err", err)
-		}
-		return "", false
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
 	}
-	return role, true
+	if err != nil {
+		return "", false, fmt.Errorf("middleware: look up org role: %w", err)
+	}
+	return role, true, nil
+}
+
+func LiveOrgRole(ctx context.Context, pool *pgxpool.Pool, userID, orgID string) (string, bool) {
+	role, active, err := LookupOrgRole(ctx, pool, userID, orgID)
+	if err != nil {
+		slog.ErrorContext(ctx, "LiveOrgRole: db query failed",
+			"org_id", orgID, "user_id", userID, "err", err)
+	}
+	return role, active
 }
 
 func IsPlatformSuperAdmin(ctx context.Context, pool *pgxpool.Pool, userID string) bool {

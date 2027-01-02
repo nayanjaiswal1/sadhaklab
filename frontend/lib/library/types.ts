@@ -1,5 +1,15 @@
 export type LibraryKind = "lab" | "quiz" | "notes";
 
+export type LibraryKindFilter = LibraryKind | "debug" | "all";
+
+export const LIBRARY_KIND_FILTERS: { label: string; value: LibraryKindFilter }[] = [
+  { label: "All", value: "all" },
+  { label: "Labs", value: "lab" },
+  { label: "Debug labs", value: "debug" },
+  { label: "Quizzes", value: "quiz" },
+  { label: "Notes", value: "notes" },
+];
+
 export interface LibraryItem {
   kind: LibraryKind;
   id: string;
@@ -16,7 +26,7 @@ export interface LibraryItemPage {
 }
 
 export interface LibraryListFilter {
-  types?: LibraryKind[];
+  types?: Exclude<LibraryKindFilter, "all">[];
   q?: string;
   cursor?: string;
 }

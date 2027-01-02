@@ -14,6 +14,7 @@ shared records), so a new table is erased by default. Rows are anonymised becaus
 ### `Repo.AnonymizeAndDeletePII`
 One transaction: delete, anonymise (never hard-delete: `ON DELETE RESTRICT` references), deactivate, revoke
 sessions. Capture blobs are deleted before commit so a storage failure rolls back and can be retried.
+GitLab access is queued for revocation before the connections are deleted.
 Read the old email first (`project_interests` is keyed by it). Order matters: changing the email locks the user row
 against a refresh's new token, so an in-flight refresh must finish first.
 

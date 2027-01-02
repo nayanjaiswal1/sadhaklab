@@ -410,8 +410,8 @@ Every ignored path holds fake secrets on purpose:
 
 ## scripts/backup-db.sh
 - Runs before every rollout. A safety net on the same machine, not disaster recovery (docs/ops/rebuild-from-scratch.md).
-- Restore: `gunzip -c <file> | kubectl -n mindforge exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`.
-  An encrypted `.age` file (`BACKUP_AGE_RECIPIENT`) first goes through `age -d -i <identity> <file>`.
+- Restore with `scripts/restore-k8s.sh`. The dump has no `--clean`, so it only loads into an empty database; the restore
+  script uses a new one, which also keeps every older dump usable.
 - Compressed inside the pod and tried three times: `kubectl exec` streams are often reset. A gzip that ends in pg_dump's
   completion line counts as whole even when the exec reported an error.
 - The first deploy has no `backup_runs` table yet: the dump counts, only the record is skipped.
@@ -621,6 +621,15 @@ Every ignored path holds fake secrets on purpose:
 ## scripts/restore-drill.sh, restore-drill-k8s.sh
 - Argument: a backup or dump (default newest). `BACKUP_AGE_IDENTITY` is needed for encrypted ones. Production data is only compared, never changed.
 - Accounts on the backup's ledger must be erased in the dump, because the ledger is taken first.
+
+## scripts/restore-k8s.sh
+- Loads the dump into a new database beside the live one and swaps the names, instead of `--clean` on the live one: a bad
+  dump is found while the site still runs, and the earlier data stays as `<db>_before_<time>` until it is dropped by hand.
+- The closing `SELECT 'loaded'` proves the stream arrived whole; a reset `kubectl exec` stream would otherwise commit a part.
+- No flag skips the typed confirmation, on purpose.
+- The safety dump is taken after the app stops, so it holds the last writes. `BACKUP_KEEP` is raised so that dump cannot
+  push out the one being restored.
+- The backend starts before the frontend, so erased accounts are gone again before the site is back.
 
 ## scripts/restore-prod.sh
 - Destructive: overwrites Postgres, storage and Caddy TLS state. Arguments: `latest` or a backup name, and `--yes`.

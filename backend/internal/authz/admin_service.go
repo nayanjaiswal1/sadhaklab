@@ -29,7 +29,11 @@ func (s *AdminService) requireOwnerForAdminGrant(ctx context.Context, actorID, t
 	if !ownerOnly {
 		return nil
 	}
-	if role, ok := middleware.LiveOrgRole(ctx, s.adminRepo.pool, actorID, tenantID); !ok || role != middleware.RoleOwner {
+	role, ok, err := middleware.LookupOrgRole(ctx, s.adminRepo.pool, actorID, tenantID)
+	if err != nil {
+		return fmt.Errorf("admin svc: load actor role: %w", err)
+	}
+	if !ok || role != middleware.RoleOwner {
 		return ErrOwnerOnly
 	}
 	return nil
@@ -47,14 +51,20 @@ func (s *AdminService) requireNotOwnerRole(ctx context.Context, roleID string) e
 }
 
 func (s *AdminService) requireOutranks(ctx context.Context, actorID, tenantID, targetUserID string) error {
-	actorRole, ok := middleware.LiveOrgRole(ctx, s.adminRepo.pool, actorID, tenantID)
+	actorRole, ok, err := middleware.LookupOrgRole(ctx, s.adminRepo.pool, actorID, tenantID)
+	if err != nil {
+		return fmt.Errorf("admin svc: load actor role: %w", err)
+	}
 	if !ok {
 		return fmt.Errorf("%w: actor is not an active member of this organization", ErrOutranked)
 	}
 	if actorID == targetUserID || actorRole == middleware.RoleOwner {
 		return nil
 	}
-	targetRole, ok := middleware.LiveOrgRole(ctx, s.adminRepo.pool, targetUserID, tenantID)
+	targetRole, ok, err := middleware.LookupOrgRole(ctx, s.adminRepo.pool, targetUserID, tenantID)
+	if err != nil {
+		return fmt.Errorf("admin svc: load target role: %w", err)
+	}
 	if !ok {
 		return nil
 	}
@@ -450,7 +460,10 @@ func (s *AdminService) requireNotLastOwnerAdmin(ctx context.Context, tenantID, t
 	if role == nil || !role.IsSystem || role.Name != tenantAdminRole {
 		return nil
 	}
-	targetRole, ok := middleware.LiveOrgRole(ctx, s.adminRepo.pool, targetUserID, tenantID)
+	targetRole, ok, err := middleware.LookupOrgRole(ctx, s.adminRepo.pool, targetUserID, tenantID)
+	if err != nil {
+		return fmt.Errorf("admin svc: load target role: %w", err)
+	}
 	if !ok || targetRole != middleware.RoleOwner {
 		return nil
 	}
