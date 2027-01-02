@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.13.0](https://github.com/nayanjaiswal1/sadhaklab/compare/v0.12.0...v0.13.0) (2027-01-02)
+
+
+### Features
+
+* **app:** fix the owner pages, add Hindi to them and let users choose region and time ([#6](https://github.com/nayanjaiswal1/sadhaklab/issues/6)) ([5242e37](https://github.com/nayanjaiswal1/sadhaklab/commit/5242e375417851c2c93d7dfe07f67a66e005a1a1))
+
+
+### Bug Fixes
+
+* **app:** limit how long page reads may hang and refresh the browser tests ([#7](https://github.com/nayanjaiswal1/sadhaklab/issues/7)) ([b06a9bb](https://github.com/nayanjaiswal1/sadhaklab/commit/b06a9bbc564f3802cbfc07b3f67202d1ad49c872))
+* **app:** open settings links at their section and finish the Hindi calendar and audit logs ([#9](https://github.com/nayanjaiswal1/sadhaklab/issues/9)) ([ab3fbd9](https://github.com/nayanjaiswal1/sadhaklab/commit/ab3fbd9c2f2af0b2e39f48ea915ea3b423b993ef))
+* **app:** turn off language switching for now ([#11](https://github.com/nayanjaiswal1/sadhaklab/issues/11)) ([3d5d922](https://github.com/nayanjaiswal1/sadhaklab/commit/3d5d922da982a30576f727e48ce982f6e3a1fdad))
+* close the open QA defects from the Dec 31 and Jan 1 retests ([#5](https://github.com/nayanjaiswal1/sadhaklab/issues/5)) ([d9ca780](https://github.com/nayanjaiswal1/sadhaklab/commit/d9ca7807b92cfc3e773c0d44d4aa15872b76f2c0))
+* **content:** let new courses be published ([#3](https://github.com/nayanjaiswal1/sadhaklab/issues/3)) ([27f803e](https://github.com/nayanjaiswal1/sadhaklab/commit/27f803eb44dddfb29a9adf1a3bcccdfa37c81421))
+* **courses:** move Delete course into the three-dot menu ([#8](https://github.com/nayanjaiswal1/sadhaklab/issues/8)) ([cfe5b02](https://github.com/nayanjaiswal1/sadhaklab/commit/cfe5b02af4e48eb6db629910c8a5af831514199e))
+
 ## [0.12.0](https://github.com/nayanjaiswal1/lms/compare/v0.11.3...v0.12.0) (2027-01-01)
 
 
