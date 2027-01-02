@@ -280,7 +280,7 @@ Handled by the editor itself; listed so learners can find them.
 
 LeetCode's names and colors for the course difficulty levels.
 
-## review-suggestions.ts
+## review-suggestions.ts (removed)
 
 ### `const SUGGESTIONS: Record<"finished" | "started", Record<Tone, string[]>> = {`
 

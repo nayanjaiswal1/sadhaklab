@@ -241,7 +241,9 @@ INR), matching what both gateways expect on the wire.
 code attempts per user per window, a brute-force guard against guessable
 discount codes.
 
-## Object Storage (MinIO) — prod only
+## Object storage (`MINIO_*`)
+
+Any S3-compatible store works. The live site and dev use RustFS; the variables keep their old `MINIO_*` names.
 
 Runs inside Docker with no external port exposure — reached internally by the
 backend, and by browsers via Caddy, which proxies the bucket path so
@@ -255,10 +257,10 @@ Lesson videos use a second, private bucket named `<MINIO_BUCKET>-videos`; the ba
 access key must be allowed to. `VIDEO_MAX_UPLOAD_MB` (default 2048) is the largest video an author can upload. Set it
 below any body limit in front of the object store: Cloudflare's Free and Pro plans stop at 100 MB.
 
-Dev's `backend/.env` MinIO block: `MINIO_ENDPOINT` is the Docker-network
-hostname the backend container uses to reach MinIO; `MINIO_PUBLIC_ENDPOINT`
+Dev's `backend/.env` object storage block (RustFS, reached through the `MINIO_*` names): `MINIO_ENDPOINT` is the Docker-network
+hostname the backend container uses to reach the store; `MINIO_PUBLIC_ENDPOINT`
 is what gets baked into URLs returned to the browser and must be reachable
-from the host machine. MinIO doesn't publish its own port in dev — this
+from the host machine. The store doesn't publish its own port in dev — this
 points at Caddy's port-80 `/mindforge/*` proxy (`Caddyfile.dev`) instead of
 `:9000` directly; the bucket name happens to match that proxy prefix.
 
@@ -292,7 +294,7 @@ A wildcard cert needs DNS-01 issuance (HTTP-01 can't prove control of a wildcard
 Compose/Caddy path handles this via `CADDY_DNS_PROVIDER`/`CADDY_DNS_API_TOKEN` (a custom Caddy
 build, see `Dockerfile.caddy` and `Caddyfile`'s `*.{$LABPROXY_PREVIEW_DOMAIN}` block); the
 Kubernetes path ignores those two vars entirely and instead expects a `letsencrypt-dns01`
-`ClusterIssuer` cluster prerequisite, referenced by `k8s/base/certificate-preview.yaml`.
+`ClusterIssuer` cluster prerequisite, referenced by `k8s/chart/mindforge/templates/certificate-preview.yaml`.
 
 ### Nested Docker-in-Docker (`backend/.env` dev example)
 

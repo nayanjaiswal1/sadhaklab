@@ -112,7 +112,7 @@ providers, so the whole tree gates without any per-component fetch.
 Account appearance (every value is checked against a fixed allow-list in getUiPreferences, so it is safe to write here). Runs as soon as it
 streams in; the customise dialog in Settings changes the same attributes live.
 
-## loading.tsx
+## loading.tsx (removed)
 
 ### `export default function Loading() {`
 

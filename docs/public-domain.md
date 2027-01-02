@@ -66,9 +66,9 @@ Cloudflare Email Routing on the zone has one catch-all rule: every `*@sadhaklab.
 |---|---|---|
 | Postgres | `postgres:16-alpine` | 10Gi `local-path` |
 | Redis | `redis:7-alpine`, AOF every second | 1Gi `local-path` |
-| MinIO | `minio/minio:RELEASE.2024-11-07T00-52-20Z` | 20Gi `local-path` |
+| RustFS (object storage, answers as `minio:9000`) | `rustfs/rustfs` 1.1.0, mirrored in the local registry ([object-storage.md](object-storage.md)) | `local-path`, size in `rustfs.storage` |
 
-**Open: there is no off-box backup.** One disk failure loses users, progress and uploads. Pick a destination (Cloudflare R2 needs billing enabled; Backblaze B2 or another machine over Tailscale do not) and add a nightly `pg_dump` + MinIO mirror CronJob.
+Backups, including the daily off-site copy: [backup-dr.md](backup-dr.md).
 
 ## Rollback
 

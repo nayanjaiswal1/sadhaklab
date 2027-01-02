@@ -1,5 +1,7 @@
 # frontend/app/(standalone)/diary
 
+> **Removed.** This code is no longer in the repo; the notes are history. `/diary` redirects to `/journal`.
+
 Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
 Update the entry when you change the code it describes.
 

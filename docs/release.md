@@ -199,7 +199,7 @@ Version bump cheat sheet: `fix:` → patch, `feat:` → minor, `feat!:` or a `BR
 
 - [x] Actions may create pull requests (done 2026-10-29). Still open: add secret `RELEASE_PLEASE_TOKEN` (a PAT with `contents` + `pull_requests` write) so CI also runs on the release PR; with the default token it does not.
 - [x] Squash-merge only, branches auto-deleted after merge (done 2026-10-29).
-- [ ] Branch protection on `master` (require a PR and the checks `backend`, `frontend`, `deploy-config`, `secrets`, `conventional-title`): GitHub refuses it on a private repo on the free plan (HTTP 403). Needs GitHub Pro or a public repo; until then the discipline is PR-only by habit.
+- [ ] Branch protection on `master` (require a PR and the checks `backend`, `frontend`, `deploy-config`, `secrets`, `conventional-title`): possible now that the repository is public, but not turned on yet (checked 2027-01-02). Until then the discipline is PR-only by habit. `ci-ok` covers all the `ci.yml` jobs, so requiring `ci-ok` and `conventional-title` is enough.
 - [x] Deployed DB is separate from dev: checked 2026-10-29, the live `DATABASE_URL` is the in-cluster `postgres:5432` (a direct connection, so the advisory lock works), while `backend/.env` points at Neon. Re-check if `k8s/secrets.ideapad.env` is ever changed.
 - [x] Staging: a throwaway copy beside the live site, started by every hand deploy ([staging.md](staging.md)).
 

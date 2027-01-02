@@ -49,7 +49,7 @@ Labs catalog is author-only; learners reach labs via courses/paths/assignments.
 Pure any-of permission checks shared by every nav surface (lib/nav.ts, org
 settings nav) so the filter semantics live in one place.
 
-## personas.test.ts
+## personas.test.ts (removed)
 
 ### `const ROLES = {`
 
@@ -58,7 +58,7 @@ backend/internal/authz/testdata/role_matrix.golden.json (the authoritative
 role matrix); the rest of each role's list is irrelevant here. Re-copy when
 that file changes.
 
-## personas.ts
+## personas.ts (removed)
 
 ### `const PERSONAS = {`
 

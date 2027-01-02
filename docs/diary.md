@@ -1,5 +1,7 @@
 # Diary
 
+> **The diary pages are gone.** `/diary` and everything under it redirect to `/journal` (`frontend/next.config.ts`). The API (`/api/entries/diary*`, `backend/internal/entries`) still runs. Everything below about screens, components and server actions describes the removed pages.
+
 A free-form, one-entry-per-day personal journal — distinct from the [Learning Journal](learning-journal.md) (a topic-tagged "what I learned" log). Writing an entry passively drives the [Habit tracker](overview.md) and, separately, owns its own to-do/buy checklist directly (`diary_tasks` — no dependency on `internal/whatnow`).
 
 **"Goal" is the diary page's term for a habit — not a separate concept or table.** The Goals strip under the write area (`DiaryGoalsSection`) is a display + CRUD surface over `habit.Service`: creating a goal creates a habit, checking one off calls the same completion endpoint the Habits page uses, deleting a goal deletes the habit. The `goal` AI-highlight kind (below) reflects the same idea from the writing side — a sentence describing a new recurring intention creates a habit too. Diary never owns goal data itself; see [GoalStatus](#goals) below.

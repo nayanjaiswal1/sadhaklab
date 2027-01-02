@@ -1,5 +1,7 @@
 # frontend/app/(standalone)/habits
 
+> **Moved.** The code is now in `frontend/app/(app)/habits`.
+
 Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
 Update the entry when you change the code it describes.
 

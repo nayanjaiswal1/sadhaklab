@@ -46,4 +46,4 @@ Back up the database, build images with the domain baked in, `helm upgrade --ins
 
 ## Still open
 
-Off-box backups of Postgres and MinIO (pick a destination, then a nightly `pg_dump` + MinIO mirror CronJob). Until then a disk failure loses user data.
+Nothing on backups: the daily off-site copy and how to restore from it are in [backup-dr.md](backup-dr.md).

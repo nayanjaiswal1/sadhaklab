@@ -475,7 +475,7 @@ full-width there.
 Same "view" query key/parser as HabitBoard's own useQueryState: nuqs keeps both
 in sync through the URL, so this can sit beside the page-level buttons.
 
-## journal-fonts.ts
+## journal-fonts.ts (removed)
 
 ### `export const journalSerif = Playfair_Display({`
 
