@@ -2,10 +2,12 @@ package assessment
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/mindforge/backend/internal/orgpolicy"
 	"github.com/mindforge/backend/internal/testdb"
 	"github.com/mindforge/backend/internal/testdomain"
 )
@@ -42,6 +44,22 @@ func TestAcceptInvitation_AssignsMemberRole(t *testing.T) {
 		t.Fatalf("seed invitation: %v", err)
 	}
 
+	setDomain := func(domain string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO org_auth_config (org_id, allowed_domains) VALUES ($1, ARRAY[$2])
+			 ON CONFLICT (org_id) DO UPDATE SET allowed_domains = EXCLUDED.allowed_domains`, orgID, domain); err != nil {
+			t.Fatalf("set domain: %v", err)
+		}
+	}
+	setDomain("other.test")
+	if _, _, err := NewRepo(pool).AcceptInvitation(ctx, raw, learner, email); !errors.Is(err, orgpolicy.ErrEmailDomain) {
+		t.Fatalf("accept outside the list: err=%v, want ErrEmailDomain", err)
+	}
+	if blocked, err := NewRepo(pool).BlockedInviteEmails(ctx, orgID, []string{email, "a@other.test"}); err != nil || !slices.Equal(blocked, []string{email}) {
+		t.Fatalf("blocked = %v, %v", blocked, err)
+	}
+	setDomain(testdomain.Domain)
 	if _, _, err := NewRepo(pool).AcceptInvitation(ctx, raw, learner, email); err != nil {
 		t.Fatalf("accept: %v", err)
 	}

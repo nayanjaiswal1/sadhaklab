@@ -73,7 +73,7 @@ export interface InvitePage {
 
 interface SkippedInvite {
   email: string;
-  reason: "invalid_email" | "duplicate" | "already_member";
+  reason: "invalid_email" | "duplicate" | "already_member" | "email_domain_not_allowed";
 }
 
 export interface BatchInviteResult {

@@ -136,3 +136,11 @@ code. Session lifetime is separate (CheckSession): it needs a live session.
 ### `func CheckAccess`
 
 CheckAccess is the pure-policy form used when the policy is already loaded.
+
+## domains.go
+
+### `func LoadDomains`
+
+Row security hides another organization's row, and a missing row means "no limit". So a caller whose transaction may be
+in a different organization (accepting an invite) must wrap this in `tenant.InOrg`, or the check would let everyone in.
+Stored values are tidied on read because rows saved before validation existed can hold capitals, spaces or a leading `@`.

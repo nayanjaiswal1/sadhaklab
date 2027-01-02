@@ -94,7 +94,7 @@ Examples: `grep -n 'POST /api/privacy' docs/index/backend.md`, `grep -n '^### kn
 | onboarding | 1 | 0 | user_profiles |
 | opsalert | 3 | 2 | jobs, ops_alert_rules, org_members, users |
 | orgdata | 4 | 5 | assessment_attempts, assessments, attempt_events, audit_logs, course_modules, course_sections +12 |
-| orgpolicy | 2 | 0 | org_auth_config, refresh_tokens, user_mfa |
+| orgpolicy | 3 | 0 | org_auth_config, refresh_tokens, user_mfa |
 | orgreports | 6 | 12 | assessment_attempts, assessments, attempt_answers, course_modules, course_sections, courses +12 |
 | orgs | 13 | 39 | audit_logs, jobs, org_auth_config, org_change_requests, org_domains, org_invites +16 |
 | orgstorage | 2 | 1 | course_assets, usage_counters |

@@ -18,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/authz/sysrole"
 	"github.com/mindforge/backend/internal/config"
+	"github.com/mindforge/backend/internal/orgpolicy"
+	"github.com/mindforge/backend/internal/tenant"
 	"github.com/nayanjaiswal1/kit/pagination"
 )
 
@@ -62,6 +64,13 @@ func (s *InviteService) Create(ctx context.Context, orgID, actorUserID, actorRol
 	}
 	if exists {
 		return nil, "", ErrAlreadyMember
+	}
+	domains, err := orgpolicy.LoadDomains(ctx, s.pool, orgID)
+	if err != nil {
+		return nil, "", fmt.Errorf("orgs: create invite: %w", err)
+	}
+	if !domains.Allows(req.Email) {
+		return nil, "", orgpolicy.ErrEmailDomain
 	}
 
 	expiresAt := time.Now().Add(7 * 24 * time.Hour)
@@ -470,12 +479,24 @@ func (s *InviteService) Join(ctx context.Context, req JoinOrgRequest, userID str
 		return nil, err
 	}
 
-	var prevRole string
+	var prevRole, prevStatus string
 	if err := tx.QueryRow(ctx,
-		`SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2 FOR UPDATE`,
+		`SELECT role, status FROM org_members WHERE org_id = $1 AND user_id = $2 FOR UPDATE`,
 		inv.OrgID, userID,
-	).Scan(&prevRole); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	).Scan(&prevRole, &prevStatus); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("orgs: join: lookup existing member: %w", err)
+	}
+	if prevStatus != "active" && prevStatus != "suspended" {
+		var domains orgpolicy.Domains
+		if err := tenant.InOrg(ctx, tx, inv.OrgID, func() (e error) {
+			domains, e = orgpolicy.LoadDomains(ctx, tx, inv.OrgID)
+			return e
+		}); err != nil {
+			return nil, fmt.Errorf("orgs: join: %w", err)
+		}
+		if !domains.Allows(inv.Email) {
+			return nil, orgpolicy.ErrEmailDomain
+		}
 	}
 
 	var effectiveRole string

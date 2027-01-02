@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { apiAction } from "@/lib/server/api";
 import ROUTES from "@/lib/routes";
+import { formString } from "@nayanjaiswal1/kit/lib/form-data";
 import { toGatedState, type GatedState } from "@/lib/change-requests";
 
 export async function saveAuthConfigAction(formData: FormData): Promise<GatedState> {
@@ -14,6 +15,7 @@ export async function saveAuthConfigAction(formData: FormData): Promise<GatedSta
 
   const payload: Record<string, unknown> = {
     sso_enabled: ssoEnabled,
+    allowed_domains: formString(formData, "allowed_domains").split(",").map((d) => d.trim()).filter(Boolean),
   };
   if (ssoEnabled && ssoProvider) {
     payload.sso_provider = ssoProvider;

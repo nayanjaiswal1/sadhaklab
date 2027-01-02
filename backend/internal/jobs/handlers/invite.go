@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/config"
 	"github.com/mindforge/backend/internal/jobs"
+	"github.com/mindforge/backend/internal/orgpolicy"
 	"github.com/mindforge/backend/internal/orgs"
 	"github.com/nayanjaiswal1/kit/mailer"
 )
@@ -135,6 +136,11 @@ func (h *InviteHandler) Handle(ctx context.Context, job jobs.Job) error {
 			}
 			if errors.Is(createErr, orgs.ErrInvitePending) {
 				slog.InfoContext(ctx, "handlers.invite: skipping pending invite",
+					"org_id", p.OrgID, "email", email)
+				continue
+			}
+			if errors.Is(createErr, orgpolicy.ErrEmailDomain) {
+				slog.InfoContext(ctx, "handlers.invite: skipping email outside the allowed domains",
 					"org_id", p.OrgID, "email", email)
 				continue
 			}
