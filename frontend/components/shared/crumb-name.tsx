@@ -1,4 +1,7 @@
-import { CRUMB_META } from "@/lib/breadcrumb-labels";
+"use client";
+
+import { useEffect } from "react";
+import { setCrumbName } from "@/lib/crumb-names";
 
 interface CrumbNameProps {
   href: string;
@@ -6,5 +9,6 @@ interface CrumbNameProps {
 }
 
 export function CrumbName({ href, name }: CrumbNameProps) {
-  return <meta content={name} name={CRUMB_META} property={href} />;
+  useEffect(() => setCrumbName(href, name), [href, name]);
+  return null;
 }

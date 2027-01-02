@@ -1865,7 +1865,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 ### lib/
 
 - `branding-context.tsx`: Branding, BrandingProvider, useBranding
-- `breadcrumb-labels.ts`: CRUMB_META, humanizeSegment, pageTitleLabel, hasOwnPage
+- `breadcrumb-labels.ts`: humanizeSegment, pageTitleLabel, hasOwnPage
 
 ### lib/bundles/
 
@@ -1962,6 +1962,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 
 ### lib/
 
+- `crumb-names.ts`: NO_CRUMB_NAMES, setCrumbName, getCrumbNames, subscribeCrumbNames
 - `csp.ts`: generateNonce, buildCsp
 
 ### lib/dashboard/
