@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -15,6 +15,7 @@ import {
   testWebhookAction,
 } from "@/app/(app)/org/settings/webhooks/actions";
 import { SigningSecret, WebhookForm } from "@/app/(app)/org/settings/webhooks/webhook-form";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface WebhookCardProps {
   endpoint: WebhookEndpoint;
@@ -28,7 +29,7 @@ interface CardState {
 
 export function WebhookCard({ endpoint, events }: WebhookCardProps) {
   const [{ confirm, secret }, setState] = useState<CardState>({ confirm: null, secret: null });
-  const [pending, start] = useTransition();
+  const [pending, start] = useActionTransition();
   const setConfirm = (next: CardState["confirm"]) => setState((s) => ({ ...s, confirm: next }));
 
   const run = (action: (id: string) => Promise<ActionResult<WebhookEndpoint> | ActionResult>, done: string) =>

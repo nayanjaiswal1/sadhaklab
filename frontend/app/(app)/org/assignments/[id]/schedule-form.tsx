@@ -7,6 +7,7 @@ import { deleteAssignmentAction, updateAssignmentAction } from "@/app/actions/as
 import { ActionButton } from "@/components/cohort/action-button";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
+import { localToday } from "@/lib/local-datetime";
 import { dateInputFromDue, dueFromDateInput, type Assignment } from "@/lib/orgs/assignments";
 import type { ActionResult } from "@/lib/server/api";
 import { DateInput } from "@/components/shared/date-input";
@@ -26,7 +27,7 @@ export function ScheduleForm({ assignment, backHref }: { assignment: Assignment;
       <form action={save} className="flex flex-wrap items-end gap-3" onReset={(e) => state.error && e.preventDefault()}>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground" htmlFor="schedule-due">
           Due date
-          <DateInput defaultValue={dateInputFromDue(assignment.due_at)} id="schedule-due" name="due" />
+          <DateInput defaultValue={dateInputFromDue(assignment.due_at)} id="schedule-due" min={localToday()} name="due" />
         </label>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground" htmlFor="schedule-remind">
           Remind (days before)

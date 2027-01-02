@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { OrgLandingPage } from "@/components/landing/org-landing-page";
-import { dpaContactEmail, supportContactEmail } from "@/lib/legal-constants";
+import { supportContactEmail } from "@/lib/legal-constants";
 import ROUTES from "@/lib/routes";
 import { getPublicPricingTiers } from "@/lib/server/pricing";
 import { getPublicPlanOffers } from "@/lib/server/subscriptions";
@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta("Run your training program on your ow
 export default async function OrgLandingRoute() {
   const [tiers, offers] = await Promise.all([getPublicPricingTiers("org").catch(() => []), getPublicPlanOffers("org").catch(() => [])]);
 
-  const contactEmail = dpaContactEmail() ?? supportContactEmail();
+  const contactEmail = supportContactEmail();
   const contactHref = contactEmail ? `mailto:${contactEmail}` : ROUTES.CONTACT;
 
   return <OrgLandingPage contactHref={contactHref} offers={offers} tiers={tiers} />;

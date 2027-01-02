@@ -13,6 +13,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	apimiddleware "github.com/mindforge/backend/internal/middleware"
 	"github.com/nayanjaiswal1/kit/httputil"
 	"github.com/nayanjaiswal1/kit/pagination"
@@ -67,7 +68,7 @@ var domainErrors = map[error]httputil.ErrSpec{
 	ErrInvalid:              {Status: http.StatusBadRequest, Code: "invalid_bundle"},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong.")
 
 func orgID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	oc, ok := apimiddleware.OrgCtxOr403(w, r)

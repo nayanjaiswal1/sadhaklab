@@ -179,7 +179,13 @@ func (h *Handler) HandleAddSkill(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteError(w, http.StatusConflict, "Skill already in your profile.")
 			return
 		}
-		httputil.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+		var invalid *ValidationError
+		if errors.As(err, &invalid) {
+			httputil.WriteError(w, http.StatusUnprocessableEntity, invalid.Message)
+			return
+		}
+		slog.Error("profile: add skill", "user", claims.UserID, "err", err)
+		httputil.WriteError(w, http.StatusInternalServerError, "We couldn't add that skill. Please try again.")
 		return
 	}
 

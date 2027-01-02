@@ -19,12 +19,13 @@ import { apiFetch } from "@/lib/client/api";
 import { subscribeLiveEvents } from "@/lib/client/live-events";
 import { cn } from "@/lib/utils";
 import type { I18n } from "@/lib/i18n/translate";
+import { useInitialUnread } from "@/lib/notifications/initial-unread";
 import type { ListView, Notification, UnreadCountView } from "@/lib/notifications/types";
 import { useI18n } from "@/lib/i18n/context";
 
 const POLL_INTERVAL_MS = 60_000;
 
-let sharedUnreadCount = 0;
+let sharedUnreadCount: number | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let stopLiveEvents: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -78,10 +79,6 @@ function subscribeUnreadCount(listener: () => void): () => void {
   };
 }
 
-function getUnreadCountSnapshot(): number {
-  return sharedUnreadCount;
-}
-
 function relativeTime(iso: string, { t, intlLocale }: I18n): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60_000);
@@ -103,7 +100,8 @@ export function NotificationBell() {
   const i18n = useI18n();
   const { t } = i18n;
   const router = useRouter();
-  const unreadCount = React.useSyncExternalStore(subscribeUnreadCount, getUnreadCountSnapshot, () => 0);
+  const initialUnread = useInitialUnread();
+  const unreadCount = React.useSyncExternalStore(subscribeUnreadCount, () => sharedUnreadCount ?? initialUnread, () => initialUnread);
   const [list, setList] = React.useState<ListState>({ status: "idle", items: [] });
 
   async function handleOpenChange(open: boolean) {
@@ -116,7 +114,7 @@ export function NotificationBell() {
 
   function handleSelect(n: Notification) {
     if (!n.read_at) {
-      setSharedUnreadCount(Math.max(0, sharedUnreadCount - 1));
+      setSharedUnreadCount(Math.max(0, unreadCount - 1));
       setList((s) => ({
         ...s,
         items: s.items.map((item) =>
@@ -140,11 +138,11 @@ export function NotificationBell() {
   async function handleDelete(n: Notification) {
     const before = list.items;
     const wasUnread = !n.read_at;
-    if (wasUnread) setSharedUnreadCount(Math.max(0, sharedUnreadCount - 1));
+    if (wasUnread) setSharedUnreadCount(Math.max(0, unreadCount - 1));
     setList((s) => ({ ...s, items: s.items.filter((item) => item.id !== n.id) }));
     const res = await apiFetch<{ message: string }>(`/notifications/${n.id}`, { method: "DELETE" });
     if (res) return;
-    if (wasUnread) setSharedUnreadCount(sharedUnreadCount + 1);
+    if (wasUnread) setSharedUnreadCount((sharedUnreadCount ?? 0) + 1);
     setList((s) => ({ ...s, items: before }));
     toast.error(t("Could not delete the notification."));
   }

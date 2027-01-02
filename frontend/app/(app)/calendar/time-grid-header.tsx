@@ -1,8 +1,8 @@
 "use client";
 
 import { dateAtMinutes, isSameDay, startOfDay } from "@/app/(app)/calendar/calendar-math";
-import { EnhancedQuickCreate } from "@/app/(app)/calendar/enhanced-quick-create";
-import { Popover, PopoverAnchor, PopoverContent } from "@nayanjaiswal1/kit/ui/popover";
+import { QuickCreatePopover } from "@/app/(app)/calendar/quick-create-popover";
+import { Popover, PopoverAnchor } from "@nayanjaiswal1/kit/ui/popover";
 import type { CalendarEventPriority } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
 
@@ -52,21 +52,12 @@ export function TimeGridHeader({ days, columns, now, creatingSlot, onCreateSubmi
               </div>
             </PopoverAnchor>
             {isCreatingHere && creatingSlot && (
-              <PopoverContent
-                align="center"
-                aria-label="New event"
-                className="w-80 max-w-[calc(100vw-2rem)]"
-                collisionPadding={16}
-                side="bottom"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <EnhancedQuickCreate
-                  defaultEnd={dateAtMinutes(startOfDay(day), creatingSlot.minutes + 30)}
-                  defaultStart={dateAtMinutes(startOfDay(day), creatingSlot.minutes)}
-                  onCancel={onCreateCancel}
-                  onCreate={onCreateSubmit}
-                />
-              </PopoverContent>
+              <QuickCreatePopover
+                defaultEnd={dateAtMinutes(startOfDay(day), creatingSlot.minutes + 30)}
+                defaultStart={dateAtMinutes(startOfDay(day), creatingSlot.minutes)}
+                onCancel={onCreateCancel}
+                onCreate={onCreateSubmit}
+              />
             )}
           </Popover>
         );

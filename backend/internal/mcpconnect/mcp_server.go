@@ -1,115 +1,14 @@
 package mcpconnect
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"maps"
-	"net"
 	"net/http"
-	"regexp"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/mindforge/backend/internal/errtext"
 )
-
-const internalErrorText = "Internal error"
-
-func clientErrorText(err error) string {
-	var pgErr *pgconn.PgError
-	var netErr net.Error
-	if errors.As(err, &pgErr) || errors.As(err, &netErr) ||
-		errors.Is(err, pgx.ErrNoRows) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		return internalErrorText
-	}
-	msg := err.Error()
-	for {
-		next := pkgPrefix.ReplaceAllStringFunc(msg, func(m string) string {
-			sub := pkgPrefix.FindStringSubmatch(m)
-			if !internalPrefixes[sub[2]] {
-				return m
-			}
-			return sub[1]
-		})
-		if next == msg {
-			break
-		}
-		msg = next
-	}
-	if msg == "not found" {
-		return "not_found: nothing matches the id or slug you sent."
-	}
-	return msg
-}
-
-var pkgPrefix = regexp.MustCompile(`(^|: )([a-z][a-zA-Z0-9]*)(?:\.[a-zA-Z0-9]+)?: `)
-
-var internalPrefixes = map[string]bool{
-	"accounttier":      true,
-	"tenant":           true,
-	"ending":           true,
-	"codesim":          true,
-	"embedcache":       true,
-	"geo":              true,
-	"ppp":              true,
-	"ai":               true,
-	"aiuser":           true,
-	"assessment":       true,
-	"auth":             true,
-	"authevents":       true,
-	"authz":            true,
-	"backuprun":        true,
-	"billing":          true,
-	"calendar":         true,
-	"canonical":        true,
-	"config":           true,
-	"codefile":         true,
-	"coupons":          true,
-	"courses":          true,
-	"entitlements":     true,
-	"entries":          true,
-	"features":         true,
-	"generator":        true,
-	"groups":           true,
-	"habit":            true,
-	"impersonation":    true,
-	"interviewprep":    true,
-	"jobs":             true,
-	"objective":        true,
-	"knowledge":        true,
-	"labblock":         true,
-	"labkinds":         true,
-	"mcpconnect":       true,
-	"metrics":          true,
-	"middleware":       true,
-	"mistakes":         true,
-	"notifications":    true,
-	"orgpolicy":        true,
-	"orgstorage":       true,
-	"paths":            true,
-	"payments":         true,
-	"platformaudit":    true,
-	"platformsettings": true,
-	"practice":         true,
-	"presence":         true,
-	"pricing":          true,
-	"privacy":          true,
-	"qbank":            true,
-	"rewards":          true,
-	"servable":         true,
-	"session":          true,
-	"srs":              true,
-	"sysrole":          true,
-	"tasks":            true,
-	"timeline":         true,
-	"topics":           true,
-	"usertz":           true,
-	"validate":         true,
-	"wiki":             true,
-	"invalid":          true,
-}
 
 const jsonRPCVersion = "2.0"
 
@@ -186,13 +85,13 @@ func (rt *Router) rpcToolsList(w http.ResponseWriter, r *http.Request, req rpcRe
 	codes, err := rt.callerPermissions(r.Context(), id)
 	if err != nil {
 		slog.Warn("mcpconnect: tools/list permission lookup failed", "user_id", id.UserID, "error", err)
-		writeRPCError(w, req.ID, rpcInternalError, internalErrorText)
+		writeRPCError(w, req.ID, rpcInternalError, errtext.Internal)
 		return
 	}
 	entitled, err := rt.callerEntitlements(r.Context(), id)
 	if err != nil {
 		slog.Warn("mcpconnect: tools/list feature lookup failed", "user_id", id.UserID, "error", err)
-		writeRPCError(w, req.ID, rpcInternalError, internalErrorText)
+		writeRPCError(w, req.ID, rpcInternalError, errtext.Internal)
 		return
 	}
 	defs := make([]map[string]any, 0, len(toolSpecs))
@@ -242,7 +141,7 @@ func (rt *Router) rpcToolsCall(w http.ResponseWriter, r *http.Request, req rpcRe
 	rt.logCall(r.Context(), id, logged, hash, start, err)
 	if err != nil {
 		writeRPCResult(w, req.ID, map[string]any{
-			"content": []map[string]any{{"type": "text", "text": clientErrorText(err)}},
+			"content": []map[string]any{{"type": "text", "text": errtext.Client(err)}},
 			"isError": true,
 		})
 		return

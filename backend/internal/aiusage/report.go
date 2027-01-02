@@ -21,6 +21,9 @@ const (
 	actionBudgetCleared = "ai_budget.cleared"
 
 	topOrgs = 100
+
+	failingDays = 7
+	maxFailing  = 20
 )
 
 type Service struct{ pool *pgxpool.Pool }
@@ -55,6 +58,14 @@ type Report struct {
 	Series    []DayPoint `json:"series"`
 	ByModel   []Slice    `json:"by_model"`
 	ByFeature []Slice    `json:"by_feature"`
+	Failing   []Failing  `json:"failing"`
+}
+
+type Failing struct {
+	Provider string    `json:"provider"`
+	Model    string    `json:"model"`
+	Reason   string    `json:"reason"`
+	LastAt   time.Time `json:"last_at"`
 }
 
 const totalsCols = `COALESCE(sum(calls), 0)::bigint AS calls, COALESCE(sum(failures), 0)::bigint AS failures,
@@ -70,7 +81,7 @@ func (t *Totals) scan(row pgx.Row, lead ...any) error {
 const since = `payer = 'site' AND day >= (now() AT TIME ZONE 'UTC')::date - ($1::int - 1)`
 
 func (s *Service) Overview(ctx context.Context, days int) (Report, error) {
-	rep := Report{Days: days, Series: []DayPoint{}, ByModel: []Slice{}, ByFeature: []Slice{}}
+	rep := Report{Days: days, Series: []DayPoint{}, ByModel: []Slice{}, ByFeature: []Slice{}, Failing: []Failing{}}
 	if err := rep.Totals.scan(s.pool.QueryRow(ctx, `SELECT `+totalsCols+` FROM ai_usage_daily WHERE `+since, days)); err != nil {
 		return rep, fmt.Errorf("aiusage: totals: %w", err)
 	}
@@ -96,7 +107,26 @@ func (s *Service) Overview(ctx context.Context, days int) (Report, error) {
 	if rep.ByFeature, err = s.slices(ctx, "feature", days); err != nil {
 		return rep, err
 	}
+	if rep.Failing, err = s.failing(ctx); err != nil {
+		return rep, err
+	}
 	return rep, nil
+}
+
+func (s *Service) failing(ctx context.Context) ([]Failing, error) {
+	rows, err := s.pool.Query(ctx, `SELECT provider, model, COALESCE(error, '') AS reason, created_at AS last_at FROM (
+		SELECT DISTINCT ON (provider, model) provider, model, error, outcome, created_at FROM ai_usage_events
+		 WHERE payer = 'site' AND outcome IN ('ok', 'error') AND created_at > now() - make_interval(days => $1)
+		 ORDER BY provider, model, created_at DESC) latest
+		WHERE outcome = 'error' ORDER BY created_at DESC LIMIT $2`, failingDays, maxFailing)
+	if err != nil {
+		return nil, fmt.Errorf("aiusage: failing models: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByName[Failing])
+	if err != nil {
+		return nil, fmt.Errorf("aiusage: failing models: %w", err)
+	}
+	return out, nil
 }
 
 func (s *Service) slices(ctx context.Context, col string, days int) ([]Slice, error) {

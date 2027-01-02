@@ -329,6 +329,10 @@ draft → review → published → archived
 
 An instructor authors a course as `draft`, builds out sections/modules, then `POST /api/courses/{courseID}/publish` moves it to `published` (the exact `review` transition, if used, is org-workflow-specific — not enforced by a DB constraint beyond the allowed status set). Students can only enroll in `published` courses. `ForkCourse` clones a published course (`forked_from_id` traces lineage) so an instructor can adapt someone else's course without touching the original.
 
+**Archive, restore, delete** (all need `courses.delete`). `DELETE /api/courses/{courseID}` archives, `POST .../restore` brings the course back as a draft, and `DELETE /api/courses/{courseID}/permanent` removes an archived course for good. An archived course is out of the catalog and its count, and cannot be assigned; people with `courses.delete` find every archived course of the org under Courses > Show > Archived (`?status=archived`, 403 for anyone else).
+
+A permanent delete is refused with a 409 (`course_delete_blocked`, listing every reason) when the course has any purchase, gift or earning, a certificate, progress, reviews or discussions by anyone but the person deleting, a learning path, course bundle or contest using it, course docs in the wiki, or when content releases manage it. An enrollment with no progress does not block. Otherwise one transaction removes the course, its lessons, assignments and generated tests, and writes the audit row. Labs and other assessments are kept as standalone.
+
 **Publish guard.** `POST /api/courses` always creates a `draft` (a `status` in the body is ignored), so publishing goes through the publish endpoint and its `courses.publish` permission. `Repo.PublishCourse` locks the course row (`FOR UPDATE`, org-scoped) and checks, in the same transaction that flips the status:
 
 | Field key | Refused when |

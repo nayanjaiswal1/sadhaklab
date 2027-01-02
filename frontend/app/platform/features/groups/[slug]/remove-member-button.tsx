@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { removeGroupMemberAction } from "../actions";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface RemoveMemberButtonProps {
   slug: string;
@@ -15,7 +16,7 @@ interface RemoveMemberButtonProps {
 
 export function RemoveMemberButton({ slug, userId, name }: RemoveMemberButtonProps) {
   const [open, setOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, startTransition] = useActionTransition();
 
   function remove() {
     startTransition(async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic } from "react";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,7 +24,9 @@ import {
   type AvailabilityException,
 } from "@/lib/server/sessions";
 import { minutesToTime, timeToMinutes } from "./weekly-availability-editor";
+import { localToday } from "@/lib/local-datetime";
 import { DateInput } from "@/components/shared/date-input";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 function formatExceptionRange(exc: AvailabilityException): string {
   if (exc.start_minute === null || exc.end_minute === null) return "All day";
@@ -39,8 +41,6 @@ function formatExceptionDate(onDate: string): string {
     year: "numeric",
   });
 }
-
-const localToday = () => new Date().toLocaleDateString("en-CA");
 
 const OverrideSchema = z
   .object({
@@ -78,7 +78,9 @@ function AddOverrideDialog() {
   });
   const kind = useWatch({ control: form.control, name: "kind" });
 
-  const onSubmit = async (data: OverrideFormData) => {
+  const [saving, save] = useActionTransition();
+
+  const onSubmit = (data: OverrideFormData) => save(async () => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const res = await addAvailabilityExceptionAction({
       on_date: data.on_date,
@@ -96,7 +98,7 @@ function AddOverrideDialog() {
     toast.success("Override added.");
     form.reset();
     void setOpen(false);
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={(next) => void setOpen(next || null)}>
@@ -194,8 +196,8 @@ function AddOverrideDialog() {
                 </FormItem>
               )}
             />
-            <Button disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Adding…" : "Add override"}
+            <Button disabled={saving} type="submit">
+              {saving ? "Adding…" : "Add override"}
             </Button>
           </form>
         </Form>
@@ -208,15 +210,14 @@ interface AvailabilityExceptionsProps {
   exceptions: AvailabilityException[];
 }
 
-export function AvailabilityExceptions({ exceptions }: AvailabilityExceptionsProps) {
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+export function AvailabilityExceptions({ exceptions: saved }: AvailabilityExceptionsProps) {
+  const [exceptions, hideException] = useOptimistic(saved, (list, id: string) => list.filter((e) => e.id !== id));
+  const [, startTransition] = useActionTransition();
 
   function handleDelete(id: string, date: string) {
-    setPendingId(id);
     startTransition(async () => {
+      hideException(id);
       const res = await deleteAvailabilityExceptionAction(id);
-      setPendingId(null);
       if (res.error) {
         toast.error(res.error);
         return;
@@ -253,7 +254,6 @@ export function AvailabilityExceptions({ exceptions }: AvailabilityExceptionsPro
                 </div>
                 <Button
                   aria-label={`Delete override for ${date}`}
-                  disabled={pendingId === exc.id}
                   size="icon"
                   variant="ghost"
                   onClick={() => handleDelete(exc.id, date)}

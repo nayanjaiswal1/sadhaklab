@@ -118,7 +118,7 @@ func (r *Recorder) Record(ctx context.Context, ev llm.UsageEvent) {
 	if ev.Outcome == llm.OutcomeOK {
 		cost = bill.costMicros(r.prices, ev.Model, ev.InputTokens, ev.OutputTokens)
 	}
-	crossed, err := r.write(ctx, ev, bill.Payer, cost)
+	crossed, err := r.write(ctx, ev, bill, cost)
 	if err != nil {
 		slog.ErrorContext(ctx, "aiusage: record failed", "org_id", ev.OrgID, "feature", ev.Feature, "error", err)
 		return
@@ -134,7 +134,7 @@ type crossing struct {
 	month        time.Time
 }
 
-func (r *Recorder) write(ctx context.Context, ev llm.UsageEvent, payer string, cost int64) (*crossing, error) {
+func (r *Recorder) write(ctx context.Context, ev llm.UsageEvent, bill Billing, cost int64) (*crossing, error) {
 	var org *string
 	if ev.OrgID != "" {
 		org = &ev.OrgID
@@ -143,10 +143,12 @@ func (r *Recorder) write(ctx context.Context, ev llm.UsageEvent, payer string, c
 	if ev.UserID != "" {
 		user = &ev.UserID
 	}
+	payer := bill.Payer
+	var reason *string
 	failures, quota, budget, calls := 0, 0, 0, 1
 	switch ev.Outcome {
 	case llm.OutcomeError:
-		failures = 1
+		failures, reason = 1, bill.failureText()
 	case llm.OutcomeQuota:
 		quota, calls = 1, 0
 	case llm.OutcomeBudget:
@@ -161,9 +163,9 @@ func (r *Recorder) write(ctx context.Context, ev llm.UsageEvent, payer string, c
 	var out *crossing
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO ai_usage_events (org_id, user_id, provider, model, feature, input_tokens, output_tokens, cost_micros, latency_ms, outcome, payer)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-			org, user, ev.Provider, ev.Model, ev.Feature, ev.InputTokens, ev.OutputTokens, cost, latency, ev.Outcome, payer); err != nil {
+			`INSERT INTO ai_usage_events (org_id, user_id, provider, model, feature, input_tokens, output_tokens, cost_micros, latency_ms, outcome, payer, error)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			org, user, ev.Provider, ev.Model, ev.Feature, ev.InputTokens, ev.OutputTokens, cost, latency, ev.Outcome, payer, reason); err != nil {
 			return fmt.Errorf("insert event: %w", err)
 		}
 		if _, err := tx.Exec(ctx,

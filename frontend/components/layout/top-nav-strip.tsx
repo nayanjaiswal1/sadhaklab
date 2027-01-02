@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/shared/brand-mark";
 import { NotificationBell } from "@/components/shared/notification-bell";
+import { WhatsNewDialog } from "@/components/shared/whats-new-dialog";
 import { NAV_PILL, NAV_PILL_IDLE, NAV_PILL_SELECTED } from "@/components/layout/nav-pill";
 import { HoverPrefetchLink } from "@/components/layout/hover-prefetch-link";
 import { TopNavDropdown } from "@/components/layout/top-nav-dropdown";
@@ -76,7 +77,12 @@ export function TopNavStrip({ user, children, vscode = false }: { user: AuthUser
         <TopNavFinder allItems={allItems} onPath={onPath} sections={menus.length > 0 ? menus.flatMap((m) => m.sections) : [{ items: allItems }]} vscode={vscode} />
       </div>
       <div className="flex min-w-0 items-center justify-end gap-3">
-        {user && <NotificationBell />}
+        {user && (
+          <div className="flex shrink-0 items-center">
+            <WhatsNewDialog />
+            <NotificationBell />
+          </div>
+        )}
         {children}
       </div>
     </div>

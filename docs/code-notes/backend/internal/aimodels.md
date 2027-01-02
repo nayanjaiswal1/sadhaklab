@@ -41,6 +41,16 @@ setting (`LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`). Within an owner the task's
 - The backup answers after an error, an answer without text, or a main model that used 60% of the caller's time
   (40 seconds at most, also when the caller set no deadline). It does not answer when the user is over the quota,
   the org is over its budget, or the caller gave up.
+- A refused call (a 4xx that is not throttling: wrong key, unknown model, no credit; or AI switched off on the server)
+  will keep failing, so when no backup answers, up to three other models of the same owner are tried: the owner's
+  `default` models, then its other saved models, then, for the site, the server setting. Models on a different key come
+  first. A busy or slow model is not refused: nothing else is tried unless the admin chose a backup. An organization's
+  or person's refused key never moves to the site's AI, which would spend someone else's money and send their text to a
+  provider they did not choose. ponytail: a refused model is called again each time, so its failures stay visible; skip
+  it for a while if the extra call ever costs too much time.
+- When several calls fail, the busy one is reported first (`joinFailures`), so a job waits instead of using up its tries.
+- The reason for a failure goes to the usage sink through `aiusage.NoteFailure`, with the key removed.
+- A failed token count is reported as unsupported, so callers estimate instead of stopping before the model fallback.
 - Only the main call counts towards the user's quota; both calls are recorded with their own cost. A personal key
   has no quota: its owner pays.
 - Each call carries `aiusage.Billing`: who pays and the saved price.

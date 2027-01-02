@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Archive, Trash2 } from "lucide-react";
@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { archiveWorkItemAction, deleteWorkItemAction } from "@/lib/workspace/items-actions";
 import type { ItemDetail } from "@/lib/workspace/types";
 import ROUTES from "@/lib/routes";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface ItemDangerActionsProps {
   workspaceId: string;
@@ -19,7 +20,7 @@ interface ItemDangerActionsProps {
 export function ItemDangerActions({ workspaceId, item }: ItemDangerActionsProps) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
 
   if (!item.can_delete && !item.can_edit) return null;
 

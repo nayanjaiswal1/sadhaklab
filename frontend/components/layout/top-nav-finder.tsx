@@ -12,7 +12,7 @@ import { Input } from "@nayanjaiswal1/kit/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@nayanjaiswal1/kit/ui/popover";
 import { useKeyboardShortcut } from "@nayanjaiswal1/kit/hooks/use-keyboard-shortcut";
 import { buildGroups, finderLevels, mergeScope, type Inside, type Row } from "@/lib/finder/groups";
-import { getFinderObjectAction, getFinderScopeAction, searchFinderCoursesAction, type FinderEntry, type FinderGroup } from "@/lib/finder/scope-actions";
+import { getFinderObjectAction, getFinderScopeAction, searchFinderCatalogAction, type FinderEntry, type FinderGroup } from "@/lib/finder/scope-actions";
 import { searchFinderContentAction } from "@/lib/finder/content-search";
 import { revealRow } from "@/lib/paths/row-id";
 import { clearPageHighlight, highlightInPage } from "@/lib/finder/page-highlight";
@@ -40,11 +40,11 @@ interface SearchState {
   level: number;
   trail: Inside[];
   visits: VisitLists;
-  found: FinderGroup | null;
+  found: FinderGroup[];
   content: { q: string; entries: FinderEntry[] } | null;
 }
 
-const EMPTY_SEARCH: SearchState = { query: "", picked: "", scope: [], level: 0, trail: [], visits: NO_VISITS, found: null, content: null };
+const EMPTY_SEARCH: SearchState = { query: "", picked: "", scope: [], level: 0, trail: [], visits: NO_VISITS, found: [], content: null };
 const PLACEHOLDER = "Search pages…";
 const ROOT_LABEL = "All";
 const PAGE_SEARCH_DEBOUNCE_MS = 300;
@@ -71,7 +71,7 @@ export function TopNavFinder({ sections, allItems, onPath, vscode = false, crumb
   const pageSearch = findPageSearch(pathname);
 
   const inside = trail.at(-1) ?? null;
-  const scope = found && query.trim() ? mergeScope(loadedScope, found) : loadedScope;
+  const scope = query.trim() ? found.reduce(mergeScope, loadedScope) : loadedScope;
   const levels = finderLevels(scope);
   const groups = buildGroups({ sections, allItems, onPath, scope, inside, query, level, visits, text, content: content?.q === query.trim() ? content.entries : [] });
   const selected = picked || groups[0]?.rows[0]?.href || "";
@@ -110,8 +110,8 @@ export function TopNavFinder({ sections, allItems, onPath, vscode = false, crumb
     if (!q || inside) return;
     catalogTimer.current = setTimeout(() => {
       void searchFinderContentAction(q).then((entries) => setSearch((s) => (s.query.trim() === q ? { ...s, content: { q, entries } } : s)));
-      void searchFinderCoursesAction(q).then((r) => {
-        if (r.data) setSearch((s) => (s.query.trim() === q ? { ...s, found: r.data ?? null } : s));
+      void searchFinderCatalogAction(q).then((r) => {
+        if (r.data) setSearch((s) => (s.query.trim() === q ? { ...s, found: r.data ?? [] } : s));
       });
     }, CATALOG_DEBOUNCE_MS);
   };

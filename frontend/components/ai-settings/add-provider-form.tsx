@@ -27,7 +27,7 @@ export function AddProviderForm({ scope }: { scope: AiScope }) {
       <form noValidate className="card-base form-stack" method="post" onSubmit={onSubmit}>
         <div className="grid gap-4 md:grid-cols-3">
           <FormSelectField control={form.control} label="Provider" name="kind" options={AI_PROVIDER_KINDS} />
-          <FormInputField autoComplete="off" control={form.control} label="Name" name="name" placeholder="Gemini free tier" />
+          <FormInputField autoComplete="off" control={form.control} label="Name" name="name" placeholder="e.g. Gemini free tier" />
           <FormInputField autoComplete="new-password" control={form.control} label="API key" name="api_key" type="password" />
         </div>
         <ModelFields control={form.control} example={kind?.example} pricingUrl={kind?.pricing} />

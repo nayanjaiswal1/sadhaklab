@@ -62,15 +62,15 @@ func (s *Service) ListRules(ctx context.Context) ([]Rule, error) {
 func (r Rule) Validate() error {
 	switch {
 	case r.Handler == "" || len(r.Handler) > 128:
-		return fmt.Errorf("%w: handler must be 1-128 chars", ErrInvalidRule)
+		return fmt.Errorf("%w: the handler name must be 1-128 chars", ErrInvalidRule)
 	case r.Severity != SeverityLow && r.Severity != SeverityNormal && r.Severity != SeverityHigh:
 		return fmt.Errorf("%w: severity must be low, normal or high", ErrInvalidRule)
 	case r.DedupeWindowMinutes < 1 || r.DedupeWindowMinutes > 1440:
-		return fmt.Errorf("%w: dedupe_window_minutes must be 1-1440", ErrInvalidRule)
+		return fmt.Errorf("%w: the dedupe window must be 1-1440 minutes", ErrInvalidRule)
 	case r.StormWindowMinutes < 1 || r.StormWindowMinutes > 1440:
-		return fmt.Errorf("%w: storm_window_minutes must be 1-1440", ErrInvalidRule)
+		return fmt.Errorf("%w: the storm window must be 1-1440 minutes", ErrInvalidRule)
 	case r.StormThreshold < 1 || r.StormThreshold > 100000:
-		return fmt.Errorf("%w: storm_threshold must be 1-100000", ErrInvalidRule)
+		return fmt.Errorf("%w: the storm threshold must be 1-100000", ErrInvalidRule)
 	}
 	return nil
 }

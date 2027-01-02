@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useQueryState } from "nuqs";
 import { MoreVertical } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import {
   setAccountStatusAction,
   updateUserStatusAction,
 } from "@/app/(app)/users/actions";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface Props {
   userId: string;
@@ -37,7 +38,7 @@ export function UserActionsMenu({ userId, memberId, name, email, status, account
   const [, setManageRolesId] = useQueryState("manageRoles");
   const [, setManageFeaturesId] = useQueryState("manageFeatures");
   const [, setEditTitleId] = useQueryState("editTitle");
-  const [isPending, startTransition] = useTransition();
+  const [isPending, startTransition] = useActionTransition();
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const willSuspend = status !== "suspended";
   const willLock = accountStatus === "active";

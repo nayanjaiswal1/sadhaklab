@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreVertical } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import {
 import { archiveCourseAction, unenrollCourseAction } from "@/app/(app)/courses/actions";
 import { COURSE_ENROLLMENT_COPY as COPY } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n/context";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface CourseActionsMenuProps {
   courseId: string;
@@ -37,7 +38,7 @@ export function CourseActionsMenu({ courseId, archived, isFree }: CourseActionsM
   const { t, text } = useI18n();
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
   const [isArchived, setArchivedOptimistic] = useOptimistic(archived);
 
   function toggleArchive() {

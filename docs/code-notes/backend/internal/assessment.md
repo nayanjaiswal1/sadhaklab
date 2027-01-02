@@ -1680,7 +1680,7 @@ their (0/0) ratio would otherwise be undefined.
 ### `func (Repo) AssignGroupCourse`
 
 AssignGroupCourse assigns a course to a group and, in the same transaction,
-enrolls every student of the group's subtree in it.
+enrolls every student of the group's subtree in it. Only a published course can be assigned (ErrCourseNotPublished, 409).
 
 ### `func (Repo) CreateGroupInvitations`
 

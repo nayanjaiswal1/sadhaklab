@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/groups"
 	"github.com/mindforge/backend/internal/jobs"
 	"github.com/mindforge/backend/internal/notifications"
@@ -69,8 +70,8 @@ func seed(t *testing.T) (*fixture, context.Context) {
 	f.child = group(f.org, "sub", &f.group)
 	f.otherGrp = group(f.otherOrg, "theirs", nil)
 	exec(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, f.child, f.a)
-	id(&f.course, `INSERT INTO courses (org_id, creator_id, title, slug) VALUES ($1, $2, 'Go Course', 'go') RETURNING id`, f.org, f.admin)
-	id(&f.otherCrse, `INSERT INTO courses (org_id, creator_id, title, slug) VALUES ($1, $2, 'Theirs', 'theirs') RETURNING id`, f.otherOrg, f.outsider)
+	id(&f.course, `INSERT INTO courses (org_id, creator_id, title, slug, status) VALUES ($1, $2, 'Go Course', 'go', 'published') RETURNING id`, f.org, f.admin)
+	id(&f.otherCrse, `INSERT INTO courses (org_id, creator_id, title, slug, status) VALUES ($1, $2, 'Theirs', 'theirs', 'published') RETURNING id`, f.otherOrg, f.outsider)
 	id(&f.path, `INSERT INTO paths (org_id, name, slug) VALUES ($1, 'Onboarding', 'onboarding') RETURNING id`, f.org)
 	var section, module string
 	id(&section, `INSERT INTO course_sections (course_id, title, position) VALUES ($1, 'S', 0) RETURNING id`, f.course)
@@ -115,6 +116,9 @@ func TestValidateSchedule(t *testing.T) {
 		if err := validateSchedule(c.due, c.rem, now); (err == nil) != c.ok {
 			t.Errorf("%s: err = %v, ok = %v", name, err, c.ok)
 		}
+	}
+	if got := errtext.Message(validateSchedule(&past, nil, now), ErrInvalid); got != "The due date must be in the future." {
+		t.Errorf("past due message = %q", got)
 	}
 }
 
@@ -264,5 +268,24 @@ func TestReminders_SkipsCompleted(t *testing.T) {
 	}
 	if n, err := f.rem.Run(ctx, time.Now()); err != nil || n != 0 {
 		t.Fatalf("sent %d, %v", n, err)
+	}
+}
+
+func TestUnpublishedCourseIsNotAssignable(t *testing.T) {
+	f, ctx := seed(t)
+	for _, status := range []string{"archived", "draft"} {
+		if _, err := f.pool.Exec(ctx, `UPDATE courses SET status = $2 WHERE id = $1`, f.course, status); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.svc.Create(ctx, f.org, f.admin, CreateInput{
+			ContentType: ContentCourse, ContentID: f.course, AssigneeType: AssigneeUser, AssigneeIDs: []string{f.b},
+		})
+		if !errors.Is(err, ErrNotServable) || f.enrolled(t, f.b) != 0 {
+			t.Errorf("%s: err = %v, enrolled = %d, want refused and nobody enrolled", status, err, f.enrolled(t, f.b))
+		}
+		o, err := f.svc.Options(ctx, f.org)
+		if err != nil || len(o.Courses) != 0 {
+			t.Errorf("%s: picker = %v, %v, want no courses", status, o.Courses, err)
+		}
 	}
 }

@@ -214,6 +214,14 @@ underneath as tappable rows.
 
 Outside the component so the render stays pure (react-hooks/purity).
 
+## quick-create-popover.tsx
+
+### `export function QuickCreatePopover({ beside = false, ...form }: QuickCreatePopoverProps) {`
+
+The form is taller than most laptop screens. The popover is capped at the space Radix measures, the fields scroll and
+the Create and Cancel row stays put. A month cell opens it to the side on wide screens: there it can use the full
+height, while above or below a middle row leaves under half.
+
 ## segmented-control.tsx
 
 ### `export function SegmentedControl<T extends string>({ label, value, options, onChange, c...`

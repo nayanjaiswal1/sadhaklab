@@ -13,14 +13,14 @@ export default async function PlatformWhatsNewPage() {
   return (
     <div className="page-container">
       <PageHeader
-        description="Entries people see under What's new in the top bar. Publishing shows them right away."
+        description="Entries people see under the What's new button, next to notifications. The button shows once an entry is published."
         title="What's new"
       >
         <EntryFormDialog />
       </PageHeader>
 
       {entries.length === 0 ? (
-        <p className="empty-state mt-6">No entries yet. Add one to populate the sidebar panel.</p>
+        <p className="empty-state mt-6">No entries yet. Publish one to show the What&apos;s new button.</p>
       ) : (
         <div className="space-y-4 mt-6">
           {entries.map((entry) => (

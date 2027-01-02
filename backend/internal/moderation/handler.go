@@ -7,6 +7,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
 
@@ -23,7 +24,7 @@ var domainErrors = map[error]httputil.ErrSpec{
 	ErrInvalid:         {Status: http.StatusUnprocessableEntity},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong.")
 
 func (h *Handler) CreateReport(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireClaims(w, r)

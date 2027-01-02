@@ -15,7 +15,7 @@ export function ModelFields<T extends ModelValues>({ control, example, pricingUr
     <>
       <div className={pricesOnly ? "grid-responsive-2" : "grid gap-4 md:grid-cols-3"}>
         {!pricesOnly && (
-          <FormInputField autoComplete="off" control={control} label="Model id" name={"model" as FieldPath<T>} placeholder={example} spellCheck={false} />
+          <FormInputField autoComplete="off" control={control} label="Model id" name={"model" as FieldPath<T>} placeholder={example && `e.g. ${example}`} spellCheck={false} />
         )}
         <FormInputField autoComplete="off" control={control} inputMode="decimal" label="Input price (USD per million tokens)" name={"input_usd_per_mtok" as FieldPath<T>} />
         <FormInputField autoComplete="off" control={control} inputMode="decimal" label="Output price (USD per million tokens)" name={"output_usd_per_mtok" as FieldPath<T>} />

@@ -204,6 +204,8 @@ each public course page and /login are listed. /labs/catalog is not, since it se
 Every page sets `metadata` or `generateMetadata`, otherwise the tab shows the root default
 ("<brand> — Forge your knowledge"). Detail pages title themselves with the entity name (lab, mentor, ticket subject,
 block, path, contest, user, role) through the same cached `apiGet` the page uses, so it costs no extra request.
+A layout that names a section must return `title: await sectionTitle(name)` (lib/server/section-title.ts). A plain string
+there drops the root template, and every page below loses "| <brand>".
 The top-bar breadcrumb reads the current crumb from this title (lib/use-breadcrumb-trail.ts).
 
 ## not-found.tsx

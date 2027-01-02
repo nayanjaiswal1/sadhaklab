@@ -13,6 +13,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/payments"
 	"github.com/mindforge/backend/internal/pricing"
 	"github.com/nayanjaiswal1/kit/httputil"
@@ -54,7 +55,7 @@ func NewHandler(svc *Service, perms *authz.Service, limiter *ratelimit.Limiter) 
 	return &Handler{svc: svc, perms: perms, limiter: limiter}
 }
 
-var writeErr = httputil.DomainErrorWriter(map[error]httputil.ErrSpec{
+var writeErr = errtext.DomainErrorWriter(map[error]httputil.ErrSpec{
 	ErrNotFound:                   {Status: http.StatusNotFound, Message: "Not found."},
 	ErrNoSubscription:             {Status: http.StatusNotFound, Message: "There is no active subscription."},
 	ErrNotOnSale:                  {Status: http.StatusUnprocessableEntity, Message: "This plan is not on sale in your country and currency."},

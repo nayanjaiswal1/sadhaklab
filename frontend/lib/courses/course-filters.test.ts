@@ -46,6 +46,10 @@ describe("course catalog facets", () => {
     expect(run(catalog, { price_min: "2000", price_max: "400", sort: "title" })).toEqual(["a", "b"]);
   });
 
+  it("the archived view keeps every archived course, enrolled or not", () => {
+    expect(run(catalog, { status: "archived", sort: "title" })).toEqual(["a", "b", "c", "d"]);
+  });
+
   it("facets combine with existing filters", () => {
     expect(run(catalog, { tags: "sql", price: "paid", duration: "2to5" })).toEqual(["b"]);
   });

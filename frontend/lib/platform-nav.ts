@@ -22,9 +22,9 @@ const PLATFORM_NAV_GROUPS: PlatformNavGroup[] = [
     items: [{ label: "Overview", href: ROUTES.PLATFORM_HOME, icon: LayoutDashboard, exact: true }],
   },
   {
-    label: "People",
+    label: "Accounts",
     items: [
-      { label: "Users",           href: ROUTES.PLATFORM_USERS,           icon: Users },
+      { label: "All users",       href: ROUTES.PLATFORM_USERS,           icon: Users },
       { label: "Access requests", href: ROUTES.PLATFORM_ACCESS_REQUESTS, icon: UserPlus },
       { label: "Email",           href: ROUTES.PLATFORM_EMAIL,           icon: Mail },
     ],
@@ -54,9 +54,9 @@ const PLATFORM_NAV_GROUPS: PlatformNavGroup[] = [
     label: "Jobs & ops",
     items: [
       { label: "AI usage & settings", href: ROUTES.PLATFORM_AI_USAGE, icon: Cpu },
-      { label: "Labs", href: ROUTES.PLATFORM_LABS, icon: FlaskConical, staffHref: ROUTES.PLATFORM_LAB_ECONOMICS },
+      { label: "Platform labs", href: ROUTES.PLATFORM_LABS, icon: FlaskConical, staffHref: ROUTES.PLATFORM_LAB_ECONOMICS },
       { label: "Jobs",      href: ROUTES.PLATFORM_JOBS,      icon: Briefcase, ownerOnly: true },
-      { label: "Audit log", href: ROUTES.PLATFORM_AUDIT_LOG, icon: ScrollText, ownerOnly: true },
+      { label: "Platform audit log", href: ROUTES.PLATFORM_AUDIT_LOG, icon: ScrollText, ownerOnly: true },
     ],
   },
   {

@@ -33,7 +33,7 @@ func (s *Service) StartCheckout(ctx context.Context, req courses.CheckoutRequest
 		return courses.CheckoutSession{}, fmt.Errorf("mentoring.StartCheckout: %w", err)
 	}
 	if course.IsFree || course.PriceCents <= 0 {
-		return courses.CheckoutSession{}, fmt.Errorf("%w: course is free", ErrInvalid)
+		return courses.CheckoutSession{}, fmt.Errorf("%w: this course is free", ErrInvalid)
 	}
 
 	if course.Status != courses.StatusPublished {

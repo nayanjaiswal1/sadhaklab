@@ -25,7 +25,7 @@ export default function ContactPage() {
 
   return (
     <LegalPage description="Every address below reaches a person. No sign-in needed." title="Contact">
-      <h2>Help with your account, courses or billing</h2>
+      <h2>Help with your account, courses, billing or organization plans</h2>
       {support ? (
         <p>
           Email <a href={`mailto:${support}`}>{support}</a>. Signed in? You can also open a ticket from the{" "}
@@ -61,9 +61,9 @@ export default function ContactPage() {
 
       {dpa && (
         <>
-          <h2>Organizations</h2>
+          <h2>Data processing agreements</h2>
           <p>
-            Data processing agreements and organization questions: <a href={`mailto:${dpa}`}>{dpa}</a>.
+            For your organization&apos;s data processing agreement, email <a href={`mailto:${dpa}`}>{dpa}</a>.
           </p>
         </>
       )}

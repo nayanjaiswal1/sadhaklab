@@ -17,13 +17,14 @@ import type { ChecklistOption } from "@nayanjaiswal1/kit/ui/checklist-grid";
 import type { Coupon } from "@/lib/server/coupons";
 import { useCurrency, useMoney } from "@nayanjaiswal1/kit/ui/currency-context";
 import { toMajorUnits, toMinorUnits } from "@nayanjaiswal1/kit/lib/money";
+import { useActionTransition } from "@/lib/use-action-transition";
 import { updateCouponAction } from "./actions";
-import { couponLimitsShape, limitsFromCoupon, limitsToPayload } from "./coupon-limits";
+import { couponLimitsShape, limitsFromCoupon, limitsToPayload, optionalPositive, optionalPositiveInt } from "@/lib/coupons";
 
 const Schema = z.object({
   description: z.string().max(255).optional(),
-  max_discount: z.coerce.number().positive().optional(),
-  max_redemptions: z.coerce.number().int().positive().optional(),
+  max_discount: optionalPositive,
+  max_redemptions: optionalPositiveInt,
   ...couponLimitsShape,
 });
 type FormInput = z.input<typeof Schema>;
@@ -53,7 +54,9 @@ export function EditCouponDialog({ coupon, courseOptions }: EditCouponDialogProp
     },
   });
 
-  const onSubmit = async (data: FormData) => {
+  const [saving, save] = useActionTransition();
+
+  const onSubmit = (data: FormData) => save(async () => {
     const res = await updateCouponAction(coupon.id, {
       description: data.description?.trim() ?? "",
       is_active: coupon.is_active,
@@ -70,7 +73,7 @@ export function EditCouponDialog({ coupon, courseOptions }: EditCouponDialogProp
     }
     toast.success("Coupon updated.");
     void setOpenId(null);
-  };
+  });
 
   return (
     <Dialog
@@ -155,8 +158,8 @@ export function EditCouponDialog({ coupon, courseOptions }: EditCouponDialogProp
               />
               <p className="text-xs text-muted-foreground">Leave empty to apply to any paid course in the org.</p>
             </FormItem>
-            <Button disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Saving…" : "Save changes"}
+            <Button disabled={saving} type="submit">
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           </form>
         </Form>

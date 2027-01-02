@@ -36,6 +36,8 @@ const PermissionManageRefunds = "payments.manage_refunds"
 
 const PermissionManageBooking = "mentoring.manage_session_booking"
 
+const PermissionManagePolicy = "mentoring.manage_booking_policy"
+
 const PermissionHostSessions = "mentoring.view_students"
 
 const FeatureKey = "session_booking"

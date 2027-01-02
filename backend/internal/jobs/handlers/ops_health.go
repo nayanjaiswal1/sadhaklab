@@ -126,7 +126,9 @@ func (h *OpsHealthHandler) checkAIErrorRate(ctx context.Context) error {
 
 func aiFailingFeatures(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	rows, err := pool.Query(ctx,
-		`SELECT feature, model, COUNT(*) FILTER (WHERE outcome = 'error'), COUNT(*) FROM ai_usage_events
+		`SELECT feature, model, COUNT(*) FILTER (WHERE outcome = 'error'), COUNT(*),
+		        COALESCE((ARRAY_AGG(error ORDER BY created_at DESC) FILTER (WHERE error IS NOT NULL))[1], '')
+		 FROM ai_usage_events
 		 WHERE payer = 'site' AND created_at > NOW() - make_interval(secs => $1)
 		 GROUP BY feature, model
 		 HAVING COUNT(*) >= $2 AND COUNT(*) FILTER (WHERE outcome = 'error') * 100 >= $3 * COUNT(*)
@@ -138,12 +140,16 @@ func aiFailingFeatures(ctx context.Context, pool *pgxpool.Pool) ([]string, error
 	defer rows.Close()
 	var failing []string
 	for rows.Next() {
-		var feature, model string
+		var feature, model, reason string
 		var failed, total int
-		if err := rows.Scan(&feature, &model, &failed, &total); err != nil {
+		if err := rows.Scan(&feature, &model, &failed, &total, &reason); err != nil {
 			return nil, fmt.Errorf("handlers.ops_health: ai error rate scan: %w", err)
 		}
-		failing = append(failing, fmt.Sprintf("%s on %s: %d of %d failed", feature, model, failed, total))
+		line := fmt.Sprintf("%s on %s: %d of %d failed", feature, model, failed, total)
+		if reason != "" {
+			line += " (" + reason + ")"
+		}
+		failing = append(failing, line)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("handlers.ops_health: ai error rate rows: %w", err)

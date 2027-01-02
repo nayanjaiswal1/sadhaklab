@@ -14,7 +14,7 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import { nullIfMissing } from "@/lib/server/api";
 import { getCurrentUser, viewerTimeZone } from "@/lib/server/auth";
-import { requireAnyPermission } from "@/lib/server/permissions";
+import { getMyPermissions, requireAnyPermission } from "@/lib/server/permissions";
 import { getBookingConfig, listPacks } from "@/lib/server/sessions";
 import { formatDate, formatDateTime } from "@/lib/tickets/format";
 import { getTutorClass, getTutorStudent, requireTutorOrg } from "@/lib/tutor/server";
@@ -37,23 +37,25 @@ export default async function StudentPage({ params }: Props) {
   await requireTutorOrg();
   await requireAnyPermission([PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING]);
   const { studentId } = await params;
-  const [detail, { config }, packs, { teachers }, user, timeZone] = await Promise.all([
+  const [detail, { config }, packs, { teachers }, user, timeZone, perms] = await Promise.all([
     getTutorStudent(studentId).catch(nullIfMissing),
     getBookingConfig(),
     listPacks(),
     getTutorClass(),
     getCurrentUser(),
     viewerTimeZone(),
+    getMyPermissions(),
   ]);
   if (!detail) notFound();
   const { student, classes, homework, ledger } = detail;
+  const recordsPayments = perms.includes(PERMISSIONS.MENTORING.MANAGE_BOOKING_POLICY);
   const canHost = config.enabled && teachers.some((t) => t.id === user?.id);
 
   return (
     <div className="page-container space-y-8">
       <PageHeader description={`${student.email} · joined ${formatDate(student.joined_at, undefined, timeZone)}`} title={student.name}>
         <div className="flex flex-wrap gap-2">
-          <PaymentDialog packs={packs} studentId={student.id} studentName={student.name} />
+          {recordsPayments && <PaymentDialog packs={packs} studentId={student.id} studentName={student.name} />}
           {canHost && user && (
             <BookSessionDialog
               balance={student.credits}
@@ -123,7 +125,7 @@ export default async function StudentPage({ params }: Props) {
 
       <section className="flex flex-col gap-3">
         <h2 className="section-title">Payments and classes used</h2>
-        <CreditHistory entries={ledger} timeZone={timeZone} undoFor={student.id} />
+        <CreditHistory entries={ledger} timeZone={timeZone} undoFor={recordsPayments ? student.id : undefined} />
       </section>
     </div>
   );

@@ -107,3 +107,9 @@ reference IDs the generated files created).
 TestSeedFixturesEmbedded is a smoke check that every fixture file this
 package expects to auto-load actually matches one of the go:embed patterns
 — the exact class of bug this file was rewritten to make impossible.
+
+## migrations/040_booking_policy_permission.sql
+
+Instructors held `mentoring.manage_session_booking`, which also opened the org-wide policy, packs and credits. The new
+code goes to `tenant_admin` and to every custom role that held the old one, because an admin chose those rights. System
+roles are shared by all organizations, so the change covers existing and new ones.

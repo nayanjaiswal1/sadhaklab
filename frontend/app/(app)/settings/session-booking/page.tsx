@@ -1,4 +1,4 @@
-import { getMyPermissions, permissionDenied } from "@/lib/server/permissions";
+import { requireAnyPermission } from "@/lib/server/permissions";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import { getBookingConfig, listPacks } from "@/lib/server/sessions";
 import { BookingPolicyForm } from "@/components/sessions/booking-policy-form";
@@ -8,10 +8,7 @@ import { GrantCreditsDialog } from "@/components/sessions/grant-credits-dialog";
 export const metadata = { title: "Session booking" };
 
 export default async function SessionBookingSettingsPage() {
-  const myPerms = await getMyPermissions();
-  if (!myPerms.includes(PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING)) {
-    permissionDenied();
-  }
+  await requireAnyPermission([PERMISSIONS.MENTORING.MANAGE_BOOKING_POLICY]);
 
   const [{ config }, packs] = await Promise.all([getBookingConfig(), listPacks(true)]);
 

@@ -219,10 +219,10 @@ Spaced repetition (SM-2): pure math — no AI.
 - `Retry-After: <seconds>` — tells clients when they can retry
 
 **Current limits** (configured via env):
-- `AUTH_RATE_LIMIT_MAX` — max requests per window on `/api/auth/*` (default 10)
+- `AUTH_RATE_LIMIT_MAX` — max requests per window on each `/api/auth/*` route except `/api/auth/refresh` (default 10)
 - `MFA_FAIL_MAX` — wrong 2FA codes per account per 24h before MFA verify is refused and challenges invalidated (default 10)
 - `AUTH_RATE_LIMIT_WINDOW` — window duration (default 1m)
-- `PUBLIC_RATE_LIMIT_MAX` / `PUBLIC_RATE_LIMIT_WINDOW` — per-IP budget on unauthenticated routes (`/oauth/*`, `/mcp`, `/api/p/`, `/api/public/`, `/api/certificates/`, `/api/invitations/`, the ICS feed) (default 120 / 1m)
+- `PUBLIC_RATE_LIMIT_MAX` / `PUBLIC_RATE_LIMIT_WINDOW` — per-IP budget on unauthenticated routes (`/oauth/*`, `/mcp`, `/api/p/`, `/api/public/`, `/api/certificates/`, `/api/invitations/`, the ICS feed) and, counted on its own, `/api/auth/refresh`, which one browser or one classroom address calls in bursts (default 120 / 1m)
 - `OAUTH_REGISTER_RATE_LIMIT_MAX` / `_WINDOW` — dynamic client registration `/oauth/register` (default 10 / 1h)
 - `USER_RATE_LIMIT_MAX` / `USER_RATE_LIMIT_WINDOW` — per-user budget on every authenticated route (default 600 / 1m)
 - `LLM_USER_MAX_PER_HOUR` / `LLM_USER_MAX_PER_DAY` — per-user LLM call caps, enforced by `ai.QuotaProvider` wrapping the provider so every AI feature shares one budget; exceeding it returns `429` (default 60 / 300)

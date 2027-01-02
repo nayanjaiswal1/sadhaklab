@@ -29,6 +29,7 @@ describe("hasOwnPage", () => {
 describe("pageTitleLabel", () => {
   it("takes the page name from a branded title and ignores the bare site title", () => {
     expect(pageTitleLabel("LeetCode 150 Roadmap | SadhakLab", "SadhakLab")).toBe("LeetCode 150 Roadmap");
+    expect(pageTitleLabel("My learning · Dashboard | SadhakLab", "SadhakLab")).toBe("My learning");
     expect(pageTitleLabel("SadhakLab: Forge your knowledge", "SadhakLab")).toBeNull();
     expect(pageTitleLabel("Docker basics | MindForge", "SadhakLab")).toBeNull();
   });

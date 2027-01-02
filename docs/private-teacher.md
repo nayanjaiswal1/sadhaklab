@@ -39,5 +39,5 @@ A small version of the app for one teacher and their own students (for example s
 |---|---|
 | `GET /api/tutor/class` | signed in, member of the teacher's organization |
 | `GET /api/tutor/students`, `GET /api/tutor/students/{id}` | `mentoring.manage_session_booking` |
-| `POST /api/session-booking/credits/payment` | `mentoring.manage_session_booking` |
+| `POST /api/session-booking/credits/payment` | `mentoring.manage_booking_policy` (owner and admin; an instructor sees the students but not the payment buttons) |
 | `GET /api/groups/{id}/homework/{id}/recipients` | mentor of the group |

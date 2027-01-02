@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -9,20 +9,24 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { deleteRoleAction, disableRoleAction, enableRoleAction } from "@/app/(app)/admin/rbac/roles/actions";
 import { humanizeKey } from "@/lib/humanize";
 import type { ActionResult } from "@/lib/server/api";
+import { useActionTransition } from "@/lib/use-action-transition";
+import type { RoleEdit } from "./role-table";
 
 interface Props {
   roleId: string;
   roleName: string;
   isActive: boolean;
+  onEdit: (edit: RoleEdit) => void;
 }
 
-export function RoleActionsMenu({ roleId, roleName, isActive }: Props) {
-  const [isPending, startTransition] = useTransition();
+export function RoleActionsMenu({ roleId, roleName, isActive, onEdit }: Props) {
+  const [isPending, startTransition] = useActionTransition();
   const [confirm, setConfirm] = useState<"disable" | "delete" | null>(null);
   const label = humanizeKey(roleName);
 
-  function run(action: (id: string) => Promise<ActionResult>, done: string) {
+  function run(action: (id: string) => Promise<ActionResult>, active: boolean | null, done: string) {
     startTransition(async () => {
+      onEdit({ ids: [roleId], active });
       const result = await action(roleId);
       if (result.error) toast.error(result.error);
       else toast.success(`${label} ${done}.`);
@@ -42,7 +46,7 @@ export function RoleActionsMenu({ roleId, roleName, isActive }: Props) {
           {isActive ? (
             <DropdownMenuItem onSelect={() => setConfirm("disable")}>Disable</DropdownMenuItem>
           ) : (
-            <DropdownMenuItem onSelect={() => run(enableRoleAction, "enabled")}>Enable</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => run(enableRoleAction, true, "enabled")}>Enable</DropdownMenuItem>
           )}
           <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirm("delete")}>
             Delete
@@ -60,7 +64,7 @@ export function RoleActionsMenu({ roleId, roleName, isActive }: Props) {
         open={confirm !== null}
         pending={isPending}
         title={confirm === "delete" ? `Delete ${label}?` : `Disable ${label}?`}
-        onConfirm={() => (confirm === "delete" ? run(deleteRoleAction, "deleted") : run(disableRoleAction, "disabled"))}
+        onConfirm={() => (confirm === "delete" ? run(deleteRoleAction, null, "deleted") : run(disableRoleAction, false, "disabled"))}
         onOpenChange={(open) => !open && setConfirm(null)}
       />
     </>

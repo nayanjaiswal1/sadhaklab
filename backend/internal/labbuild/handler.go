@@ -11,6 +11,7 @@ import (
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
 	"github.com/mindforge/backend/internal/courses"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/labauthor"
 	"github.com/mindforge/backend/internal/labs"
 	"github.com/mindforge/backend/internal/library"
@@ -79,7 +80,7 @@ func writeErr(w http.ResponseWriter, err error) {
 			if errors.Is(err, ErrBuildRateLimit) {
 				w.Header().Set("Retry-After", "3600")
 			}
-			httputil.WriteDomainError(w, err, errSpecs, "Something went wrong.")
+			errtext.WriteDomainError(w, err, errSpecs, "Something went wrong.")
 			return
 		}
 	}

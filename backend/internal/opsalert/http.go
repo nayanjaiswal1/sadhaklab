@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	apimiddleware "github.com/mindforge/backend/internal/middleware"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -50,7 +51,7 @@ func (h *HTTPHandler) put(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, err := h.svc.UpsertRule(r.Context(), rule, claims.UserID)
 	if errors.Is(err, ErrInvalidRule) {
-		httputil.WriteError(w, http.StatusBadRequest, err.Error())
+		httputil.WriteError(w, http.StatusBadRequest, errtext.Message(err, ErrInvalidRule))
 		return
 	}
 	if err != nil {

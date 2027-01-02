@@ -9,6 +9,7 @@ import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Checkbox } from "@nayanjaiswal1/kit/ui/checkbox";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
+import { localToday } from "@/lib/local-datetime";
 import { dueFromDateInput, type AssignmentOption, type AssignmentOptions } from "@/lib/orgs/assignments";
 import ROUTES from "@/lib/routes";
 import type { ActionResult } from "@/lib/server/api";
@@ -109,7 +110,7 @@ export function AssignForm({ options }: { options: AssignmentOptions }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
           <label className="text-sm font-medium" htmlFor={`${id}-due`}>Due date (optional)</label>
-          <DateInput id={`${id}-due`} onChange={(e) => setDue(e.target.value)} placeholder="No due date" value={due} />
+          <DateInput id={`${id}-due`} min={localToday()} onChange={(e) => setDue(e.target.value)} placeholder="No due date" value={due} />
         </div>
         {due && (
           <div className="flex min-w-0 flex-col gap-2">

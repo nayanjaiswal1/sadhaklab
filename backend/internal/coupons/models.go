@@ -16,6 +16,8 @@ var (
 	ErrNotFound = errors.New("coupons: not found")
 	ErrInvalid  = errors.New("coupons: invalid input")
 
+	ErrInUse = errors.New("coupons: used in a purchase")
+
 	ErrNotStarted   = errors.New("coupons: not active yet")
 	ErrExpired      = errors.New("coupons: expired")
 	ErrInactive     = errors.New("coupons: deactivated")

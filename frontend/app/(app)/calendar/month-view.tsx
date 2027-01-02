@@ -3,9 +3,9 @@
 import { getMonthGridDays, isSameDay } from "@/app/(app)/calendar/calendar-math";
 import { AgendaDayGroup } from "@/app/(app)/calendar/agenda-day-group";
 import { EventBlock, layerMetaFor, primaryLayerFor } from "@/app/(app)/calendar/event-block";
-import { EnhancedQuickCreate } from "@/app/(app)/calendar/enhanced-quick-create";
+import { QuickCreatePopover } from "@/app/(app)/calendar/quick-create-popover";
 import { useNow } from "@/app/(app)/calendar/use-now";
-import { Popover, PopoverAnchor, PopoverContent } from "@nayanjaiswal1/kit/ui/popover";
+import { Popover, PopoverAnchor } from "@nayanjaiswal1/kit/ui/popover";
 import type { CalendarEvent, CalendarEventPriority } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
 
@@ -139,20 +139,13 @@ export function MonthView({
                   {/* eslint-enable jsx-a11y/prefer-tag-over-role */}
                 </PopoverAnchor>
                 {isCreatingHere && (
-                  <PopoverContent
-                    align="start"
-                    aria-label="New event"
-                    className="w-96 max-w-[calc(100vw-2rem)]"
-                    collisionPadding={16}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <EnhancedQuickCreate
-                      defaultEnd={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 30)}
-                      defaultStart={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0)}
-                      onCancel={onCreateCancel}
-                      onCreate={onCreateSubmit}
-                    />
-                  </PopoverContent>
+                  <QuickCreatePopover
+                    beside
+                    defaultEnd={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 30)}
+                    defaultStart={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0)}
+                    onCancel={onCreateCancel}
+                    onCreate={onCreateSubmit}
+                  />
                 )}
               </Popover>
             );

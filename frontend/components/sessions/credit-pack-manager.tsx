@@ -1,5 +1,6 @@
 "use client";
 
+import { useOptimistic } from "react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +17,7 @@ import { FormSwitchField } from "@nayanjaiswal1/kit/ui/form-switch-field";
 import { useCurrency } from "@nayanjaiswal1/kit/ui/currency-context";
 import { formatMoney, toMajorUnits, toMinorUnits } from "@nayanjaiswal1/kit/lib/money";
 import { ActionButton } from "@/components/cohort/action-button";
+import { useActionTransition } from "@/lib/use-action-transition";
 import { deleteCreditPackAction, saveCreditPackAction, type CreditPack } from "@/lib/server/sessions";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 
@@ -45,11 +47,13 @@ function PackFormDialog({ open, onOpenChange, pack, orgCurrency }: PackFormDialo
       description: pack?.description ?? "",
       sessions: pack?.sessions ?? 1,
       price_major: pack ? toMajorUnits(pack.price_cents, currency) : 0,
-      active: pack?.active ?? true,
+      active: pack?.active ?? false,
     },
   });
 
-  const onSubmit = async (data: FormData) => {
+  const [saving, save] = useActionTransition();
+
+  const onSubmit = (data: FormData) => save(async () => {
     const res = await saveCreditPackAction({
       id: pack?.id,
       name: data.name.trim(),
@@ -62,9 +66,9 @@ function PackFormDialog({ open, onOpenChange, pack, orgCurrency }: PackFormDialo
       toast.error(res.error);
       return;
     }
-    toast.success(pack ? "Pack updated." : "Pack created.");
+    toast.success(pack ? "Pack updated." : data.active ? "Pack created." : "Pack created. Make it active when students can buy it.");
     onOpenChange(false);
-  };
+  });
 
   const watchedPriceMajor = useWatch({ control: form.control, name: "price_major" });
   const priceMajor = Number(watchedPriceMajor) || 0;
@@ -92,12 +96,12 @@ function PackFormDialog({ open, onOpenChange, pack, orgCurrency }: PackFormDialo
             </div>
             <FormSwitchField
               control={form.control}
-              description="Inactive packs are hidden from students but stay visible here."
+              description={pack ? "Inactive packs are hidden from students but stay visible here." : "A new pack starts off, so you can check it first. Students can see and buy it once you turn this on."}
               label="Active"
               name="active"
             />
-            <Button disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Saving…" : pack ? "Save changes" : "Create pack"}
+            <Button disabled={saving} type="submit">
+              {saving ? "Saving…" : pack ? "Save changes" : "Create pack"}
             </Button>
           </form>
         </Form>
@@ -110,7 +114,8 @@ interface CreditPackManagerProps {
   packs: CreditPack[];
 }
 
-export function CreditPackManager({ packs }: CreditPackManagerProps) {
+export function CreditPackManager({ packs: saved }: CreditPackManagerProps) {
+  const [packs, hidePack] = useOptimistic(saved, (list, id: string) => list.filter((p) => p.id !== id));
   const [editingId, setEditingId] = useQueryState("pack", parseAsString);
   const orgCurrency = useCurrency();
   const editingPack = editingId && editingId !== "new" ? (packs.find((p) => p.id === editingId) ?? null) : null;
@@ -160,7 +165,10 @@ export function CreditPackManager({ packs }: CreditPackManagerProps) {
                     <ActionButton
                       className="ms-1"
                       confirm={{ title: `Delete ${pack.name}?`, description: "Only a pack nobody has bought can be deleted. Make a sold pack inactive instead.", label: "Delete pack" }}
-                      run={() => deleteCreditPackAction(pack.id)}
+                      run={() => {
+                        hidePack(pack.id);
+                        return deleteCreditPackAction(pack.id);
+                      }}
                       size="sm"
                       success="Pack deleted."
                       variant="ghost"

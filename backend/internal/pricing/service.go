@@ -42,7 +42,7 @@ func (s *Service) Update(ctx context.Context, id string, t Tier, updatedBy strin
 		return Tier{}, fmt.Errorf("%w: tagline is required", ErrInvalid)
 	}
 	if t.CTALabel == "" {
-		return Tier{}, fmt.Errorf("%w: cta_label is required", ErrInvalid)
+		return Tier{}, fmt.Errorf("%w: the button label is required", ErrInvalid)
 	}
 
 	features := make([]string, 0, len(t.Features))
@@ -62,13 +62,13 @@ func (s *Service) Update(ctx context.Context, id string, t Tier, updatedBy strin
 		if href == "" {
 			t.CTAHref = nil
 		} else if !safeCTAHref(href) {
-			return Tier{}, fmt.Errorf("%w: cta_href must be a path starting with / or an http(s) link", ErrInvalid)
+			return Tier{}, fmt.Errorf("%w: the button link must be a path starting with / or an http(s) link", ErrInvalid)
 		} else {
 			t.CTAHref = &href
 		}
 	}
 	if !t.CTADisabled && t.CTAHref == nil {
-		return Tier{}, fmt.Errorf("%w: cta_href is required when the CTA is enabled", ErrInvalid)
+		return Tier{}, fmt.Errorf("%w: the button link is required when the button is on", ErrInvalid)
 	}
 	if t.CTADisabled {
 		t.CTAHref = nil

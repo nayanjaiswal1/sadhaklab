@@ -105,7 +105,7 @@ func (r *Repo) GetBundleDetail(ctx context.Context, orgID, userID, bundleID, slu
 
 	rows, err := r.pool.Query(ctx,
 		`SELECT c.id, c.slug, c.title, c.description, c.cover_url, c.difficulty, c.status, c.is_free,
-		        c.price_cents, c.estimated_hours, c.duration_days, bi.position, e.id IS NOT NULL,
+		        c.price_cents, `+contentHoursSQL+`, c.duration_days, bi.position, e.id IS NOT NULL,
 		        COALESCE(mp.completed, 0), COALESCE(mp.total, 0), COALESCE(mp.pct, 0)
 		 FROM course_bundle_items bi
 		 JOIN courses c ON c.id = bi.course_id

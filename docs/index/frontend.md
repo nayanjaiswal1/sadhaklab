@@ -342,7 +342,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 ## Server actions
 
 - `frontend/app/(app)/admin/content-reports/actions.ts`: resolveContentReportAction
-- `frontend/app/(app)/admin/coupons/actions.ts`: loadMoreCouponsAction, createCouponAction, updateCouponAction, deactivateCouponAction
+- `frontend/app/(app)/admin/coupons/actions.ts`: loadMoreCouponsAction, createCouponAction, updateCouponAction, setCouponActiveAction, deleteCouponAction
 - `frontend/app/(app)/admin/rbac/roles/actions.ts`: createRoleAction, disableRoleAction, deleteRoleAction, enableRoleAction, bulkDisableRolesAction, bulkEnableRolesAction, updateRoleAction
 - `frontend/app/(app)/admin/regional-pricing/actions.ts`: saveRegionalPricingAction
 - `frontend/app/(app)/assessments/[id]/results/actions.ts`: loadMoreAttemptsAction, loadMoreCandidatesAction
@@ -596,6 +596,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `course-card-hover-panel.tsx`: CourseCardHoverPanel
 - `course-card.tsx`: CourseCard
 - `course-cover.tsx`: CourseCover
+- `course-delete-button.tsx`: CourseDeleteButton
 - `course-details.tsx`: CourseIncludes, CourseDetails
 - `course-docs-toggle.tsx`: CourseDocsToggle
 - `course-extras.tsx`: CourseExtras
@@ -1057,7 +1058,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `landing-terminal-mock.tsx`: TerminalMock
 - `landing-theme-button.tsx`: LandingThemeButton
 - `org-assessment-mock.tsx`: OrgAssessmentMock
-- `org-landing-content.ts`: ORG_STATS, ORG_STEPS, OrgSceneId, orgScenes, ROLE_COLUMNS, OrgRole, ROLE_MATRIX, orgTiles, orgFaqs
+- `org-landing-content.ts`: roleLabel, ORG_STATS, ORG_STEPS, OrgSceneId, orgScenes, ROLE_COLUMNS, OTHER_ROLES, ROLE_MATRIX, orgTiles, orgFaqs
 - `org-landing-page.tsx`: OrgLandingPage
 - `org-members-mock.tsx`: OrgMembersMock
 - `org-product-mocks.tsx`: BatchChatMock, PublicTestMock
@@ -1454,6 +1455,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `breadcrumb.tsx`: BreadcrumbItem, Breadcrumb
 - `build-version.tsx`: BuildVersion
 - `code-order-question.tsx`: CodeOrderQuestion
+- `crumb-name.tsx`: CrumbName
 - `date-input.tsx`: DayGrid, DateInput, FormDateField
 - `detail-skeleton.tsx`: DetailSkeleton, SectionSkeleton
 - `duration-chip.tsx`: DurationChip
@@ -1835,7 +1837,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `permission-codes.ts`: PERMISSIONS, ACCESS
 - `permission-filter.ts`: PermissionGated, isPermitted
 - `permissions.tsx`: PermissionProvider, usePermissions, useHasPermission, useHasAnyPermission, useHasAllPermissions
-- `role-icons.ts`: ROLE_ICONS, roleIcon
+- `role-icons.ts`: ROLE_ICONS, SystemRole, SYSTEM_ROLES, roleIcon
 - `role-name.ts`: roleNameSchema
 
 ### lib/billing/
@@ -1848,7 +1850,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 ### lib/
 
 - `branding-context.tsx`: Branding, BrandingProvider, useBranding
-- `breadcrumb-labels.ts`: humanizeSegment, pageTitleLabel, hasOwnPage
+- `breadcrumb-labels.ts`: CRUMB_META, humanizeSegment, pageTitleLabel, hasOwnPage
 
 ### lib/bundles/
 
@@ -1890,9 +1892,13 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `actions.ts`: createContestAction, updateContestAction, publishContestAction, deleteContestAction, registerContestAction, searchContestProblemsAction
 - `types.ts`: ContestPhase, ContestScoring, Contest, ContestInput, BoardRow, ContestBoard, ProblemOption, CONTEST_PHASE_LABEL, CONTEST_SCORING_OPTIONS, problemLetter, formatContestTime
 
+### lib/
+
+- `coupons.ts`: optionalPositive, optionalPositiveInt, couponLimitsShape, createCouponSchema, limitsToPayload, limitsFromCoupon
+
 ### lib/courses/
 
-- `actions.ts`: createCourseAction, enrollAction, migrateAnonProgressAction, submitReviewAction, updateProgressAction, saveCourseProgressAction, recordCheckAttemptAction, saveLessonNoteAction, deleteLessonNoteAction, createModuleAction, updateCourseAction, createSectionAction, updateSectionAction, deleteSectionAction, reorderSectionsAction, updateModuleAction, updateModuleLabRequiredAction, setNotesModuleLabAction, deleteModuleAction, reorderModulesAction, publishCourseAction, archiveCourseAction, restoreCourseAction, uploadAssetAction, upsertFinalTestAction, submitFinalTestAttemptAction, upsertCertificateRuleAction, saveAccessRulesAction, saveCourseSEOAction, importLessonsAction, saveCourseGeoRulesAction
+- `actions.ts`: createCourseAction, enrollAction, migrateAnonProgressAction, submitReviewAction, updateProgressAction, saveCourseProgressAction, recordCheckAttemptAction, saveLessonNoteAction, deleteLessonNoteAction, createModuleAction, updateCourseAction, createSectionAction, updateSectionAction, deleteSectionAction, reorderSectionsAction, updateModuleAction, updateModuleLabRequiredAction, setNotesModuleLabAction, deleteModuleAction, reorderModulesAction, publishCourseAction, archiveCourseAction, deleteCourseAction, restoreCourseAction, uploadAssetAction, upsertFinalTestAction, submitFinalTestAttemptAction, upsertCertificateRuleAction, saveAccessRulesAction, saveCourseSEOAction, importLessonsAction, saveCourseGeoRulesAction
 - `anon-progress.ts`: subscribeAnonProgress, anonSnapshot, parseAnonProgress, setAnonModuleCompleted, setAnonNote, clearAnonProgress, listAnonProgress
 - `compress-image.ts`: compressImage
 - `design-components.ts`: DesignComponent, DESIGN_COMPONENTS, iconForNode
@@ -1978,7 +1984,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `fuzzy.ts`: LITERAL_MATCH, fuzzyScore
 - `groups.ts`: Row, RowGroup, Inside, mergeScope, finderLevels, siblingsOf, buildGroups
 - `page-highlight.ts`: clearPageHighlight, highlightInPage
-- `scope-actions.ts`: FinderObjectKind, FinderEntry, FinderGroup, getFinderScopeAction, searchFinderCoursesAction, getFinderObjectAction
+- `scope-actions.ts`: FinderObjectKind, FinderEntry, FinderGroup, getFinderScopeAction, searchFinderCatalogAction, getFinderObjectAction
 - `visit-actions.ts`: recordVisitsAction, getVisitListsAction
 - `visits.ts`: VisitLists, NO_VISITS, matchNavHref
 
@@ -2126,7 +2132,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 ### lib/learning-load/
 
 - `actions.ts`: getLearningLoadAction, setFocusRemindersAction
-- `load.ts`: LoadItemKind, LoadItem, LearningLoad, buildLoadItems, wouldOverload, isOverloaded
+- `load.ts`: LoadItemKind, LoadItem, LearningLoad, buildLoadItems, keepGoingItems, wouldOverload, isOverloaded
 - `server.ts`: fetchFocusRemind, fetchLearningLoad
 - `use-focus-check.ts`: FocusCheckRequest, useFocusCheck
 
@@ -2142,7 +2148,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 
 ### lib/
 
-- `local-datetime.ts`: toLocalInput
+- `local-datetime.ts`: localToday, toLocalInput
 - `meetings.ts`: MeetingProvider
 
 ### lib/mentoring/
@@ -2166,6 +2172,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 
 ### lib/notifications/
 
+- `initial-unread.tsx`: InitialUnreadProvider, useInitialUnread
 - `push-client.ts`: PushStatus, pushStatus, turnOnPush, turnOffPush
 - `types.ts`: Notification, ListView, UnreadCountView
 
@@ -2269,6 +2276,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 
 ### lib/
 
+- `refresh-guard.ts`: REFRESH_GRACE_MS, ActionPhase, isActionPending, guardRefresh
 - `review-options.ts`: MCQ_DISTRACTORS, buildOptions
 
 ### lib/revision-content/
@@ -2334,6 +2342,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `messaging.ts`: GroupMessage, CourseFAQ, SimilarFAQ, getGroupMessages, getCourseFAQs, getSimilarFAQs
 - `mfa-challenge.ts`: startMfaStep, readMfaChallenge, clearMfaChallenge
 - `mistakes.ts`: PathMistake, getPathMistakes, WeakSpotView, WeakSpot, WEAK_SPOT_PAGE_SIZE, getWeakSpots
+- `notifications.ts`: getUnreadCount
 - `output-questions.ts`: getOutputQuestions
 - `paths-public.ts`: listDiscoverPathsAnon, listPublicListsAnon, getPublicPathAnon
 - `paths.ts`: ItemType, GroupMeta, Difficulty, LearningPath, UserPathSummary, UpdatePathInput, GeneratePathInput, GenerateProfileDefaults, PathItem, UserPathSettings, CreatePathInput, CombinePathsInput, AddItemInput, UpdateItemInput, UpdateGroupInput, ImportedPathItem, getPublicPaths, getUserPaths, getDiscoverPaths, getGenerateProfileDefaults, getPathPreview, getPathItems, PathPreferences, getPathPreferences, PlanItem, TodayResponse, getTodayItems, PathBuddy, BuddyProgress, BuddyInvitePreview, BuddyLink, getPathBuddies, getBuddyProgress, BuddyAction, PathCohort, getPathCohort, getDailyLog
@@ -2351,6 +2360,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `revision-content.ts`: getRevisionContent
 - `revision-plan.ts`: RevisionPlan, getRevisionPlan
 - `rewards.ts`: UserLevel, UserAchievement, UserRewardProfile, LeaderboardEntry, MyRankResponse, AwardResult, getMyRewardProfile, getLeaderboard, getMyRank
+- `section-title.ts`: sectionTitle
 - `sessions.ts`: SessionStatus, FeedbackAuthorRole, LedgerReason, BookingConfig, AvailabilityRule, AvailabilityException, Slot, MentorSession, SessionFeedback, SessionNotes, SessionDetail, CreditPack, LedgerEntry, getBookingConfig, listSessions, getSessionDetail, getMyAvailability, getCredits, listPacks, getMenteeProgress, getMentorSlotsAction, bookSessionAction, bookGroupSessionAction, cancelSessionAction, rescheduleSessionAction, setSessionOutcomeAction, retryMeetingLinkAction, submitSessionFeedbackAction, saveSessionNotesAction, saveAvailabilityAction, addAvailabilityExceptionAction, deleteAvailabilityExceptionAction, buyCreditPackAction, updateBookingConfigAction, deleteCreditPackAction, saveCreditPackAction, grantSessionCreditsAction
 - `set-cookie.ts`: forwardSetCookies
 - `signup.ts`: getSignupMode, getPendingAccessRequests, getAccessRequestNotify
@@ -2423,6 +2433,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `ui-prefs-actions.ts`: saveUiPreferencesAction
 - `ui-prefs-client.ts`: showUiPreferences
 - `unavailable.ts`: UnavailableNotice, UnavailableViewer, unavailableNotice
+- `use-action-transition.ts`: useActionTransition
 - `use-avatar-upload.ts`: useAvatarUpload
 - `use-breadcrumb-trail.ts`: useBreadcrumbTrail
 - `use-infinite-page.ts`: LoadMorePage, useInfinitePage, apiFetchLoader

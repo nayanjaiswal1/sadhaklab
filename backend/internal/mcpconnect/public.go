@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/presence"
 )
 
@@ -261,7 +262,7 @@ func (p *PublicRouter) toolsCall(w http.ResponseWriter, r *http.Request, req rpc
 	if err != nil {
 		slog.Warn("mcpconnect: public tool call failed", "tool", tool.Name, "error", err)
 		writeRPCResult(w, req.ID, map[string]any{
-			"content": []map[string]any{{"type": "text", "text": clientErrorText(err)}}, "isError": true})
+			"content": []map[string]any{{"type": "text", "text": errtext.Client(err)}}, "isError": true})
 		return
 	}
 	writeRPCResult(w, req.ID, map[string]any{"content": []map[string]any{{"type": "text", "text": string(out)}}})

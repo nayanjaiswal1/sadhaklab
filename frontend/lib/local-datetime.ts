@@ -1,3 +1,7 @@
+export function localToday(now = new Date()): string {
+  return toLocalInput(now.toISOString()).slice(0, 10);
+}
+
 export function toLocalInput(iso: string): string {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, "0");

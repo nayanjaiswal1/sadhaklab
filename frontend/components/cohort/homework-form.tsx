@@ -16,7 +16,7 @@ import { FormSwitchField } from "@nayanjaiswal1/kit/ui/form-switch-field";
 import { FormTextareaField } from "@nayanjaiswal1/kit/ui/form-textarea-field";
 import { saveHomeworkAction } from "@/lib/cohort/actions";
 import { HOMEWORK_KIND_LABEL, type Homework } from "@/lib/cohort/types";
-import { toLocalInput } from "@/lib/local-datetime";
+import { localToday, toLocalInput } from "@/lib/local-datetime";
 import ROUTES from "@/lib/routes";
 import { useIsTutorOrg } from "@/lib/terminology-context";
 import { FormDateField } from "@/components/shared/date-input";
@@ -85,7 +85,7 @@ export function HomeworkForm({ groupId, homework, students }: HomeworkFormProps)
         <div className="grid gap-4 sm:grid-cols-3">
           <FormSelectField control={form.control} label="Type" name="kind" options={tutor ? TUTOR_KINDS : KINDS} />
           {!material && <FormInputField control={form.control} label="Points" min={1} name="max_points" type="number" />}
-          <FormDateField control={form.control} label={material ? "Read or watch by" : "Due"} name="due_at" type="datetime-local" />
+          <FormDateField control={form.control} label={material ? "Read or watch by" : "Due"} min={homework ? undefined : localToday()} name="due_at" type="datetime-local" />
         </div>
         {students && students.length > 0 && (
           <FormItem>

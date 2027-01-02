@@ -217,7 +217,8 @@ The count below drifts every time a permission is added — treat it as a snapsh
 | mentoring | `mentoring.assign_tickets` | Assign Mentor Tickets |
 | mentoring | `mentoring.manage_reports` | Manage Mentor Reports |
 | mentoring | `mentoring.verify_mentors` | Verify Mentors |
-| mentoring | `mentoring.manage_session_booking` | Manage Session Booking |
+| mentoring | `mentoring.manage_session_booking` | Manage Session Booking: group sessions, private-teacher student pages |
+| mentoring | `mentoring.manage_booking_policy` | Manage Booking Policy and Credits: org-wide booking rules, credit packs, grants and recorded payments (migration 040, `tenant_admin` only by default) |
 | mentoring | `mentoring.view_tickets` | View Mentor Tickets |
 | content | `content.wiki` | Wiki |
 | content | `content.system_design` | System Design |

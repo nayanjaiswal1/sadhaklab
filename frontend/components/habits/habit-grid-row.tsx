@@ -116,7 +116,7 @@ export function HabitGridRow({ habit, month, today, days, elapsed, counts, selec
           </Badge>
         )}
       </td>
-      <td className="border-s border-border p-1 text-center">
+      <td className="end-0 z-raised border-s border-border bg-card p-1 text-center sm:sticky">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

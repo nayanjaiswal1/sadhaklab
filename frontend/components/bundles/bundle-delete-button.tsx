@@ -1,6 +1,5 @@
 "use client";
 
-import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +17,7 @@ import {
 } from "@nayanjaiswal1/kit/ui/alert-dialog";
 import { deleteBundleAction } from "@/lib/bundles/actions";
 import ROUTES from "@/lib/routes";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface BundleDeleteButtonProps {
   bundleID: string;
@@ -25,7 +25,7 @@ interface BundleDeleteButtonProps {
 
 export function BundleDeleteButton({ bundleID }: BundleDeleteButtonProps) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
 
   function handleDelete() {
     startTransition(async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDate, formatDateTime } from "@/lib/tickets/format";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -11,6 +11,7 @@ import {
   issueScimTokenAction,
   revokeScimTokenAction,
 } from "@/app/(app)/org/settings/authentication/scim-actions";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface ScimCardProps {
   config: ScimConfig;
@@ -44,7 +45,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 export function ScimCard({ config }: ScimCardProps) {
   const [secret, setSecret] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useActionTransition();
   const token = config.token;
 
   const issue = () =>

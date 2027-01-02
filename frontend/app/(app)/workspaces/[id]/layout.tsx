@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { ProjectRoleProvider } from "@/components/workspace/project-role-provider";
 import { WorkspaceTabs } from "@/app/(app)/workspaces/[id]/workspace-tabs";
+import { CrumbName } from "@/components/shared/crumb-name";
+import { sectionTitle } from "@/lib/server/section-title";
 import { getWorkspace } from "@/lib/workspace/server";
 import ROUTES from "@/lib/routes";
 
@@ -17,9 +19,9 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const { id } = await params;
   try {
     const workspace = await getWorkspace(id);
-    return { title: workspace.title };
+    return { title: await sectionTitle(workspace.title) };
   } catch {
-    return { title: "Workspace" };
+    return { title: await sectionTitle("Workspace") };
   }
 }
 
@@ -35,6 +37,7 @@ export default async function WorkspaceLayout({ params, children }: LayoutProps)
 
   return (
     <div className="page-container">
+      <CrumbName href={ROUTES.workspace(id)} name={workspace.title} />
       <Breadcrumb items={[{ label: "Workspaces", href: ROUTES.WORKSPACES }, { label: workspace.title }]} />
 
       <ProjectRoleProvider

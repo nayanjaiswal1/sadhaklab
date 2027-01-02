@@ -6,7 +6,7 @@ import { ActionItems } from "@/components/cohort/action-items";
 import { getMyActionItems, getOpenAdmissions } from "@/lib/cohort/server";
 import { rankNextSteps, type NextStep, type WeekActivity } from "@/lib/dashboard/learner-next";
 import type { Translate } from "@/lib/i18n/translate";
-import { isOverloaded } from "@/lib/learning-load/load";
+import { isOverloaded, keepGoingItems } from "@/lib/learning-load/load";
 import { formatDue } from "@/lib/orgs/assignments";
 import { getMyAssignments } from "@/lib/orgs/server";
 import ROUTES from "@/lib/routes";
@@ -134,13 +134,10 @@ export async function LearningView({ coursesOnly }: LearningViewProps) {
     due.push({ key: "admissions", title: t("Group applications"), detail: openAdmissions.map((g) => g.name).slice(0, 3).join(", "), href: ROUTES.ADMISSIONS });
   }
 
-  const courseRows = enrollments
-    .filter((e) => !e.completed_at && hero?.key !== `c-${e.course.slug}`)
-    .map((e) => ({ key: e.id, href: ROUTES.courseLearn(e.course.slug), title: e.course.title, pct: Math.round(e.progress.pct), note: `${Math.round(e.progress.pct)}%` }));
-  const trackRows = (tracks?.rows ?? [])
-    .filter((r) => hero?.key !== r.key)
-    .map((r) => ({ key: r.key, href: r.href, title: r.title, pct: r.pct, note: r.meta }));
-  const keepGoing = [...courseRows, ...trackRows].slice(0, KEEP_GOING_ROWS);
+  const going = keepGoingItems(load, hero, tracks === null);
+  const meta = new Map(tracks?.rows.map((r) => [r.key.slice(2), r.meta]));
+  const goingRows = going.map((i) => ({ key: i.id, href: i.href, title: i.title, pct: i.pct, note: meta.get(i.id) ?? `${i.pct}%` }));
+  const overloaded = isOverloaded({ ...load, items: going });
   const isNew = enrollments.length === 0 && (tracks?.rows.length ?? 0) === 0;
 
   return (
@@ -171,12 +168,22 @@ export async function LearningView({ coursesOnly }: LearningViewProps) {
         </Block>
       )}
 
-      {keepGoing.length > 0 && (
+      {goingRows.length > 0 && (
         <Block id="learn-going" link={{ href: ROUTES.COURSES, label: t("My courses") }} title={t("Keep going")}>
-          {isOverloaded(load) && load.items[0]?.pct > 0 && <FocusNote count={load.items.length} nearest={load.items[0]} />}
+          {overloaded && going[0].pct > 0 && <FocusNote count={going.length} nearest={going[0]} />}
           <ul className="flex flex-col divide-y divide-border">
-            {keepGoing.map(({ key, ...row }) => <ProgressRow key={key} {...row} />)}
+            {goingRows.slice(0, KEEP_GOING_ROWS).map(({ key, ...row }) => <ProgressRow key={key} {...row} />)}
           </ul>
+          {goingRows.length > KEEP_GOING_ROWS && (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground hover:text-foreground">
+                {t("+{count} more", { count: goingRows.length - KEEP_GOING_ROWS })}
+              </summary>
+              <ul className="flex flex-col divide-y divide-border">
+                {goingRows.slice(KEEP_GOING_ROWS).map(({ key, ...row }) => <ProgressRow key={key} {...row} />)}
+              </ul>
+            </details>
+          )}
         </Block>
       )}
 

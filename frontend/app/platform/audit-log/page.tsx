@@ -10,7 +10,7 @@ import { getPlatformAuditActions, getPlatformAuditLog } from "@/lib/server/platf
 import { AuditFilters } from "./audit-filters";
 import { AuditStateDiff } from "./audit-state-diff";
 
-export const metadata: Metadata = { title: "Audit log · Platform" };
+export const metadata: Metadata = { title: "Platform audit log" };
 export const dynamic = "force-dynamic";
 
 type SearchParams = Partial<Record<(typeof AUDIT_FILTER_KEYS)[number] | "cursor", string>>;
@@ -33,7 +33,7 @@ export default async function PlatformAuditLogPage({ searchParams }: { searchPar
     <div className="page-container">
       <PageHeader
         description="Every change platform staff make to plans, pricing, features, jobs, access and staff. Newest first."
-        title="Audit log"
+        title="Platform audit log"
       />
       <div className="mt-6">
         <AuditFilters actions={actions} />

@@ -92,7 +92,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
         icon={UserX}
         href={unassigned ? `${ROUTES.GROUPS}?filter=unmentored` : undefined}
         label="Without mentor"
-        unit={unassigned ? `active ${plural(unassigned, t.class_.toLowerCase(), t.classPlural.toLowerCase())} need a mentor` : "all have a mentor"}
+        unit={unassigned ? `active ${plural(unassigned, t.class_.toLowerCase(), t.classPlural.toLowerCase())} ${plural(unassigned, "needs", "need")} a mentor` : "all have a mentor"}
         value={String(unassigned)}
       />
     </section>
