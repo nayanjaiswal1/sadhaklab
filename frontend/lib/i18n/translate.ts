@@ -1,8 +1,9 @@
 import type { ReactNode } from "react"
 import type { MessageKey } from "@/lib/i18n/messages/en"
-import { LANGUAGE_OPTIONS } from "@/lib/constants"
+import type { LANGUAGE_OPTIONS } from "@/lib/constants"
 
 export type AppLocale = (typeof LANGUAGE_OPTIONS)[number]["value"]
+const ENABLED_LOCALES: readonly AppLocale[] = ["en"]
 export const PSEUDO_RTL_LOCALE = "ar-XB"
 export type Locale = AppLocale | typeof PSEUDO_RTL_LOCALE
 export type Messages = Partial<Record<MessageKey, string>>
@@ -12,7 +13,7 @@ export const LOCALE_COOKIE = "locale"
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 export function appLocale(value: string | null | undefined): AppLocale | null {
-  return LANGUAGE_OPTIONS.find((o) => o.value === value)?.value ?? null
+  return ENABLED_LOCALES.find((locale) => locale === value) ?? null
 }
 
 function preferredLocale(acceptLanguage: string | null | undefined): AppLocale | null {
