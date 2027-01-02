@@ -6,7 +6,6 @@ import { toast } from "sonner"
 import { Button } from "@nayanjaiswal1/kit/ui/button"
 import { DebouncedSaver } from "@nayanjaiswal1/kit/lib/debounced-saver"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select"
-import { LanguageSelect } from "@/components/preferences/language-select"
 import { PrefRow } from "@/components/preferences/pref-row"
 import { SegmentedOption } from "@/components/preferences/segmented-option"
 import { LocalTime } from "@/components/shared/local-time"
@@ -59,7 +58,7 @@ export function RegionPanel({ saved, timezones, now }: RegionPanelProps) {
     <SettingsSection
       description={t("How dates, times and numbers look everywhere in the app.")}
       id="region"
-      title={t("Language and region")}
+      title={t("Region and time")}
     >
       <div className="divide-y divide-border">
         <PrefRow description={t("Sets the time zone and region from where this device is.")} label={t("Location")} labelId="pref-location">
@@ -67,10 +66,6 @@ export function RegionPanel({ saved, timezones, now }: RegionPanelProps) {
             <LocateFixed aria-hidden className="size-4" />
             {t("Use my location")}
           </Button>
-        </PrefRow>
-
-        <PrefRow label={t("Language")} labelId="pref-language">
-          <LanguageSelect className="w-full sm:w-64" labelledBy="pref-language" />
         </PrefRow>
 
         <PrefRow description={t("Used for every time you see, and for reminders and streaks.")} label={t("Time zone")} labelId="pref-timezone">
