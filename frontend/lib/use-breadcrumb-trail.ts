@@ -4,7 +4,8 @@ import { useState, useSyncExternalStore } from "react";
 
 import { ALL_NAV_ITEMS, useAllVisibleNavItems } from "@/lib/nav";
 import { useBranding } from "@/lib/branding-context";
-import { CRUMB_META, hasOwnPage, humanizeSegment, pageTitleLabel } from "@/lib/breadcrumb-labels";
+import { hasOwnPage, humanizeSegment, pageTitleLabel } from "@/lib/breadcrumb-labels";
+import { getCrumbNames, NO_CRUMB_NAMES, subscribeCrumbNames } from "@/lib/crumb-names";
 
 const NAV_HREFS = new Set(Object.values(ALL_NAV_ITEMS).map((i) => i.href));
 const SEEN_PAGE_NAMES = new Map<string, string>();
@@ -25,15 +26,10 @@ function usePageName(pathname: string): string | null {
   return label;
 }
 
-function readCrumbNames(): string {
-  const metas = document.head.querySelectorAll<HTMLMetaElement>(`meta[name="${CRUMB_META}"]`);
-  return JSON.stringify([...metas].map((m) => [m.getAttribute("property"), m.content]));
-}
-
 export function useBreadcrumbTrail(pathname: string) {
   const items = useAllVisibleNavItems();
   const pageName = usePageName(pathname);
-  const given = new Map<string, string>(JSON.parse(useSyncExternalStore(subscribeTitle, readCrumbNames, () => "[]")));
+  const given = useSyncExternalStore(subscribeCrumbNames, getCrumbNames, () => NO_CRUMB_NAMES);
   const navLabels = new Map(items.map((i) => [i.href, i.label]));
   const segments = pathname.split("/").filter(Boolean);
   return segments
