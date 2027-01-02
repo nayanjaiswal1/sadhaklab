@@ -27,6 +27,7 @@ interface CourseCardProps {
   owned?: boolean;
   canEdit?: boolean;
   canViewAnalytics?: boolean;
+  canDelete?: boolean;
   progressPct?: number;
   progress?: { completed: number; total: number };
   href?: string;
@@ -39,6 +40,7 @@ export async function CourseCard({
   owned,
   canEdit,
   canViewAnalytics,
+  canDelete,
   progressPct,
   progress,
   href,
@@ -63,6 +65,7 @@ export async function CourseCard({
             canViewAnalytics={canViewAnalytics ?? false}
             courseSlug={course.slug}
             courseTitle={course.title}
+            deletableId={canDelete && course.status === "archived" ? course.id : undefined}
             published={course.status === "published"}
           />
         </div>

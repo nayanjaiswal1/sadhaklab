@@ -190,6 +190,7 @@ async function CourseGrid({
           const e = enrolledMap.get(course.id);
           return (
             <CourseCard
+              canDelete={archived}
               canEdit={canEdit}
               canViewAnalytics={canViewAnalytics}
               course={course}

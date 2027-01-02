@@ -596,7 +596,6 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `course-card-hover-panel.tsx`: CourseCardHoverPanel
 - `course-card.tsx`: CourseCard
 - `course-cover.tsx`: CourseCover
-- `course-delete-button.tsx`: CourseDeleteButton
 - `course-details.tsx`: CourseIncludes, CourseDetails
 - `course-docs-toggle.tsx`: CourseDocsToggle
 - `course-extras.tsx`: CourseExtras
