@@ -1,3 +1,4 @@
+import type { I18n } from "@/lib/i18n/translate";
 import type { CalendarView } from "@/lib/calendar/types";
 
 const MINUTES_PER_SLOT = 15;
@@ -68,7 +69,7 @@ export function rangeForView(view: CalendarView, anchor: Date, firstDay: number)
   }
 }
 
-export function formatRangeLabel(view: CalendarView, anchor: Date, intlLocale: string | undefined, firstDay: number): string {
+export function formatRangeLabel(view: CalendarView, anchor: Date, intlLocale: string | undefined, firstDay: number, t: I18n["t"]): string {
   switch (view) {
     case "day":
       return anchor.toLocaleDateString(intlLocale, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
@@ -79,7 +80,7 @@ export function formatRangeLabel(view: CalendarView, anchor: Date, intlLocale: s
       return new Intl.DateTimeFormat(intlLocale, { month: "short", day: "numeric", year: "numeric" }).formatRange(start, end);
     }
     case "agenda":
-      return `Next 30 days from ${anchor.toLocaleDateString(intlLocale, { month: "short", day: "numeric" })}`;
+      return t("Next 30 days from {date}", { date: anchor.toLocaleDateString(intlLocale, { month: "short", day: "numeric" }) });
     case "month":
     default:
       return anchor.toLocaleDateString(intlLocale, { month: "long", year: "numeric" });

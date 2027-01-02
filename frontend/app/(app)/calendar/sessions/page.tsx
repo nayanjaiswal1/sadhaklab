@@ -5,10 +5,14 @@ import { ACCESS } from "@/lib/auth/permission-codes";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getFeatureConfig } from "@/lib/server/features";
 import { FEATURES } from "@/lib/features";
+import { getI18n } from "@/lib/server/i18n";
 import { CalendarHeader } from "@/app/(app)/calendar/calendar-header";
 import { SessionsSection } from "@/components/sessions/sessions-section";
 
-export const metadata: Metadata = { title: "My sessions" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("My sessions") };
+}
 
 export default async function CalendarSessionsPage({ searchParams }: { searchParams: Promise<{ when?: string }> }) {
   await requireAnyPermission(ACCESS.CALENDAR);

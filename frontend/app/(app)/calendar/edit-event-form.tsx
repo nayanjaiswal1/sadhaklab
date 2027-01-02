@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n/context";
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
 import { fromWall, toWall } from "@/lib/i18n/zoned";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,11 +43,11 @@ interface EditEventFormProps {
 }
 
 export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) {
-  const { timeZone } = useI18n();
+  const { t, text, timeZone } = useI18n();
   const start = toWall(event.starts_at, timeZone);
   const end = toWall(event.ends_at ?? event.starts_at, timeZone);
   const form = useForm<EditEventFormData>({
-    resolver: zodResolver(EditEventSchema),
+    resolver: withLocalizedErrors(zodResolver(EditEventSchema), text),
     defaultValues: {
       title: event.title,
       date: toDateInputValue(start),
@@ -61,7 +62,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
     const newStart = combineDateTime(data.date, data.startTime);
     const newEnd = combineDateTime(data.date, data.endTime);
     if (!(newEnd > newStart)) {
-      form.setError("endTime", { message: "End time must be after start time." });
+      form.setError("endTime", { message: t("End time must be after start time.") });
       return;
     }
     const result = await updateEventAction(
@@ -75,10 +76,10 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
       scope,
     );
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not save changes.");
+      toast.error(text(result.error ?? "Could not save changes."));
       return;
     }
-    toast.success("Event updated.");
+    toast.success(t("Event updated."));
     onSaved(result.data);
   }
 
@@ -90,9 +91,9 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
           name="title"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="sr-only">Title</FormLabel>
+              <FormLabel className="sr-only">{t("Title")}</FormLabel>
               <FormControl>
-                <Input placeholder="Event title" {...field} />
+                <Input placeholder={t("Event title")} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -103,7 +104,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
           name="date"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="sr-only">Date</FormLabel>
+              <FormLabel className="sr-only">{t("Date")}</FormLabel>
               <FormControl>
                 <DateInput {...field} />
               </FormControl>
@@ -117,7 +118,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
             name="startTime"
             render={({ field }) => (
               <FormItem className="flex-1">
-                <FormLabel className="sr-only">Start time</FormLabel>
+                <FormLabel className="sr-only">{t("Start time")}</FormLabel>
                 <FormControl>
                   <Input className="min-w-0" type="time" {...field} />
                 </FormControl>
@@ -125,13 +126,13 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
               </FormItem>
             )}
           />
-          <span className="shrink-0 pt-2.5 text-sm text-muted-foreground">to</span>
+          <span className="shrink-0 pt-2.5 text-sm text-muted-foreground">{t("to")}</span>
           <FormField
             control={form.control}
             name="endTime"
             render={({ field }) => (
               <FormItem className="flex-1">
-                <FormLabel className="sr-only">End time</FormLabel>
+                <FormLabel className="sr-only">{t("End time")}</FormLabel>
                 <FormControl>
                   <Input className="min-w-0" type="time" {...field} />
                 </FormControl>
@@ -146,17 +147,17 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
             name="priority"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-xs text-muted-foreground">Priority</FormLabel>
+                <FormLabel className="text-xs text-muted-foreground">{t("Priority")}</FormLabel>
                 <Select defaultValue={field.value} onValueChange={field.onChange}>
                   <FormControl>
-                    <SelectTrigger aria-label="Task priority">
-                      <SelectValue placeholder="No priority" />
+                    <SelectTrigger aria-label={t("Task priority")}>
+                      <SelectValue placeholder={t("No priority")} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
                     {CALENDAR_PRIORITY_OPTIONS.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {text(opt.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -168,7 +169,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button disabled={form.formState.isSubmitting} type="button" variant="ghost" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
           {event.recurrence_rule ? (
             <>
@@ -179,7 +180,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
                 variant="outline"
                 onClick={form.handleSubmit((data) => submit(data, "single"))}
               >
-                Save this event
+                {t("Save this event")}
               </Button>
               <Button
                 disabled={form.formState.isSubmitting}
@@ -187,7 +188,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
                 type="button"
                 onClick={form.handleSubmit((data) => submit(data, "series"))}
               >
-                Save series
+                {t("Save series")}
               </Button>
             </>
           ) : (
@@ -197,7 +198,7 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
               type="button"
               onClick={form.handleSubmit((data) => submit(data, "single"))}
             >
-              Save
+              {t("Save")}
             </Button>
           )}
         </div>

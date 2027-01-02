@@ -15,7 +15,7 @@ interface AgendaDayGroupProps {
 }
 
 export function AgendaDayGroup({ day, events, currentUserId, isToday, onEventClick, onToggleComplete }: AgendaDayGroupProps) {
-  const { formatDate } = useI18n();
+  const { formatDate, t } = useI18n();
   const headingId = `agenda-${day.toISOString()}`;
   return (
     <section aria-labelledby={headingId} className="flex gap-3 sm:gap-4">
@@ -31,7 +31,7 @@ export function AgendaDayGroup({ day, events, currentUserId, isToday, onEventCli
         </span>
         <span className="text-xl font-semibold tabular-nums">{day.getDate()}</span>
         <span className="sr-only">{formatDate(day, { month: "long", year: "numeric", timeZone: undefined })}</span>
-        {isToday && <span className="text-xs font-medium">Today</span>}
+        {isToday && <span className="text-xs font-medium">{t("Today")}</span>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col divide-y divide-border rounded-lg border border-border bg-card p-1">
         {events.map((ev) => (

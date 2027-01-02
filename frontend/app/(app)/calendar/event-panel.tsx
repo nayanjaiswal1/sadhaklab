@@ -21,7 +21,7 @@ import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { formatTimeLabel } from "@/app/(app)/calendar/calendar-math";
 import { layerMetaFor, primaryLayerFor } from "@/app/(app)/calendar/event-block";
 import { EditEventForm } from "@/app/(app)/calendar/edit-event-form";
-import { EventAttendees, RSVP_BADGE } from "@/app/(app)/calendar/event-attendees";
+import { EventAttendees, RSVP_BADGE, RSVP_LABEL } from "@/app/(app)/calendar/event-attendees";
 import { useMediaQuery } from "@nayanjaiswal1/kit/hooks/use-media-query";
 import {
   cancelEventAction,
@@ -69,7 +69,7 @@ export function EventPanel({
   onEventChanged,
   onRefetchNeeded,
 }: EventPanelProps) {
-  const { formatDate, intlLocale, timeZone } = useI18n();
+  const { formatDate, intlLocale, t, text, timeZone } = useI18n();
   const [notes, setNotes] = React.useState(event.notes ?? "");
   const [isEditing, setIsEditing] = React.useState(false);
   const [confirmScope, setConfirmScope] = React.useState<"single" | "series" | null>(null);
@@ -79,7 +79,7 @@ export function EventPanel({
     if (notes === (event.notes ?? "")) return;
     const result = await updateNotesAction(event.id, notes);
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not save notes.");
+      toast.error(text(result.error ?? "Could not save notes."));
       return;
     }
     onEventChanged(result.data);
@@ -88,7 +88,7 @@ export function EventPanel({
   async function handleToggleComplete(completed: boolean) {
     const result = await setEventCompletedAction(event.id, completed);
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not update task.");
+      toast.error(text(result.error ?? "Could not update task."));
       return;
     }
     onEventChanged(result.data);
@@ -97,7 +97,7 @@ export function EventPanel({
   async function handleRsvp(status: RsvpStatus) {
     const result = await rsvpAction(event.id, status);
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not update RSVP.");
+      toast.error(text(result.error ?? "Could not update RSVP."));
       return;
     }
     onAttendeeChanged(result.data);
@@ -106,10 +106,10 @@ export function EventPanel({
   async function handleCancel(scope: "single" | "series") {
     const result = await cancelEventAction(event.id, scope);
     if (!result.ok) {
-      toast.error(result.error ?? "Could not cancel event.");
+      toast.error(text(result.error ?? "Could not cancel event."));
       return;
     }
-    toast.success("Event cancelled.");
+    toast.success(t("Event cancelled."));
     setConfirmScope(null);
     onCancelled(event.id);
     onRefetchNeeded();
@@ -142,7 +142,7 @@ export function EventPanel({
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-pill border px-2 py-0.5 text-xs font-medium", layer.badgeClassName)}>
               <span aria-hidden className={cn("h-2 w-2 rounded-full", layer.swatchClassName)} />
-              {layer.label}
+              {text(layer.label)}
             </span>
             <SheetTitle className={cn("break-words", event.status === "cancelled" && "line-through opacity-70")}>{event.title}</SheetTitle>
             <SheetDescription>
@@ -153,12 +153,12 @@ export function EventPanel({
           </div>
           {!readOnly && event.status !== "cancelled" && !isEditing && (
             <div className="flex shrink-0 items-center gap-1">
-              <Button aria-label="Edit event" className="touch-target" size="icon" variant="ghost" onClick={() => setIsEditing(true)}>
+              <Button aria-label={t("Edit event")} className="touch-target" size="icon" variant="ghost" onClick={() => setIsEditing(true)}>
                 <Pencil aria-hidden className="h-4 w-4" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button aria-label="Event actions" className="touch-target" size="icon" variant="ghost">
+                  <Button aria-label={t("Event actions")} className="touch-target" size="icon" variant="ghost">
                     <MoreVertical aria-hidden className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -167,17 +167,17 @@ export function EventPanel({
                     <>
                       <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmScope("single")}>
                         <Trash2 aria-hidden className="me-1.5 h-4 w-4" />
-                        Cancel this event
+                        {t("Cancel this event")}
                       </DropdownMenuItem>
                       <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmScope("series")}>
                         <Trash2 aria-hidden className="me-1.5 h-4 w-4" />
-                        Cancel entire series
+                        {t("Cancel entire series")}
                       </DropdownMenuItem>
                     </>
                   ) : (
                     <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmScope("single")}>
                       <Trash2 aria-hidden className="me-1.5 h-4 w-4" />
-                      Cancel event
+                      {t("Cancel event")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -195,11 +195,11 @@ export function EventPanel({
                 id="event-mark-done"
                 onCheckedChange={(v) => void handleToggleComplete(v === true)}
               />
-              Mark as done
+              {t("Mark as done")}
             </label>
             {event.priority && (
               <Badge className={PRIORITY_BADGE_CLASS[event.priority]} variant="outline">
-                {PRIORITY_LABEL[event.priority]}
+                {text(PRIORITY_LABEL[event.priority])}
               </Badge>
             )}
           </div>
@@ -209,15 +209,15 @@ export function EventPanel({
 
         {!isEditing && readOnly && (
           <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-            This is an assessment window, so it can&apos;t be edited, RSVPed to, or shared from the calendar.
+            {t("This is an assessment window, so it can't be edited, RSVPed to, or shared from the calendar.")}
           </p>
         )}
 
         {!isEditing && !readOnly && myAttendance && myAttendance.role !== "owner" && (
           <div className="flex-between gap-2">
-            <span className="text-sm text-muted-foreground">Your RSVP</span>
+            <span className="text-sm text-muted-foreground">{t("Your RSVP")}</span>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Badge variant={RSVP_BADGE[myAttendance.rsvp_status]}>{myAttendance.rsvp_status}</Badge>
+              <Badge variant={RSVP_BADGE[myAttendance.rsvp_status]}>{text(RSVP_LABEL[myAttendance.rsvp_status])}</Badge>
               <Button
                 disabled={myAttendance.rsvp_status === "accepted"}
                 className="touch-target-dense"
@@ -225,7 +225,7 @@ export function EventPanel({
                 variant="outline"
                 onClick={() => handleRsvp("accepted")}
               >
-                Accept
+                {t("Accept")}
               </Button>
               <Button
                 disabled={myAttendance.rsvp_status === "declined"}
@@ -234,7 +234,7 @@ export function EventPanel({
                 variant="outline"
                 onClick={() => handleRsvp("declined")}
               >
-                Decline
+                {t("Decline")}
               </Button>
             </div>
           </div>
@@ -243,7 +243,7 @@ export function EventPanel({
         {!isEditing && (
         <div className="flex flex-col gap-2">
           <div className="flex-between">
-            <span className="text-sm font-semibold">Notes</span>
+            <span className="text-sm font-semibold">{t("Notes")}</span>
             {!readOnly && (
               <Button
                 className="touch-target-dense"
@@ -252,14 +252,14 @@ export function EventPanel({
                 variant="outline"
                 onClick={() => void saveNotes()}
               >
-                Save
+                {t("Save")}
               </Button>
             )}
           </div>
           <Textarea
-            aria-label="Event notes"
+            aria-label={t("Event notes")}
             disabled={readOnly}
-            placeholder="Add notes…"
+            placeholder={t("Add notes…")}
             rows={4}
             value={notes}
             onBlur={saveNotes}
@@ -273,14 +273,14 @@ export function EventPanel({
         )}
       </SheetContent>
       <ConfirmDialog
-        cancelLabel="Keep event"
-        confirmLabel={confirmScope === "series" ? "Cancel series" : "Cancel event"}
-        description={confirmScope === "series" ? "Every event in this series is cancelled and guests are told." : "Guests are told the event is off."}
+        cancelLabel={t("Keep event")}
+        confirmLabel={confirmScope === "series" ? t("Cancel series") : t("Cancel event")}
+        description={confirmScope === "series" ? t("Every event in this series is cancelled and guests are told.") : t("Guests are told the event is off.")}
         destructive
         onConfirm={() => confirmScope && void handleCancel(confirmScope)}
         onOpenChange={(o) => !o && setConfirmScope(null)}
         open={confirmScope !== null}
-        title={confirmScope === "series" ? `Cancel every “${event.title}”?` : `Cancel “${event.title}”?`}
+        title={confirmScope === "series" ? t("Cancel every “{title}”?", { title: event.title }) : t("Cancel “{title}”?", { title: event.title })}
       />
     </Sheet>
   );

@@ -66,6 +66,11 @@ One section card for every settings surface: heading + description on the
 left, optional action on the right, content below. A trailing
 <FormSaveFooter> bleeds to the card edges.
 
+## scroll-to-hash.tsx
+
+Settings pages stream in after `loading.tsx`, so on a full page load the browser looks for `#section` before the
+section exists and stays at the top. Each `SettingsSection` scrolls to itself once mounted, unless the reader already scrolled.
+
 ## submission-activity-calendar.tsx
 
 ### `const labels = monthLabels(weeks)`
