@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { LandingThemeButton } from "@/components/landing/landing-theme-button";
-import { LanguageSelect } from "@/components/preferences/language-select";
 import { BrandMark } from "@/components/shared/brand-mark";
 import { SERVICE_NOTE } from "@/lib/legal-constants";
 import ROUTES from "@/lib/routes";
@@ -78,10 +77,7 @@ export async function LandingFooter() {
           <p className="max-w-3xl text-muted-foreground">{text(SERVICE_NOTE)}</p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p>© MindForge</p>
-            <div className="flex items-center gap-2">
-              <LandingThemeButton />
-              <LanguageSelect className="min-h-11 lg:min-h-0" />
-            </div>
+            <LandingThemeButton />
           </div>
         </div>
       </div>

@@ -1319,7 +1319,6 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `appearance-panel.tsx`: AppearancePanel
 - `appearance-sample.tsx`: AppearanceSample
 - `interface-preview.tsx`: InterfacePreview
-- `language-select.tsx`: LanguageSelect
 - `learning-panel.tsx`: LearningPanel
 - `notification-channel-matrix.tsx`: NotificationChannelMatrix
 - `notifications-panel.tsx`: NotificationsPanel
@@ -2033,7 +2032,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 
 ### lib/i18n/
 
-- `actions.ts`: RegionChanges, saveRegionAction, setLocaleAction
+- `actions.ts`: RegionChanges, saveRegionAction
 - `context.tsx`: I18nProvider, useI18n
 
 ### lib/i18n/messages/

@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { AuthBrandPanel } from "@/components/auth/auth-brand-panel";
-import { LanguageSelect } from "@/components/preferences/language-select";
 import { BrandMark } from "@/components/shared/brand-mark";
 import ROUTES from "@/lib/routes";
 import { getI18n } from "@/lib/server/i18n";
@@ -44,7 +43,6 @@ export async function AuthPageShell({
           >
             <BrandMark />
           </Link>
-          <LanguageSelect />
         </header>
 
         <div className="m-auto flex w-full max-w-sm flex-col gap-8">
