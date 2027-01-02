@@ -132,7 +132,7 @@ func TestRouteGuards_MatchLegacyOrgRoles(t *testing.T) {
 		{"course edit: courses.edit", http.MethodPatch, "/api/courses/" + missing, "{", authors},
 		{"course publish: courses.publish", http.MethodPost, "/api/courses/" + missing + "/publish", "", authors},
 		{"course delete: courses.delete", http.MethodDelete, "/api/courses/" + missing, "", authors},
-		{"course permanent delete: courses.delete", http.MethodDelete, "/api/courses/" + missing + "/permanent", "", authors},
+		{"course permanent delete: courses.delete_permanently", http.MethodDelete, "/api/courses/" + missing + "/permanent", "", ownerAdmin},
 		{"archived courses: courses.delete", http.MethodGet, "/api/courses?status=archived", "", authors},
 		{"course progress: courses.edit|mentoring.view_students", http.MethodGet, "/api/courses/" + missing + "/progress", "", staff},
 		{"certificate threshold: courses.edit", http.MethodPut, "/api/courses/" + missing + "/certificate-threshold", "{", authors},

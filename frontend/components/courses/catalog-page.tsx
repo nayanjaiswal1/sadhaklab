@@ -104,6 +104,7 @@ interface CourseGridProps {
   catalog: Promise<Course[]>;
   enrollments: Promise<Enrollment[]>;
   canManage: boolean;
+  canDelete: boolean;
   canEdit: boolean;
   canViewAnalytics: boolean;
 }
@@ -114,6 +115,7 @@ async function CourseGrid({
   catalog,
   enrollments,
   canManage,
+  canDelete,
   canEdit,
   canViewAnalytics,
 }: CourseGridProps) {
@@ -190,7 +192,7 @@ async function CourseGrid({
           const e = enrolledMap.get(course.id);
           return (
             <CourseCard
-              canDelete={archived}
+              canDelete={canDelete}
               canEdit={canEdit}
               canViewAnalytics={canViewAnalytics}
               course={course}
@@ -232,6 +234,7 @@ export async function CatalogPage({
   const parsed = parseCourseFilters(await searchParams);
   const filters = parsed.status === "archived" && !canSeeArchived ? { ...parsed, status: "" } : parsed;
   const canManage = permissions.includes(PERMISSIONS.COURSES.CREATE);
+  const canDelete = permissions.includes(PERMISSIONS.COURSES.DELETE_PERMANENTLY);
   const canEdit = permissions.includes(PERMISSIONS.COURSES.EDIT);
   const canViewAnalytics = permissions.includes(
     PERMISSIONS.COURSES.VIEW_ANALYTICS,
@@ -297,6 +300,7 @@ export async function CatalogPage({
         <CourseGrid
           basePath={basePath}
           catalog={catalog}
+          canDelete={canDelete}
           canEdit={canEdit}
           canManage={canManage}
           canViewAnalytics={canViewAnalytics}

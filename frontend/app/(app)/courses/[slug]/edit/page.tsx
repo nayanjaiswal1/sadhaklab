@@ -99,7 +99,7 @@ export default async function InstructorCourseDetailPage({ params }: Props) {
           {myPerms.includes(PERMISSIONS.COURSES.DELETE) && (
             <CourseArchiveButton archived={tree.status === "archived"} courseId={id} title={tree.title} />
           )}
-          {tree.status === "archived" && myPerms.includes(PERMISSIONS.COURSES.DELETE) && (
+          {tree.status === "archived" && myPerms.includes(PERMISSIONS.COURSES.DELETE_PERMANENTLY) && (
             <ManageCourseMenu courseSlug={tree.slug} courseTitle={tree.title} deletableId={id} />
           )}
         </nav>
