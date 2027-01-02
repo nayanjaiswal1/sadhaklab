@@ -1,462 +1,226 @@
-# Environment Variables
+# Environment variables
 
-Full rationale for every variable across the project's `.env*` files. The files
-themselves only carry the variable, a Required/Optional tag, and its default —
-the "why" lives here so the `.env*` files stay short and scannable.
-
-The complete list, generated from the code with secrets marked, is [docs/index/env.md](docs/index/env.md).
+What a variable means, safe values, how to make secrets, and traps. The full list with defaults and where each is read is
+generated: [docs/index/env.md](docs/index/env.md) (durations and frontend server variables may be missing there; grep
+`backend/internal/config/config.go`). Lab capacity, lab agent, Piston/Judge0 limits and retention have their table in
+[docs/core/infrastructure.md](docs/core/infrastructure.md). Production (Kubernetes) values: `k8s/chart/mindforge/values*.yaml`
+and the Secret built from `k8s/secrets.env.example`; the Secret wins for a key in both.
 
 ## Files
 
-| File | Read by | Committed? |
+Never commit a filled-in file; only the `*.example` templates are in git.
+
+| File | Read by | Template |
 |---|---|---|
-| `.env` | `docker-compose.dev.yml` | No (gitignored) |
-| `.env.example` | — template for `.env` | Yes |
-| `.env.prod.example` | — template for `.env.prod`, used by `docker-compose.prod.yml` | Yes |
-| `backend/.env` | Go server run outside Docker | No (gitignored) |
-| `backend/.env.example` | — template for `backend/.env` | Yes |
-| `frontend/.env.local` | Next.js dev server / frontend container | No (gitignored) |
-| `frontend/.env.example` | — template for `frontend/.env.local` | Yes |
+| `.env` | `docker-compose.dev.yml` (interpolation) | `.env.example` |
+| `.env.prod` | `docker-compose.prod.yml` | `.env.prod.example` |
+| `backend/.env` | Go server, in Compose and run natively | `backend/.env.example` |
+| `frontend/.env.local` | Next.js dev server and frontend container | `frontend/.env.example` |
 
-`backend/.env.example` is a subset of the root `.env.example` — just the vars
-the Go server itself reads, for running it standalone outside docker-compose.
-The root file is the authoritative full reference.
+- In Compose dev, `DATABASE_URL`, `REDIS_URL` and `LAB_TOKEN_SECRET` come from the root `.env`. Keep them equal to `backend/.env`,
+  or the native backend and labproxy disagree.
+- Containers cannot reach the host's `localhost`: use the hosts `postgres` and `redis`, or remote servers.
+- `mindforge_postgres_dev` starts only as a dependency of `adminer`, and nothing starts `mindforge_redis_dev`. Start them
+  yourself if your URLs point at them.
 
----
+## Secrets
 
-## Database
+`JWT_SECRET`, `LAB_TOKEN_SECRET`, `COOKIE_SECRET`, `PRESENCE_ID_SECRET`, `DIGEST_UNSUBSCRIBE_SECRET`: `openssl rand -hex 32`.
+`ENCRYPTION_KEY` must be exactly 32 bytes (AES-256-GCM): `openssl rand -hex 16`. The backend exits if one is missing, under
+32 bytes or starts with `change_me`; `LAB_TOKEN_SECRET` must always differ from `JWT_SECRET`; with `ENV=production` all six
+must differ. Use different values per environment.
 
-Pool size, connection lifetime, idle time and statement timeout are pgx query parameters on `DATABASE_URL`
-(`pool_max_conns`, `pool_min_conns`, `pool_max_conn_lifetime`, `pool_max_conn_idle_time`, `statement_timeout`).
-The defaults and the connection budget are in [docs/database-scaling.md](docs/database-scaling.md).
-
-Dev uses one Postgres for every entry point (docker-compose backend/labproxy,
-native `go run`, `scripts/start-minimal.bat`): a Neon instance, set once as
-`DATABASE_URL` in the root `.env` (compose interpolation) and mirrored in
-`backend/.env` (native/godotenv runs) — the two copies must match. The local
-`postgres`/`mindforge_pg_dev` container in `docker-compose.dev.yml` still
-exists but nothing depends on it anymore; it starts only via `adminer`'s own
-dependency, for manual poking, and holds no app data of record. `POSTGRES_*`
-still seeds that dormant container's credentials. In prod, Postgres runs
-inside Docker with no external port exposure (unrelated to the dev Neon setup
-above).
-
-## Redis
-
-Same story as Postgres above: dev uses one Redis (Upstash, `rediss://`) for
-every entry point, set once as `REDIS_URL` in the root `.env` and mirrored in
-`backend/.env`. The local `redis`/`mindforge_redis_dev` container has zero
-dependents left and no longer auto-starts — fully dormant unless started
-explicitly. In production, `REDIS_PASSWORD` sets `--requirepass` on a
-self-hosted Redis and must be embedded into `REDIS_URL` as
-`redis://:<REDIS_PASSWORD>@host:6379/0` (unrelated to the dev Upstash setup).
-
-## Code Execution (Piston / Judge0)
-
-Optional — coding-question auto-grading. Piston takes priority when both
-`PISTON_URL` and `JUDGE0_URL` are set; Judge0 is the fallback. When neither is
-set, coding answers are left pending for manual grading (MCQ auto-grading is
-unaffected). Self-host: [Piston](https://github.com/engineer-man/piston), or a
-self-hosted Judge0 CE.
-
-## JWT / Session
-
-`JWT_SECRET`, `COOKIE_SECRET`, `ENCRYPTION_KEY`, `PRESENCE_ID_SECRET` must each be at least 32 bytes
-of random data — generate with `openssl rand -hex 32`. In production all three
-must additionally differ from the dev values. `ENCRYPTION_KEY` must be exactly
-32 bytes (AES-256-GCM). Token lifetimes use Go duration format (`15m`, `1h`,
-`720h`).
-
-`PRESENCE_ID_SECRET` signs the anonymous ids handed to guests of public pages
-(community stats). It has no default and the server exits at boot without it.
-
-`DIGEST_UNSUBSCRIBE_SECRET` (>= 32 bytes, no default, required at boot; scripts/deploy-k8s.sh generates it on the first deploy and keeps the live value after) signs the one-click
-unsubscribe links in daily learning digest emails. The link is built on `BACKEND_URL`, which
-must be the publicly reachable backend address. Keep the value stable: rotating it invalidates
-every link already emailed.
-
-`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional, all three or none) turn on
-web push notifications. Keys are the unpadded base64url P-256 pair (generate once with
-`npx web-push generate-vapid-keys`); the subject is `mailto:` or `https://` contact for push
-services. Unset: push is off, the preferences page hides the push column, and in-app and
-email delivery are unchanged. Keep the pair stable: rotating it orphans every browser
-subscription until the user turns push on again.
-`PUBLIC_MCP_RATE_LIMIT_MAX` (default 600 per `PUBLIC_RATE_LIMIT_WINDOW`) is the
-per-IP budget of the no-sign-in `/mcp/public` endpoint.
-
-`REFRESH_REUSE_GRACE` (default `30s`): a refresh token rotated less than this
-long ago and presented again is treated as a multi-tab race, not theft — the
-caller gets the same successor refresh token the first rotation issued (it is
-derived as HMAC(COOKIE_SECRET, parent)) plus a fresh access token, and the
-family stays alive. If that successor is already gone (logged out, revoked,
-rotated on) the replay is refused without revoking anything. Past the window
-reuse revokes the whole token family (all sessions). Raise it if slow clients
-or throttled background tabs hit "Session reuse detected"; keep it short, since
-it is also the window in which a stolen rotated token is still honoured.
-
-## Tenant
-
-`DEFAULT_ORG_ID` is the org self-registered users are assigned to — seeded in
-the schema baseline (`backend/db/migrations/001_baseline.sql`). Do not change this UUID unless you reseed.
-
-## OAuth
-
-Create OAuth apps at the [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
-and [GitHub Developer Settings](https://github.com/settings/developers). Leave
-a provider's client ID/secret blank to disable it. Callback URLs must be
-registered exactly:
-- Dev: `http://localhost:3000/api/auth/{google,github}/callback`
-- Prod: `https://<domain>/api/auth/{google,github}/callback`
-
-`FRONTEND_URL` is the redirect target after the OAuth callback, and also
-derives the WebAuthn RPID/RPOrigin (see the dev-tunnel note below).
-
-## Email (SMTP)
-
-Dev: use [Mailpit](https://github.com/axllent/mailpit)
-(`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`, then
-`SMTP_HOST=localhost SMTP_PORT=1025`) or Mailtrap. Prod: use a transactional
-provider (Postmark, Resend, SendGrid, SES) — e.g. Postmark is
-`SMTP_HOST=smtp.postmarkapp.com SMTP_PORT=587`. `EMAIL_FROM` must be verified
-with the provider in prod.
-
-`DEV_EMAIL_ALLOWLIST` (backend only) is a comma-separated list of recipients
-that get real email even when `ENV=development`; every other address just
-logs to stdout (`DEV EMAIL: ...`).
-
-Delivery log (backend): every `email.send` job writes an `email_log` row (see
-/platform/email). `BREVO_WEBHOOK_SECRET` authenticates Brevo's delivery webhooks
-at `POST /api/webhooks/email/brevo`; in Brevo's transactional webhook settings
-add the header `Authorization: Bearer <secret>` and subscribe to delivered,
-hard/soft bounce, blocked, invalid and spam events. Unset, the endpoint answers
-503 and the log stays at "sent" (bounces are then not detected). SMTP sends have
-no provider webhooks, so those rows never advance past "sent".
-
-Analytics (backend, optional): with `POSTHOG_API_KEY` set, the first time a
-person sees an experiment is also sent to PostHog at `POSTHOG_HOST` (default
-`https://eu.i.posthog.com`). The event holds a keyed hash instead of the user id
-and no name or email. Unset, nothing is sent; results on /platform/experiments
-work either way.
-
-Resilience knobs (backend): `EMAIL_BREAKER_THRESHOLD` (5) / `EMAIL_BREAKER_COOLDOWN` (2m)
-pause all sends after that many consecutive transient/throttle failures (state in Redis,
-per-process if Redis is down); `EMAIL_THROTTLE_BACKOFF` (5m) is the minimum re-queue delay
-after a provider 4xx/429; `EMAIL_ORG_MAX_PER_MINUTE` (60) / `EMAIL_ORG_MAX_PER_DAY` (2000)
-cap per-org sends, overridable per org via `org_settings.jobs` keys `email_max_per_minute`
-/ `email_max_per_day`; `INVITE_SEND_DELAY` (200ms) paces sends inside an `invite.bulk` chunk.
+- Rotate `JWT_SECRET` and `ENCRYPTION_KEY` by moving the old value to `JWT_SECRET_PREVIOUS` / `ENCRYPTION_KEY_PREVIOUS`.
+- `LAB_TOKEN_SECRET` is shared with labproxy and signs lab tokens. labproxy never receives `JWT_SECRET`.
+- `DIGEST_UNSUBSCRIBE_SECRET` signs one-click unsubscribe links, built on `BACKEND_URL` (must be public). Rotating it
+  invalidates every link already emailed. `scripts/deploy-k8s.sh` generates it, `PRESENCE_ID_SECRET` and `METRICS_TOKEN` on
+  the first deploy and keeps the live values.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` or `https://`): all three or none; unset turns web push off.
+  Generate once with `npx web-push generate-vapid-keys`. Rotating orphans every browser subscription.
+- `METRICS_TOKEN`: bearer token for `/metrics`, which returns 404 in production when it is unset.
+- `REFRESH_REUSE_GRACE` (30s): a refresh token presented again within this time counts as a multi-tab race and gets the same
+  successor; after it, reuse revokes the whole token family. Raise it if throttled tabs hit "Session reuse detected", but keep
+  it short: a stolen rotated token is honoured for the same time.
 
 ## Server
 
-`ENV` must be `development`, `staging`, or `production` — `production` enables
-the Secure cookie flag and strict logging.
+- `ENV`: `development`, `staging` or `production`. Everything except `development` counts as production for cookies, email,
+  CAPTCHA and the payment stub. `production` also refuses `localhost` in `FRONTEND_URL`, `BACKEND_URL` and `MINIO_ENDPOINT`.
+- `DEFAULT_ORG_ID`: the org self-registered users join, seeded in `001_baseline.sql`. Do not change it without reseeding.
+- `FRONTEND_URL`: redirect target after sign-in, and the source of the WebAuthn RPID and origin. Changing its host stops every
+  passkey registered under the old one, including when it points at a dev tunnel.
+- `HTTP_READ_HEADER_TIMEOUT` bounds request headers only. There is deliberately no whole-request read deadline: it would cancel
+  requests still running.
+- Database pool size, lifetimes and statement timeout are query parameters on `DATABASE_URL`:
+  [docs/ops/database-scaling.md](docs/ops/database-scaling.md).
+- Production Redis needs `REDIS_PASSWORD` and the same password inside `REDIS_URL` (`redis://:<password>@host:6379/0`).
+- `PUBLIC_MCP_RATE_LIMIT_MAX` is the per-IP budget of the no-sign-in `/mcp/public`, per `PUBLIC_RATE_LIMIT_WINDOW`.
 
 ### Client IP (backend and frontend)
 
-Sign-in records, active sessions, org IP allowlists and per-IP rate limits all need the browser's address,
-not the address of the proxy in front of the app.
+Sign-in records, sessions, org IP allowlists and per-IP rate limits need the browser's address, not the proxy's.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `TRUSTED_PROXY_CIDRS` | `127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` | Backend: peers whose `X-Forwarded-For` / `X-Real-IP` are believed. Any other peer's headers are ignored. The default trusts all private ranges, so in a cluster set it to the ingress/proxy Pod CIDR; lab Pods cannot reach the backend (labs NetworkPolicy denies RFC1918 egress) |
-| `TRUSTED_CLIENT_IP_HEADER` | unset | Header the edge sets to the browser's IP, e.g. `CF-Connecting-IP` behind Cloudflare. The frontend server forwards its value (one IP literal, else ignored) to the backend as `X-Forwarded-For`; the backend also reads it on direct `/api` calls, but only from a peer in `TRUSTED_PROXY_CIDRS`. Unset = `X-Forwarded-For` only, so nothing changes and no client can choose its address through this header. Set it only where every public request passes the edge that writes it: anyone who can reach the origin directly could send their own. Production (k3s, values-ideapad.yaml): `CF-Connecting-IP` |
-| `TRUSTED_COUNTRY_HEADER` | unset | Header the edge sets to the browser's two-letter country, e.g. `CF-IPCountry` behind Cloudflare. Read with the same rule as `TRUSTED_CLIENT_IP_HEADER`: the frontend server forwards it, and the backend reads it only from a peer in `TRUSTED_PROXY_CIDRS`. Used by per-course country rules. Unset = country unknown for every request. Production: `CF-IPCountry` |
-| `GEO_UNKNOWN_COUNTRY_POLICY` | `closed` | `closed` refuses a course that has country rules when the country is unknown (header missing, `XX`, Tor `T1`); `open` lets the request through. Courses without rules are never affected. Any other value stops startup |
+- `TRUSTED_PROXY_CIDRS`: peers whose `X-Forwarded-For` / `X-Real-IP` are believed. The default trusts all private ranges; in a
+  cluster set it to the ingress Pod CIDR. Lab Pods cannot reach the backend (labs NetworkPolicy denies RFC1918 egress).
+- `TRUSTED_CLIENT_IP_HEADER` (production: `CF-Connecting-IP`): the header the edge sets to the browser's IP. The frontend server
+  forwards it as `X-Forwarded-For`; the backend also reads it, only from a trusted peer. Set it only where every public request
+  passes that edge: anyone who reaches the origin directly could send their own.
+- `TRUSTED_COUNTRY_HEADER` (production: `CF-IPCountry`): same rule; used by per-course country rules. Unset = country unknown.
+- `GEO_UNKNOWN_COUNTRY_POLICY`: `closed` (default) refuses a course with country rules when the country is unknown (missing,
+  `XX`, Tor `T1`); `open` lets it through. Courses without rules are unaffected.
 
-The frontend server also forwards the browser's `User-Agent` on every backend call it makes (sign-in, token refresh,
-page data), so the device shown for a session is the browser, not the Node.js server.
+## Sign-in providers
 
-## Frontend
+A blank client id or secret disables the provider. Register callbacks exactly: `<BACKEND_URL>/api/auth/{google,github,linkedin}/callback`
+(Google Cloud Console, GitHub Developer Settings; LinkedIn needs the "Sign In with LinkedIn using OpenID Connect" product).
+`NEXT_PUBLIC_{GOOGLE,GITHUB,LINKEDIN}_OAUTH_ENABLED` only controls the button; set `"true"` once the backend has the id and secret.
 
-`NEXT_PUBLIC_*` values are embedded in the browser bundle at build time —
-never put secrets in them. `BACKEND_URL` is server-to-server only (not in the
-browser bundle).
+CAPTCHA (Cloudflare Turnstile): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are required outside development; in development
+either one empty turns it off. The frontend reads the site key at request time, so changing it needs no rebuild.
+`CAPTCHA_DISABLED=true` is the one off switch; the backend refuses to start with it in production. `CAPTCHA_BYPASS_SECRET` must be equal on
+backend and frontend server; it lets demo login and admin password reset skip the widget. Empty = no bypass.
 
-Root `.env`: the `NEXT_PUBLIC_*` vars here are docker-compose *build args* for
-the frontend image (`docker-compose.dev.yml` frontend `build.args`) — they
-must live here, not just in `frontend/.env.local`, since they're inlined into
-the client bundle at build time. Keep them in sync with `frontend/.env.local`.
-Same split in prod (`docker-compose.prod.yml`).
-
-`frontend/.env.local`: `NEXT_PUBLIC_API_URL` is deliberately left empty for
-the single-Caddy-origin dev setup — the browser calls the API same-origin
-(`${API}/api/...` in `lib/client/api.ts` resolves to `/api/...`), and
-`Caddyfile.dev`'s `/api/*` rule routes it to the backend. Only set it to a
-real absolute origin for a tunnel/another-device setup.
-
-`MCP_PUBLIC_URL` is the AI Connector (MCP) public URL shown on
-Settings → Integrations — must match `backend/.env`'s `MCP_PUBLIC_URL`.
-
-`NEXT_PUBLIC_MEDIA_URL` must match the backend's `MINIO_PUBLIC_ENDPOINT`.
-
-`NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED` / `NEXT_PUBLIC_GITHUB_OAUTH_ENABLED` / `NEXT_PUBLIC_LINKEDIN_OAUTH_ENABLED` only
-control social-login button visibility (enabled/disabled/grayed-out) — they
-don't carry the actual client ID (not needed client-side; the button just
-links to `/api/auth/<provider>`). Set to `"true"` only once the matching
-`GOOGLE_CLIENT_ID`/`GITHUB_CLIENT_ID`/`LINKEDIN_CLIENT_ID` + secret are set in `backend/.env`.
-The LinkedIn button is hidden, not grayed out, while its flag is off. LinkedIn needs an app with the
-"Sign In with LinkedIn using OpenID Connect" product and the redirect URL `<BACKEND_URL>/api/auth/linkedin/callback`.
-
-`ANTHROPIC_API_KEY` — server-side only, used for resume parsing (never
-exposed to the browser).
+`SIGNUP_MODE` is only the initial value; a super admin switches it at `/platform/access-requests`. `closed` lets in only
+`SIGNUP_ALLOWED_EMAILS` and invitees.
 
 ## Meeting links (Google Meet / Zoom)
 
-All four are optional. A provider without both values is not offered in
-Organization settings → Integrations, and mentors add links by hand.
+All four are optional; a provider missing either value is not offered. Redirect URL for both:
+`<FRONTEND_URL>/api/meetings/callback`. How it works: [docs/collab/session-booking.md](docs/collab/session-booking.md).
 
-| Variable | Where it comes from |
-|---|---|
-| `GOOGLE_MEET_CLIENT_ID`, `GOOGLE_MEET_CLIENT_SECRET` | Google Cloud OAuth client (type "Web application") with the Google Calendar API enabled. Scope: `https://www.googleapis.com/auth/calendar.events` |
-| `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` | Zoom Marketplace app with user-managed OAuth. Scopes: `meeting:write:meeting`, `meeting:read:meeting`, `meeting:read:list_meetings`, `meeting:update:meeting`, `meeting:delete:meeting` |
+- `GOOGLE_MEET_CLIENT_ID` / `_SECRET`: Google Cloud OAuth client (Web application) with the Calendar API, scope
+  `https://www.googleapis.com/auth/calendar.events`. An app in "Testing" mode loses its refresh token after 7 days: publish it.
+- `ZOOM_CLIENT_ID` / `_SECRET`: Zoom Marketplace app with user-managed OAuth, scopes `meeting:write:meeting`,
+  `meeting:read:meeting`, `meeting:read:list_meetings`, `meeting:update:meeting`, `meeting:delete:meeting`.
 
-The redirect URL is the same for both: `<FRONTEND_URL>/api/meetings/callback`.
-A Google app in "Testing" mode loses its refresh token after 7 days: publish it.
-How it works: [docs/session-booking.md](docs/session-booking.md#meeting-links-google-meet-zoom).
+## Email (SMTP)
+
+- Dev: Mailpit (`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`) with `SMTP_HOST=localhost SMTP_PORT=1025`. With
+  `ENV=development` mail is only logged (`DEV EMAIL: ...`), except to addresses in `DEV_EMAIL_ALLOWLIST`.
+- Production: a transactional provider; `EMAIL_FROM` must be verified there. The backend refuses `SMTP_HOST=localhost`.
+- `BREVO_WEBHOOK_SECRET` authenticates `POST /api/webhooks/email/brevo`. In Brevo add the header
+  `Authorization: Bearer <secret>` and subscribe to delivered, hard and soft bounce, blocked, invalid and spam. Unset: the endpoint
+  answers 503 and `email_log` rows stay at "sent", so bounces are not detected. Plain SMTP never advances past "sent" either.
+- `EMAIL_BREAKER_*` pause all sends after that many transient failures (state in Redis, per process if Redis is down).
+  `EMAIL_ORG_MAX_PER_MINUTE` / `_PER_DAY` are overridable per org: `org_settings.jobs` keys `email_max_per_minute`,
+  `email_max_per_day`.
+
+## Frontend
+
+- `NEXT_PUBLIC_*` values are baked into the browser bundle at build time: never put a secret in them. For the Compose image
+  they are build args from the root `.env`, so keep them equal to `frontend/.env.local`.
+- `BACKEND_URL` is server-to-server only. Leave `NEXT_PUBLIC_API_URL` empty behind the single Caddy origin (the browser calls
+  `/api/...`); set an absolute origin only for a tunnel or another device.
+- `MCP_PUBLIC_URL` (connector URL shown in settings) must match on both sides. `NEXT_PUBLIC_MEDIA_URL` must match
+  `MINIO_PUBLIC_ENDPOINT`.
+- Legal pages: `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `SECURITY_CONTACT_EMAIL`, `DPA_CONTACT_EMAIL`,
+  `SUPPORT_CONTACT_EMAIL`.
 
 ## Payments (Stripe / Razorpay)
 
-Each gateway is independently optional — `payments.Registry.FromConfig`
-registers whichever has a secret key set. `PAYMENTS_DEFAULT_PROVIDER` picks
-which one `StartCheckout` uses when a request doesn't name one explicitly
-(empty = whichever registered first). Gateway rules by country and currency, and
-the switch for selling subscriptions, are platform settings, not env vars: see
-[docs/billing.md](docs/billing.md#subscriptions). When neither gateway is configured,
-checkout falls back to a local stub provider — **never in production**. A
-gateway's webhook secret (`STRIPE_WEBHOOK_SECRET` / `RAZORPAY_WEBHOOK_SECRET`)
-is **required the moment its secret key is set** — startup fails otherwise,
-since a checkout that can charge but never confirm is worse than one that's
-simply absent.
-
-No `NEXT_PUBLIC_*` key is needed: Stripe uses a hosted Checkout redirect and
-Razorpay's client key flows through the checkout API response — neither
-reaches the browser bundle directly.
-
-`PAYMENTS_CURRENCY` is the single platform currency all course prices are
-charged in (default USD at the root/prod level, INR in `backend/.env.example`
-— a Razorpay account must have the chosen currency enabled; INR by default).
-Every `*_cents` amount in the API is this currency's smallest unit (paise for
-INR), matching what both gateways expect on the wire.
-
-`COUPON_RATE_LIMIT_MAX` / `COUPON_RATE_LIMIT_WINDOW` (backend only) — coupon-
-code attempts per user per window, a brute-force guard against guessable
-discount codes.
+- Each gateway is optional and registers when `STRIPE_SECRET_KEY` or `RAZORPAY_KEY_ID` is set. Its webhook secret is then
+  required, or startup fails: a checkout that can charge but never confirm is worse than none. With neither gateway,
+  development uses a stub provider and every other environment has no checkout.
+- `PAYMENTS_DEFAULT_PROVIDER`: used when a request names none (empty = the first registered). Gateway rules by country and
+  currency, and selling subscriptions, are platform settings: [docs/money/billing.md](docs/money/billing.md).
+- `PAYMENTS_CURRENCY`: the one platform currency (default `INR`). The gateway account must have it enabled. Every `*_cents`
+  amount is its smallest unit (paise for INR).
+- No `NEXT_PUBLIC_*` key is needed. `COUPON_RATE_LIMIT_*` is a brute-force guard on coupon codes, per user.
 
 ## Object storage (`MINIO_*`)
 
-Any S3-compatible store works. The live site and dev use RustFS; the variables keep their old `MINIO_*` names.
+The store is RustFS; the names are old. Any S3-compatible store works.
 
-Runs inside Docker with no external port exposure — reached internally by the
-backend, and by browsers via Caddy, which proxies the bucket path so
-presigned URL signatures (signed against `MINIO_PUBLIC_ENDPOINT`) stay valid.
-`MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` must match
-`MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`. `MINIO_PUBLIC_ENDPOINT` must match
-`DOMAIN` (no scheme, no port). `MINIO_BUCKET` must match the bucket path in
-the Caddyfile.
+- Browsers reach the store through Caddy, and presigned URLs are signed against `MINIO_PUBLIC_ENDPOINT`, so it must be the host
+  browsers use: `DOMAIN` in production, no scheme. `MINIO_BUCKET` must match the bucket path in the Caddyfile. In Compose dev it is
+  `localhost` (Caddy on port 80), not `:9000`, which is not published.
+- `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` must match `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`.
+- Two more private buckets: `MINIO_PRIVATE_BUCKET` (default `<MINIO_BUCKET>-private`; lab grader bundles, never make it public)
+  and `<MINIO_BUCKET>-videos`, which the backend creates at startup, so the key must be allowed to.
+- Keep `VIDEO_MAX_UPLOAD_MB` below any body limit in front of the store: Cloudflare Free and Pro stop at 100 MB.
 
-Lesson videos use a second, private bucket named `<MINIO_BUCKET>-videos`; the backend creates it at startup, so the
-access key must be allowed to. `VIDEO_MAX_UPLOAD_MB` (default 2048) is the largest video an author can upload. Set it
-below any body limit in front of the object store: Cloudflare's Free and Pro plans stop at 100 MB.
+## Labs
 
-Dev's `backend/.env` object storage block (RustFS, reached through the `MINIO_*` names): `MINIO_ENDPOINT` is the Docker-network
-hostname the backend container uses to reach the store; `MINIO_PUBLIC_ENDPOINT`
-is what gets baked into URLs returned to the browser and must be reachable
-from the host machine. The store doesn't publish its own port in dev — this
-points at Caddy's port-80 `/mindforge/*` proxy (`Caddyfile.dev`) instead of
-`:9000` directly; the bucket name happens to match that proxy prefix.
-
-## Labs (terminal sandbox relay / labproxy)
-
-`labproxy` is a separate service/binary (`cmd/labproxy`). `LAB_TOKEN_SECRET`
-(shared with the backend, min 32 bytes, MUST differ from `JWT_SECRET`) signs the lab
-tokens labproxy verifies; labproxy never receives `JWT_SECRET`. `LABPROXY_DB_URL` uses
-the least-privilege `labproxy` role (see docs/infrastructure.md). `LABS_SNIPPET_DAILY_LIMIT`
-(default 200) caps `/api/labs/run` per user per day.
-
-`LABS_GRADE_TIMEOUT` (default `4m`) is the total budget for one "Check my fix" (every grade mode plus the regression run); a check cancelled by it returns 504 `grader_timeout`, an interrupted one 503. Size it above the slowest real grader run. `HTTP_READ_HEADER_TIMEOUT` (default `15s`) bounds reading request headers only; the server deliberately has no whole-request read deadline, which would cancel any request still running at that point.
+- `PISTON_URL` wins over `JUDGE0_URL`. With neither, coding answers wait for manual grading.
+- `LABPROXY_DB_URL` uses the least-privilege `labproxy` role, not the app user. `LABPROXY_ALLOWED_ORIGINS` (origins allowed to
+  open terminals) is required; labproxy exits without it.
+- `LABS_GRADE_TIMEOUT` (4m) is the whole budget of one "Check my fix": over it 504 `grader_timeout`. Size it above the slowest
+  real grader.
+- `LABS_CLEANROOM_MAX_CONCURRENT` (4) is per backend process; use 2 on a 4-CPU node.
+- `LABS_VALIDATION_CPU_REQUEST_PCT` / `_MEMORY_REQUEST_PCT` / `LABS_SESSION_CPU_REQUEST_PCT` (Kubernetes): request as a percentage of
+  the limit. Below 100 the Pod is Burstable and is evicted first under node pressure.
 
 ### Live app preview (`LABPROXY_PREVIEW_DOMAIN`)
 
-`LABPROXY_PREVIEW_DOMAIN` is required and fatal-at-boot if unset (`cmd/labproxy/main.go`,
-same pattern as `LABPROXY_DB_URL`/`LAB_TOKEN_SECRET`). Every previewed app port+session
-gets its own real origin — `p<port>-<sessionID>.<LABPROXY_PREVIEW_DOMAIN>` — instead of
-sharing one origin with a port cookie, so two ports (or two students) previewed at once no
-longer fight over which one's absolute-path assets resolve; see `cmd/labproxy/host.go` and
-`preview_host.go`. It must be a subdomain of the main `DOMAIN` (e.g. `labs.<DOMAIN>`) so
-`SameSite=Lax` still holds for the preview redirect, and a single wildcard cert
-(`*.<LABPROXY_PREVIEW_DOMAIN>`) can only ever cover one dynamic DNS label — packing port
-and session into one label (`p<port>-<sessionID>`) is what makes that work; `port.sessionID.domain`
-would need a cert for `*.*.domain`, which no CA issues. Dev sets this to `"localhost"`
-directly in `docker-compose.dev.yml` (`*.localhost` resolves to loopback with zero config
-and is treated as a secure context by every major browser, so the `__Host-`-prefixed preview
-cookie still works over plain HTTP).
+Required; labproxy exits without it. Each previewed port gets its own origin, `p<port>-<sessionID>.<domain>`.
 
-A wildcard cert needs DNS-01 issuance (HTTP-01 can't prove control of a wildcard name) — the
-Compose/Caddy path handles this via `CADDY_DNS_PROVIDER`/`CADDY_DNS_API_TOKEN` (a custom Caddy
-build, see `Dockerfile.caddy` and `Caddyfile`'s `*.{$LABPROXY_PREVIEW_DOMAIN}` block); the
-Kubernetes path ignores those two vars entirely and instead expects a `letsencrypt-dns01`
-`ClusterIssuer` cluster prerequisite, referenced by `k8s/chart/mindforge/templates/certificate-preview.yaml`.
+- It must be a subdomain of `DOMAIN` (`labs.<DOMAIN>`), so `SameSite=Lax` holds for the preview redirect.
+- Port and session share one DNS label because a wildcard certificate covers only one.
+- Dev uses `localhost`: `*.localhost` is loopback and a secure context, so the `__Host-` cookie works over plain HTTP.
+- The wildcard certificate needs DNS-01. Compose: `CADDY_DNS_PROVIDER` and `CADDY_DNS_API_TOKEN` (zone-edit token, Caddy built by
+  `Dockerfile.caddy`). Kubernetes ignores both and expects a `letsencrypt-dns01` ClusterIssuer.
 
-### Nested Docker-in-Docker (`backend/.env` dev example)
+### Nested Docker
 
-Off by default — an empty `LABS_NESTED_DOCKER_RUNTIME` means the feature
-doesn't exist on that deploy. Must ALSO be in each org's
-`lab_org_config.allowed_images` to actually be usable — see `docs/labs.md`
-"Nested Docker labs". `config.go` reads `LABS_IMAGE_PROFILES` (not
-`LABS_NESTED_DOCKER_IMAGES` — that key was never read by anything, which was
-the historical reason nested-Docker labs never provisioned: every such
-session silently ran with the ordinary `--cap-drop ALL`/no-new-privileges
-config instead of the elevated one rootless dind needs, and always failed).
-
-`mindforge/lab-docker-sysbox:27` can be mapped in `LABS_IMAGE_PROFILES` so the
-profile exists the moment a lab environment references it, but it stays inert
-unless `LABS_NESTED_DOCKER_RUNTIME=sysbox-runc` is also set on a host that
-actually has sysbox-runc installed — otherwise `buildRunArgs` still emits the
-rootless-dind grant for every nested-docker image regardless of which one a
-course points at, which would run the sysbox image under the wrong mechanism
-and fail. Docker Desktop cannot run sysbox-runc at all (see `docs/labs.md`) —
-only a real Docker Engine host can.
-
-Under `LABS_RUNTIME=kubernetes`, the equivalent knob is
-`LABS_NESTED_DOCKER_RUNTIME_CLASS` — a Kubernetes `RuntimeClass` name, not a
-Docker mechanism string. It must reference a `RuntimeClass` already
-registered in the cluster (`kubectl get runtimeclass`) or every nested-docker
-session hard-fails before a Pod is even created. See
-`docs/local-k3s-dev.md` for wiring `sysbox-runc` into a local k3s cluster via
-`scripts/setup-sysbox-local.sh`.
+`LABS_NESTED_DOCKER_RUNTIME` (Docker) and `LABS_NESTED_DOCKER_RUNTIME_CLASS` (Kubernetes, an already registered RuntimeClass).
+Treat such a sandbox as host root. Switches, images and risks: [docs/labs/labs.md](docs/labs/labs.md), "Nested Docker labs".
 
 ### `LABS_IMAGE_REGISTRY` (Kubernetes runtime only)
 
-Optional. Content frontmatter and `LABS_IMAGE_PROFILES` always use bare image
-names (`mindforge/lab-k8s:1.31`) so the same values work in every
-environment — `LABS_IMAGE_REGISTRY` is the one per-deploy knob that decides
-where the Kubernetes runtime actually pulls that name from, prepended as
-`<registry>/<image>` at Pod-creation time (`runtime_kubernetes.go`,
-`qualifyImage`). Classification against `LABS_IMAGE_PROFILES` always happens
-on the bare name first, so profile mappings never need the registry either.
+Where Pods pull lab images from, prepended as `<registry>/<image>`. Content and `LABS_IMAGE_PROFILES` always use bare names
+(`mindforge/lab-k8s:1.31`), never the registry. Empty = the image must already be in the node's containerd. Use the value that
+`REGISTRY` had in `scripts/push-lab-images.sh` (local default `localhost:5000`).
 
-Empty (default) leaves images bare — the runtime must already have them
-(e.g. imported directly into k3s's containerd via `docker save | k3s ctr
-images import -`, as `scripts/setup-sysbox-local.sh` used to do ad hoc).
-Set it to push+pull through a real registry instead: `scripts/push-lab-
-images.sh` builds every `lab-images/*` Dockerfile and pushes to `REGISTRY`
-(env var to that script — any registry: a local throwaway one for dev, or
-`ghcr.io/youruser` for a real deploy), then set `LABS_IMAGE_REGISTRY` to the
-same value. See `docs/local-k3s-dev.md` for the local-dev default (a
-`registry:2` container at `localhost:5000`, with k3s's containerd configured
-to trust it as plain HTTP).
+## AI
 
-### Clean-room and validation sandbox sizing (backend)
+- `LLM_PROVIDER`: `disabled` (default), `anthropic` or `gemini`; anything but `disabled` without `LLM_API_KEY` stops startup.
+- `LLM_MODEL` must belong to the provider. Otherwise the backend logs an error and uses the provider default, unless
+  `LLM_BASE_URL` points at a gateway (OpenAI-compatible, gemini only).
+- `LLM_PRICES`: JSON, USD per million tokens by model name prefix, longest prefix wins:
+  `{"claude-sonnet-4-6": {"input": 3, "output": 15}}`. Unlisted models cost `LLM_COST_INPUT_PER_MTOK` / `LLM_COST_OUTPUT_PER_MTOK`.
+  An invalid value stops startup.
+- `LLM_GLOBAL_DAILY_BUDGET_USD` (0 = off): at the cap, org AI calls stop until midnight UTC and platform admins are alerted
+  once. Per-org monthly budgets are set at `/platform/ai-usage`, not by env.
+- `DIGEST_USER_MONTHLY_BUDGET_USD` / `DIGEST_GLOBAL_MONTHLY_BUDGET_USD` are a runaway guard for the nightly digest, not rationing.
+- Embeddings (`EMBED_*`) are independent of `LLM_PROVIDER` and find duplicates for the AI connector
+  ([docs/integrations/ai-connector.md](docs/integrations/ai-connector.md)); unset = trigram matching only. `EMBED_BASE_URL`
+  without `EMBED_MODEL` stops startup. `EMBED_DUP_THRESHOLD` (0.88) and `EMBED_RELATED_THRESHOLD` (0.78, must not be higher) are
+  uncalibrated: tune them per model. Changing the model re-embeds lazily.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `LABS_CLEANROOM_MAX_CONCURRENT` | `4` | Clean-room grader sandboxes per backend process (student Checks + build verification). Use `2` on a 4-CPU node. Keep `LAB_VERIFY_PARALLEL_PER_ORG` below it. |
-| `LABS_VALIDATION_CPU_REQUEST_PCT` | `25` | Kubernetes only: validation/clean-room Pod CPU request as % of its limit (1 CPU -> 250m). |
-| `LABS_VALIDATION_MEMORY_REQUEST_PCT` | `50` | Kubernetes only: same for memory (512Mi -> 256Mi). Below 100 these Pods are Burstable QoS and are evicted first under node memory pressure; session Pods keep requests == limits. |
+## Operations
 
-## LLM Provider
+- `POSTHOG_API_KEY`: when set, the first time a person sees an experiment goes to PostHog with a keyed hash instead of the user
+  id, no name or email. Unset, nothing is sent.
+- `OPS_BACKUP_STALE_HOURS` (0 = off, 26 in `.env.prod.example`): alert when no good backup is that recent or the last restore
+  drill failed ([docs/ops/backup-dr.md](docs/ops/backup-dr.md)). `BACKUP_ALERT_WEBHOOK`: URL posted to when a backup or restore fails.
+- `RETENTION_*_DAYS`: 0 disables deletion.
+- `DOMAIN`: must have DNS pointing at the server before the first deploy, or the certificate fails.
+- `GRAFANA_ADMIN_PASSWORD`: Compose production only; goes straight to the Grafana container.
+- `DEV_SEED_REMOTE_DB=true` loads dev fixtures into a non-local database. Only for a throwaway dev branch, never a shared one.
 
-Optional — leave `LLM_PROVIDER=disabled` to skip AI features entirely (course
-generation, revision plans, hints). Fatal at startup if
-`LLM_PROVIDER != disabled` and `LLM_API_KEY` is empty.
+## Other variables in the templates
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `LLM_PROVIDER` | `disabled` | `anthropic`, `gemini` or `disabled` |
-| `LLM_API_KEY` | – | Secret. Required unless `disabled` |
-| `LLM_MODEL` | provider default: `claude-sonnet-4-6` (anthropic), `gemini-3.8-flash` (gemini) | Model id sent on every call and shown on `/platform/ai-usage`. When it does not belong to the provider (a `claude-*` model with `gemini`) the backend logs an error and uses the provider default, unless `LLM_BASE_URL` points at a gateway |
-| `LLM_BASE_URL` | provider's public API | Optional OpenAI-compatible gateway (gemini) |
-| `LLM_TIMEOUT` | `30s` | Per-call timeout |
-
-Where the chart is used, `LLM_PROVIDER` and `LLM_API_KEY` usually sit in the Secret while `config.LLM_MODEL` sits in the ConfigMap; the Secret wins for any key in both.
-
-### Embeddings (backend only)
-
-Optional, independent of `LLM_PROVIDER`. Used by the AI connector to detect content the student already
-has under different words (`docs/ai-connector.md`, "Duplicate detection"). Unset = trigram matching only.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `EMBED_BASE_URL` | unset (disabled) | OpenAI-compatible base URL; the backend calls `POST {EMBED_BASE_URL}/embeddings` with a 3s timeout |
-| `EMBED_API_KEY` | unset | Secret. Sent as a Bearer token when set |
-| `EMBED_MODEL` | unset | Embedding model id. Fatal at startup if `EMBED_BASE_URL` is set without it. Changing it re-embeds lazily |
-| `EMBED_DIMS` | `0` | Requested vector size (`dimensions`); `0` keeps the model's own |
-| `EMBED_DUP_THRESHOLD` | `0.88` | Cosine at or above this is a duplicate (`add_path_items` refuses it). Uncalibrated default: tune per model |
-| `EMBED_RELATED_THRESHOLD` | `0.78` | Cosine at or above this is reported as related. Must be <= the duplicate threshold |
-
-### Nightly AI Revision Digest cost caps (backend only)
-
-`LLM_COST_INPUT_PER_MTOK`/`LLM_COST_OUTPUT_PER_MTOK` default to Gemini 2.5
-Flash list rates. At ~3k input + ~800 output tokens/digest that's
-~$0.003/digest, so the `DIGEST_USER_MONTHLY_BUDGET_USD`/
-`DIGEST_GLOBAL_MONTHLY_BUDGET_USD` defaults are a runaway guard (~170 digests
-of headroom per user), not rationing — raise or lower per deployment via env,
-no code change needed.
-
-### AI usage tracking (backend only)
-
-Every LLM call is recorded (org, user, model, feature, tokens, estimated cost, latency, outcome) and shown at
-`/platform/ai-usage`. Cost is estimated from `LLM_PRICES`, a JSON object of USD per million tokens keyed by model
-name prefix (longest prefix wins, so a dated model id matches its base name), for example
-`{"claude-sonnet-4-6": {"input": 3, "output": 15}}`. A model not listed costs `LLM_COST_INPUT_PER_MTOK` /
-`LLM_COST_OUTPUT_PER_MTOK`. An invalid value is fatal at startup. Raw per-call rows are purged after
-`RETENTION_AI_USAGE_RAW_DAYS` (default 30); the daily rollup after `RETENTION_AI_USAGE_DAILY_DAYS` (default 730).
-Per-org monthly budgets are set by the platform owner on the same page, not by env.
-
-## Domain (prod only)
-
-`DOMAIN` is used by Caddy to obtain a TLS certificate via ACME (Let's
-Encrypt) — must be a real domain with DNS already pointing at the server
-before deploying.
-
-## Observability (prod only)
-
-`GRAFANA_ADMIN_PASSWORD` sets the Grafana admin login (`docker-compose.prod.yml`'s
-`grafana` service) — Prometheus itself has no credentials since it's never
-port-published (see docs/infrastructure.md's Observability section). Not read
-by the Go backend at all, just passed straight to the Grafana container.
-
-## Backups (prod only)
-
-Used by `scripts/backup-prod.sh` / `scripts/restore-prod.sh`.
-`BACKUP_ALERT_WEBHOOK` is a Slack/Discord/generic incoming-webhook URL posted
-to if a backup or restore run fails.
-
-## Dev tunnel note (`backend/.env` example)
-
-`FRONTEND_URL` doubles as the tunnel URL: a Caddy container (`Caddyfile.dev`)
-fronts the frontend, this backend (including `/oauth`, `/.well-known`,
-`/mcp`, not just `/api/*`), MinIO, and labproxy behind one origin/port (only
-Caddy publishes a host port in `docker-compose.dev.yml`), so the whole app is
-reachable from another device through the tunnel. This also changes the
-WebAuthn RPID/RPOrigin (derived from `FRONTEND_URL`) and the CORS-allowed
-origin — expected, not a bug: any passkey registered under the old
-`localhost` RPID stops working until re-registered under the new host.
-Disposable/testing-only: rotates every time the tunnel container restarts;
-revert both URLs to `localhost` when done.
-
-## Audit-remediation variables (backend)
-
-| Var | Default | Purpose |
-|---|---|---|
-| `METRICS_TOKEN` | – | Bearer token for `/metrics`; endpoint returns 404 in production when unset. On Kubernetes `scripts/deploy-k8s.sh` generates it and Prometheus reads it from the app Secret |
-| `PUBLIC_RATE_LIMIT_MAX` / `_WINDOW` | 120 / 1m | Per-IP budget on public routes |
-| `OAUTH_REGISTER_RATE_LIMIT_MAX` / `_WINDOW` | 10 / 1h | Per-IP budget on `/oauth/register` |
-| `TURNSTILE_SITE_KEY` | – (required outside `ENV=development`) | Public Cloudflare Turnstile widget key. The frontend reads it at request time from `GET /api/public/captcha`, so no rebuild is needed to change it. Chart: `config.TURNSTILE_SITE_KEY` |
-| `TURNSTILE_SECRET_KEY` | – (required outside `ENV=development`) | Secret half of the same widget; gates register/login/forgot-password/access requests (`X-Captcha-Token`). In dev, either key unset turns the CAPTCHA off |
-| `CAPTCHA_DISABLED` | `false` | The one switch: `true` hides the widget and stops requiring a token. Refused at startup when `ENV=production` (the backend exits); allowed in `staging`. Restart the backend to apply |
-| `CAPTCHA_BYPASS_SECRET` | – | Shared with the frontend server (same var) so demo login and admin password reset can skip the widget; empty = no bypass |
-| `USER_RATE_LIMIT_MAX` / `_WINDOW` | 600 / 1m | Per-user budget, authenticated routes |
-| `LLM_USER_MAX_PER_HOUR` / `_PER_DAY` | 60 / 300 | Per-user LLM call caps (429 when exceeded) |
-| `LLM_GLOBAL_DAILY_BUDGET_USD` | `0` (off) | Estimated AI spend per UTC day across all organisations; at the cap, org-scoped AI calls stop until midnight UTC and platform admins are alerted once |
-| `PAYMENT_RECONCILE_STALE_MINUTES` | 30 | Age before a stuck payment is alerted on |
-| `MAX_BODY_BYTES` | 8 MiB | Global request body cap |
-| `AUTH_MAX_BODY_BYTES` | 16 KiB | Body cap on unauthenticated `/api/auth/*` routes (413 above it) |
-| `LABPROXY_ALLOWED_ORIGINS` | – (required) | Origins allowed to open lab terminals |
-| `LABS_PIDS_LIMIT`, `LABS_NETWORK_PER_SESSION`, `LABS_NETWORK_INTERNAL`, `LABS_PROXY_CONTAINER` | see docs/labs.md | Lab isolation |
-| `OPS_QUEUE_STALE_MINUTES` | `15` | ops.health alerts when a queued job has waited longer than this |
-| `OPS_BACKUP_STALE_HOURS` | `0` (off; `.env.prod.example` sets `26`) | ops.health alerts when no successful backup is recorded within this many hours, or the latest restore drill failed (docs/backup-dr.md) |
-| `OPS_EMAIL_DEAD_RATE_PERCENT` | `50` | ops.health alerts when this % of email.send jobs finished dead in the last 15 min |
-| `OPS_EMAIL_DEAD_MIN_SAMPLE` | `5` | Minimum finished email.send jobs in that window before the rate is evaluated |
-| `RETENTION_*_DAYS` | see `.env.example` | Retention windows (0 disables); includes `RETENTION_MCP_CONNECTION_DAYS` (default 90, revoked/expired MCP connections) |
-
-Frontend: `GRIEVANCE_OFFICER_NAME/EMAIL`, `SECURITY_CONTACT_EMAIL`, `DPA_CONTACT_EMAIL` (legal pages).
+| Variable | Meaning |
+|---|---|
+| `CORS_EXTRA_ORIGINS` | Extra allowed origins, comma-separated (the Caddy dev proxy) |
+| `NEXT_ALLOWED_DEV_ORIGINS` | Dev only: hosts allowed to load hot reload (LAN IP, Tailscale name) |
+| `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED` | Shows or hides the button only |
+| `ANTICHEAT_SIMILARITY_THRESHOLD` | Jaccard score (0,1] that flags an accepted answer as similar; default 0.9 |
+| `EMAIL_BREAKER_THRESHOLD`, `EMAIL_BREAKER_COOLDOWN` | Consecutive temporary failures before sending pauses, and for how long |
+| `EMAIL_THROTTLE_BACKOFF` | Shortest re-queue delay after a provider 4xx or 429 |
+| `EMAIL_ORG_MAX_PER_MINUTE`, `EMAIL_ORG_MAX_PER_DAY` | Send caps per organization; `org_settings.jobs` overrides them |
+| `INVITE_SEND_DELAY` | Pause between sends inside a bulk invite chunk |
+| `LABS_SNIPPET_DAILY_LIMIT` | `POST /api/labs/run` calls per user per day; default 200 |
+| `LABS_FREE_POOL_MAX_CONCURRENT` | Hosted lab sessions at once for free-tier individuals; default 30, 0 means no cap |
+| `LABS_HOST_MONTHLY_COST_PAISE` | Fixed monthly lab host cost, used on `/platform/lab-economics` |
+| `LAB_BUILDS_PER_USER_DAY` | Instructor builds per rolling day |
+| `LAB_VERIFY_PARALLEL_PER_ORG` | Verification sandboxes per organization, across workers |
+| `LAB_BUILD_VALIDATE_PODS_MAX` | Validation sandboxes across all workers; 1 CPU each, size to spare lab-node CPU |
+| `LAB_BUILD_DEADLINE` | Waiting longer than this for capacity fails the build as an infrastructure error |
+| `LABS_POD_UNSCHEDULABLE_GRACE` | Kubernetes: how long an unschedulable validation Pod may wait |
+| `LABS_STORAGE_QUOTA_ENABLED` | Docker: default true; false only on Docker Desktop, which cannot enforce it |
+| `LABS_AGENT_URL`, `LABPROXY_UPSTREAM` | Private address of the lab agent, and of labproxy as Caddy sees it |
+| `LABPROXY_REDIS_URL` | Same value as `REDIS_URL` |
+| `LABPROXY_DB_PASSWORD` | Password of the `labproxy` database role |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Zero Trust, Networks, Tunnels, your tunnel, token |
+| `EMBED_API_KEY`, `EMBED_DIMS` | Bearer token when set; requested vector size, unset keeps the model's own |

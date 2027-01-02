@@ -10,7 +10,6 @@ interface Props {
   userId: string;
   name: string;
   role: PlatformUser["platform_role"];
-  /** Owners can never change their own role. */
   isSelf: boolean;
 }
 

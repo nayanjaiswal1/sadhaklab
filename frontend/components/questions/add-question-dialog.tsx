@@ -18,7 +18,6 @@ interface Props {
   topics: string[];
   topic?: string;
   trigger?: React.ReactNode;
-  /** Controlled use, with no trigger (from a notebook row's right-click menu). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }

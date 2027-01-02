@@ -2,7 +2,7 @@
 
 usage: python3 scripts/piston-check.py <namespace>     e.g. mindforge-stage-piston
 Run on a cluster node (it calls the Service address). It floods memory and processes inside the jail, so use it on a
-staging copy, not on the live site. Exits 1 when a check fails. Guide: docs/labs.md "Piston sandbox".
+staging copy, not on the live site. Exits 1 when a check fails. Guide: docs/labs/labs.md "Piston sandbox".
 """
 import json, subprocess, sys, time, urllib.request
 

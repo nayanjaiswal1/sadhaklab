@@ -69,7 +69,6 @@ export async function addSectionAction(concept: string, section: z.input<typeof 
 
 const pageSchema = z.strictObject({ subject: z.string().trim().min(1).max(60), concept: z.string().trim().min(1).max(80), body });
 
-/** New page (topic) in a folder (subject): a topic exists once it holds a first note. */
 export async function createPageAction(page: z.input<typeof pageSchema>): Promise<Result & { subject?: string; concept?: string }> {
   const parsed = pageSchema.safeParse(page);
   if (!parsed.success) return { ok: false, error: "Give the folder and page a name and write a first note." };

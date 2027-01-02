@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# scripts/harden-datastores.sh <stage|ideapad> <users|tls> — give the app its own database user, or move it to encrypted
-# connections, by rewriting k8s/secrets.<env>.env. Nothing running changes until the next deploy (docs/server-hardening.md).
-#   users  creates mindforge_app (reads and writes rows, cannot change the schema) and lets labproxy sign in; keeps the
-#          owner's URL as MIGRATE_DATABASE_URL, which only the migration step reads.
-#   tls    switches the URLs to verified TLS. Run it only when a release with datastoreTLS.enabled=true is already live.
-# Safe to run again: existing passwords are kept. The previous secrets file is saved beside it (same permissions).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -17,7 +11,7 @@ SECRETS="k8s/secrets.${ENV_NAME}.env"
 
 get() { grep -m1 "^$1=" "$SECRETS" | cut -d= -f2- || true; }
 password_of() { sed -nE 's#^[a-z]+://[^:@/]*:([^@]*)@.*#\1#p' <<<"$1"; }
-new="$(mktemp k8s/secrets.XXXXXX.env)"; trap 'rm -f "$new"' EXIT   # every name here matches .gitignore's k8s/secrets.*.env
+new="$(mktemp k8s/secrets.XXXXXX.env)"; trap 'rm -f "$new"' EXIT
 cat "$SECRETS" > "$new"
 put() {
   local rest; rest="$(grep -v "^$1=" "$new")"
@@ -35,7 +29,6 @@ if [[ "$STEP" == users ]]; then
   lab_url="$(get LABPROXY_DB_URL)"
   lab_pw=""; [[ "$lab_url" != *://labproxy:* ]] || lab_pw="$(password_of "$lab_url")"
   app_pw="${app_pw:-$(openssl rand -hex 24)}"; lab_pw="${lab_pw:-$(openssl rand -hex 24)}"
-  # stdin, not arguments: the passwords must not show up in a process list.
   kubectl -n "$NS" exec -i postgres-0 -- sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
 BEGIN;
 SET LOCAL log_statement = 'none';

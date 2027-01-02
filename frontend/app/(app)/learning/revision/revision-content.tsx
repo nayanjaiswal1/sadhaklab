@@ -15,17 +15,14 @@ import { RevisionSettings } from "./revision-settings";
 
 const DEFAULT_REVIEW_CAP = 20;
 
-/** Cards per revision round: the user's setting, else 20. */
 export function reviewCapOf(profile: unknown): number {
   return (profile as { learning?: { daily_review_cap?: number } } | null)?.learning?.daily_review_cap || DEFAULT_REVIEW_CAP;
 }
 
-// Revision lives only in the modal (@modal/(.)learning/revision).
 export async function RevisionContent() {
   const [due, profile] = await Promise.all([getDueCards().catch(() => ({ cards: [] as SRSCard[], total: 0 })), fetchMyProfile()]);
   const cap = reviewCapOf(profile);
   const count = due.total;
-  // Lead with today's doable round, not the whole backlog.
   const round = Math.min(cap, count);
   const description =
     count === 0 ? "Nothing due right now." : `Today's round: ${round} ${round === 1 ? "card" : "cards"}${count > round ? ` · ${count - round} more can wait` : ""}`;
@@ -48,14 +45,12 @@ export async function RevisionContent() {
         </div>
       )}
 
-      {/* Path items are slow to load; stream these in after the cards. */}
       <Suspense>
         <RevisionLists />
       </Suspense>
     </>
   );
 
-  // Modal: the header stays put (title, settings and close on one row); only the cards scroll.
   return (
     <>
       <header className="flex items-center gap-3 border-b px-4 py-3 sm:px-6 sm:py-4">

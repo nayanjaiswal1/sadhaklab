@@ -28,10 +28,8 @@ import { EXPLORER_MENU } from "@/components/explorer/explorer";
 
 interface Props {
   subject: string;
-  /** Set for a page row; unset for a folder row. */
   topic?: string;
   pages: { subject: string; concept: string }[];
-  /** False without the notes feature: no Open notes / New page. */
   notes?: boolean;
   children: React.ReactNode;
 }
@@ -41,7 +39,6 @@ type Req = Parameters<typeof restructureNotebookAction>[0];
 
 const MAX_SUBMENU = 12;
 
-/** Run one notebook restructure and offer Undo in the toast. */
 export async function restructure(req: Req): Promise<boolean> {
   const result = await restructureNotebookAction(req);
   if (!result.ok) {
@@ -54,7 +51,6 @@ export async function restructure(req: Req): Promise<boolean> {
   return true;
 }
 
-// VS Code-style right-click menu on an explorer row (long-press on touch, Menu key on keyboard).
 export function NotebookRowMenu({ subject, topic, pages, notes = true, children }: Props) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [pending, start] = useTransition();
@@ -69,7 +65,6 @@ export function NotebookRowMenu({ subject, topic, pages, notes = true, children 
       close();
     });
   }
-  // Renaming onto an existing name merges the two, so merge is a rename with a pick list.
   const rename = (to: string) => run(topic ? { op: "rename_topic", topic, to_topic: to } : { op: "rename_subject", subject, to_subject: to });
   const otherFolders = subjects.filter((x) => x !== subject);
   const mergeChoices = topic ? pages.filter((p) => p.subject === subject && p.concept !== topic).map((p) => p.concept) : otherFolders;

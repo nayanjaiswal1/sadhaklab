@@ -17,7 +17,6 @@ interface Props {
   groups: FeatureGroup[];
 }
 
-/** Who gets a previewable feature: everyone, or the groups holding it (rollout and removal live on the group page). */
 export function PreviewControl({ featureKey, featureLabel, groups }: Props) {
   const { t, text } = useI18n();
   const [target, setTarget] = useState<FeatureGroup | null>(null);

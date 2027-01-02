@@ -1,15 +1,3 @@
-/*
- * Focus Wall has two states:
- *   - Windowed (default): a plain, light corkboard using MindForge's own
- *     design tokens — nothing here should stand out from the rest of the app.
- *   - Full screen: "The Wall" — an isolated design system (dim study room,
- *     one corkboard, index cards on brass pins, red thread on urgent ones).
- *     Scoped entirely under `.wall:fullscreen` so it never leaks into the
- *     windowed view or any other page. wallRef IS the fullscreen element
- *     (see use-fullscreen.ts), so the native :fullscreen pseudo-class is the
- *     only state this needs — no extra React state or query param.
- */
-
 .wall {
   --brass: hsl(var(--primary));
   --brass-bright: hsl(var(--primary));
@@ -27,8 +15,6 @@
 .wall:fullscreen {
   background: linear-gradient(180deg, hsl(var(--terminal-chrome)), hsl(var(--terminal-bg)));
 }
-
-/* ── Header (wordmark + note count) ──────────────────────────────────────── */
 
 .headerBacking {
   background: linear-gradient(to bottom, hsl(var(--background)) 0%, hsl(var(--background) / 0.85) 60%, transparent 100%);
@@ -64,8 +50,6 @@
   letter-spacing: 0.14em;
   color: var(--brass);
 }
-
-/* ── Category filter ─────────────────────────────────────────────────────── */
 
 .tabGroup {
   background: hsl(var(--card) / 0.9);
@@ -114,16 +98,11 @@
 .wall:fullscreen .tabStudy { background: var(--paper-mint); }
 .wall:fullscreen .tabUrgent { background: var(--alert-bright); color: var(--kraft); }
 
-/* ── Frame + board ────────────────────────────────────────────────────────── */
-
 .frame {
   position: absolute;
   inset: 0;
 }
 .wall:fullscreen .frame {
-  /* Full-bleed, same as the windowed view — no picture-frame margin. The
-     wood tone still shows through the board's own 0.5rem inset (see
-     .board below), so the frame reads without needing a void gutter. */
   inset: 0;
   background: linear-gradient(155deg, hsl(var(--terminal-chrome)), hsl(var(--terminal-bg)) 70%);
 }
@@ -171,19 +150,12 @@
   color: var(--brass);
 }
 
-/* Red thread from the master pin to every urgent note — hidden outside
-   full screen so it never reads as a stray SVG on the plain windowed view. */
 .thread {
   display: none;
 }
 .wall:fullscreen .thread {
-  /* `contents`, not `block` — the SVG and anchor pin inside are already
-     position:absolute against the scaled canvas; a boxed wrapper here
-     would become their containing block instead and misplace both. */
   display: contents;
 }
-
-/* ── Index cards ──────────────────────────────────────────────────────── */
 
 .card {
   color: hsl(var(--foreground));
@@ -204,8 +176,6 @@
 .wall:fullscreen .cardPink { background-color: var(--paper-blush); }
 .wall:fullscreen .cardGreen { background-color: var(--paper-mint); }
 
-/* Perforated tear strip + pin — only meaningful once the card reads as a
-   physical index card, i.e. full screen only. */
 .tornEdge,
 .pin {
   display: none;
@@ -276,8 +246,6 @@
   color: var(--alert);
   opacity: 1;
 }
-
-/* ── Toolbar ──────────────────────────────────────────────────────────── */
 
 .controlPlate {
   background: hsl(var(--card));

@@ -122,8 +122,6 @@ func scrubRoute(s string) string {
 	return truncate(s, maxRoute)
 }
 
-// pageLink opens the page the error happened on. The route comes from the browser,
-// so only a same-site path is followed, and one with a scrubbed ":id" has no page to open.
 func pageLink(route string) string {
 	if !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") || strings.ContainsAny(route, ":\\\t\r\n") {
 		return "/platform"

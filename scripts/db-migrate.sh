@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/db-migrate.sh — Apply pending database migrations
-# Tracks applied migrations in the schema_migrations table.
-# Idempotent — safe to run multiple times.
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MIGRATIONS_DIR="${PROJECT_ROOT}/backend/db/migrations"
-# DB_CONTAINER/DB_ENV_FILE let restore-prod.sh reuse this against the prod
-# container instead of dev — defaults preserve the plain dev-loop usage.
 CONTAINER="${DB_CONTAINER:-mindforge_postgres_dev}"
 ENV_FILE="${DB_ENV_FILE:-${PROJECT_ROOT}/.env}"
 
@@ -23,7 +16,6 @@ info()    { echo -e "${BLUE}[migrate]${NC} $*"; }
 success() { echo -e "${GREEN}[migrate]${NC} $*"; }
 error()   { echo -e "${RED}[migrate]${NC} $*" >&2; exit 1; }
 
-# Load env file if available
 if [[ -f "$ENV_FILE" ]]; then
   set -a
   # shellcheck disable=SC1091
@@ -34,17 +26,14 @@ fi
 POSTGRES_USER="${POSTGRES_USER:-mindforge}"
 POSTGRES_DB="${POSTGRES_DB:-mindforge_dev}"
 
-# Verify the container is running
 if ! docker inspect "$CONTAINER" &>/dev/null; then
   error "Container '$CONTAINER' is not running."
 fi
 
-# psql helper — runs SQL inside the Postgres container
 psql_exec() {
   docker exec "$CONTAINER" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 "$@"
 }
 
-# ─── Create schema_migrations table if it does not exist ────────────────────
 info "Ensuring schema_migrations table exists..."
 psql_exec -c "
 -- Column MUST stay 'version' to match the embedded Go runner in
@@ -57,18 +46,14 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 " > /dev/null
 
-# ─── Find and apply pending migrations ───────────────────────────────────────
-# Only process *.sql files that do NOT end in .down.sql, in alphabetical order.
 applied=0
 skipped=0
 
 while IFS= read -r -d '' filepath; do
   filename="$(basename "$filepath")"
 
-  # Skip down migrations
   [[ "$filename" == *.down.sql ]] && continue
 
-  # Check if already applied
   is_applied=$(psql_exec -t -c "SELECT COUNT(*) FROM schema_migrations WHERE version = '${filename}';" 2>/dev/null | tr -d '[:space:]')
 
   if [[ "$is_applied" == "1" ]]; then
@@ -79,16 +64,12 @@ while IFS= read -r -d '' filepath; do
 
   info "Applying: $filename"
 
-  # Stream the migration in over stdin rather than `docker cp` + `-f <in-container
-  # path>` — Git Bash on Windows rewrites the /tmp/... argument into a host path
-  # before docker sees it. Same pattern as db-seed.sh / db-seed-courses.sh.
   docker exec -i "$CONTAINER" psql \
     -U "$POSTGRES_USER" \
     -d "$POSTGRES_DB" \
     -v ON_ERROR_STOP=1 \
     < "$filepath" > /dev/null
 
-  # Record it as applied
   psql_exec -c "INSERT INTO schema_migrations (version) VALUES ('${filename}') ON CONFLICT DO NOTHING;" > /dev/null
 
   success "Applied: $filename"

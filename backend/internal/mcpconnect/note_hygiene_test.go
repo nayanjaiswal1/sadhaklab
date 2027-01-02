@@ -26,7 +26,7 @@ func TestImportHygieneGuards(t *testing.T) {
 		{"title": "Promise.all polyfill", "category": "JavaScript", "subcategory": "Polyfills", "entry_date": "2026-08-03"},
 		{"title": "tar archive flags", "category": "DevOps", "subcategory": "Linux operations"},
 		{"title": "Sliding window: 3/4 of cases", "category": "DSA", "subcategory": "Sliding window"},
-		{"entry_date": "2026-12-17"}, // a day ahead is a time zone, not the future
+		{"entry_date": "2026-12-17"},
 	}
 	for _, a := range good {
 		if err := checkJournalArgs(a, now); err != nil {

@@ -6,11 +6,9 @@ interface StatusPageProps {
   title: string;
   description: string;
   actions: React.ReactNode;
-  /** Show the logo: only for pages rendered outside the app shell (no header). */
   brand?: boolean;
 }
 
-/** Error and not-found states: a quiet centred block inside the app shell (the header already shows the brand). */
 export function StatusPage({ illustration, code, title, description, actions, brand }: StatusPageProps) {
   return (
     <div className="flex-center min-h-[calc(100dvh-var(--header-height)-6rem)] flex-col px-4">

@@ -69,7 +69,6 @@ export async function createOrgAction(
   }
   const store = await cookies();
   const csrfToken = store.get("csrf_token")?.value ?? "";
-  // This Cookie header replaces the one authFetchWithCookies builds, so keep the device and refresh cookies in it.
   const cookieHeader = ["access_token", "csrf_token", "device_id", "refresh_token"]
     .flatMap((name) => {
       const value = store.get(name)?.value;
@@ -85,7 +84,7 @@ export async function createOrgAction(
       { name, slug, description: description || null },
       {
         headers: {
-          // eslint-disable-next-line no-restricted-syntax -- see comment above; raw Response required for status-code branching.
+          // eslint-disable-next-line no-restricted-syntax -- raw Response required for status-code branching.
           Cookie: cookieHeader,
           "X-CSRF-Token": csrfToken,
           "Idempotency-Key": idempotencyKey,

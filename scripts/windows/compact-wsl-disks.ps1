@@ -1,7 +1,3 @@
-# Compacts the WSL2 virtual disks so space freed inside WSL/Docker returns to Windows.
-# WSL .vhdx files only ever grow; deleting files inside the guest (or `docker system prune`)
-# does NOT shrink the file on C:. This script attaches each vhdx read-only and compacts it.
-# Run as Administrator (the .bat next to this file self-elevates). Stops Docker Desktop + WSL first.
 $ErrorActionPreference = 'Continue'
 
 $vhdx = @(
@@ -16,7 +12,6 @@ function Get-FreeGB { [math]::Round((Get-PSDrive C).Free / 1GB, 2) }
 
 "Free before: $(Get-FreeGB) GB"
 
-# Stop everything holding the vhdx files open.
 & docker desktop stop 2>$null | Out-Null
 Get-Process 'Docker Desktop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 wsl --shutdown | Out-Null
@@ -38,5 +33,4 @@ foreach ($f in $vhdx) {
 
 "Free after: $(Get-FreeGB) GB"
 
-# Bring Docker Desktop back so the self-hosted runners keep working.
 Start-Process 'C:\Program Files\Docker\Docker\Docker Desktop.exe'

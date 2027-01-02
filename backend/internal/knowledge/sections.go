@@ -30,8 +30,7 @@ type Section struct {
 	Kind  string
 	Title string
 	Body  string
-	// Date is the day the note was written (YYYY-MM-DD); empty means today.
-	Date string
+	Date  string
 }
 
 type SectionsRequest struct {

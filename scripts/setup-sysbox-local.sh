@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/setup-sysbox-local.sh — ONE-TIME: register sysbox-runc as a
-# Kubernetes RuntimeClass in the local k3s cluster, so nested-docker lab
-# images (LABS_IMAGE_PROFILES=...:nested-docker, e.g. the "docker" course)
-# can actually be provisioned under LABS_RUNTIME=kubernetes. Without this,
-# KubernetesContainerService.startPod hard-fails every such session before
-# creating a Pod — see backend/internal/labs/runtime_kubernetes.go and
-# docs/labs.md "Kubernetes runtime has no --cap-add equivalent".
-#
-# Prerequisite: sysbox-ce already installed and its sysbox-mgr/sysbox-fs
-# daemons running (`dpkg -l | grep sysbox-ce`, `pgrep sysbox-mgr`) — this
-# script only wires an already-installed sysbox into k3s's containerd, it
-# does not install sysbox-ce itself (see nestybox/sysbox releases if it's
-# missing on this host).
-#
-# Run this INSIDE WSL, from the mindforge/ directory. Safe to re-run.
-#
-# Reference: https://docs.k3s.io/blog/2025/09/27/k3s-sysbox and
-# https://docs.k3s.io/advanced ("Configuring containerd").
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,17 +16,11 @@ success() { echo -e "${GREEN}[OK]${NC}    $*"; }
 warn()    { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 
-# ─── 0. Preconditions ────────────────────────────────────────────────────────
 command -v sysbox-runc &>/dev/null || error "sysbox-runc not found on PATH — install sysbox-ce first (see nestybox/sysbox releases)."
 pgrep -x sysbox-mgr &>/dev/null || error "sysbox-mgr isn't running — check: sudo systemctl status sysbox"
 pgrep -x sysbox-fs &>/dev/null || error "sysbox-fs isn't running — check: sudo systemctl status sysbox"
 success "sysbox-ce is installed and its daemons are running."
 
-# ─── 1. Register sysbox-runc as a containerd runtime ────────────────────────
-# `{{ template "base" . }}` is required first — without it this file REPLACES
-# k3s's entire generated containerd config instead of extending it, silently
-# dropping the default runc runtime, snapshotter, and every other RuntimeClass
-# already registered (crun, nvidia, wasm family). See docs.k3s.io/advanced.
 TMPL=/var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl
 if sudo test -f "$TMPL" && sudo grep -q 'runtimes.sysbox-runc' "$TMPL"; then
   info "containerd already has a sysbox-runc runtime entry — skipping."
@@ -87,28 +61,12 @@ EOF
   success "k3s node Ready."
 fi
 
-# ─── 1b. Label this node as sysbox-capable ──────────────────────────────────
-# The RuntimeClass (chart template runtimeclass-sysbox.yaml) declares
-# scheduling.nodeSelector: mindforge.io/sysbox=true — Kubernetes' own
-# RuntimeClass admission controller merges that onto every Pod using
-# runtimeClassName: sysbox-runc, so an unlabeled node can never be handed one
-# of these Pods (fails scheduling instead of failing at container-create
-# time). Real (multi-node) clusters label only the node pool that actually
-# has sysbox installed; this is a single-node cluster, so that's just "the
-# node" — see docs/local-k3s-dev.md "Known local-only limitations" for why
-# this script does NOT also apply the mindforge.io/sysbox-only taint that
-# production uses to dedicate a node pool: tainting the only node here would
-# block every other Pod (postgres, redis, backend, ...) from scheduling too.
 NODE="$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')"
 kubectl label node "$NODE" mindforge.io/sysbox=true --overwrite
 success "Node $NODE labeled mindforge.io/sysbox=true."
 
-# ─── 2. RuntimeClass ──────────────────────────────────────────────────────────
-# The Helm chart owns the RuntimeClass and the labs namespace. Before the first
-# deploy they do not exist yet, so render them from the chart and label them as
-# release-owned: `helm upgrade --install` then adopts them instead of refusing.
 CHART=k8s/chart/mindforge
-adopt_chart_object() { # <template file> <kubectl kind/name...>
+adopt_chart_object() {
   local tmpl="$1"; shift
   helm template mindforge "$CHART" -n mindforge --set piston.enabled=false --set domain=unused.invalid --show-only "templates/${tmpl}" | kubectl apply -f - >/dev/null
   for obj in "$@"; do
@@ -119,22 +77,6 @@ adopt_chart_object() { # <template file> <kubectl kind/name...>
 kubectl get runtimeclass sysbox-runc >/dev/null 2>&1 || adopt_chart_object runtimeclass-sysbox.yaml runtimeclass/sysbox-runc
 success "RuntimeClass sysbox-runc registered."
 
-# ─── 2b. Nested-docker lab images ────────────────────────────────────────────
-# scripts/push-lab-images.sh builds every lab-images/* Dockerfile (including
-# mindforge/lab-docker-sysbox:27, mindforge/lab-docker:27, and
-# mindforge/lab-k8s:1.31) and pushes it to a registry k3s's containerd pulls
-# from directly — run it (with LABS_IMAGE_REGISTRY set to match) before
-# provisioning a nested-docker lab. Not run automatically from here since it
-# rebuilds every lab image, not just the sysbox-profile ones this script
-# cares about.
-
-# ─── 3. Smoke test — a throwaway Pod, not the real lab image ────────────────
-# mindforge-labs is normally created by deploy-k8s.sh (the chart's namespaces.yaml)
-# — but this script runs BEFORE that step in
-# scripts/bootstrap-k3s-local.sh's ordering, so on a cluster that's never been
-# deployed to yet the namespace doesn't exist and the smoke test Pod below
-# fails with "namespaces mindforge-labs not found". Rendering the chart's
-# manifest here is idempotent — deploy-k8s.sh re-applying it later is a no-op.
 kubectl get namespace mindforge-labs >/dev/null 2>&1 || adopt_chart_object namespaces.yaml namespace/mindforge-labs
 
 info "Smoke-testing with a throwaway Pod in mindforge-labs..."

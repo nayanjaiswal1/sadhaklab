@@ -1,2 +1,1 @@
-# Dockerfile.caddy copies nothing from the context; send none of the repo.
 *

@@ -264,7 +264,7 @@ func (b labsetBuild) run(inputs []recipeInput) (*labsetResult, error) {
 		if err != nil {
 			return res, fmt.Errorf("%s: %w", ri.path, err)
 		}
-		if !rep.Passed() { // timing checks flake when the host is busy: retry once before failing the recipe
+		if !rep.Passed() {
 			fmt.Printf("== %s: failed, retrying once\n", ri.path)
 			if rep, arts, err = b.verify(ri); err != nil {
 				return res, fmt.Errorf("%s: %w", ri.path, err)
@@ -430,7 +430,7 @@ func imageRuntimeID(inputs []recipeInput) (string, error) {
 		}
 		out, err := exec.Command("docker", "run", "--rm", "--entrypoint", "cat", kind.Image(), labbuild.RuntimeStampPath).Output()
 		if err != nil {
-			return "", fmt.Errorf("read the runtime stamp of %s (build it first: docs/debug-labs.md): %w", kind.Image(), err)
+			return "", fmt.Errorf("read the runtime stamp of %s (build it first: docs/labs/debug-labs.md): %w", kind.Image(), err)
 		}
 		got := strings.TrimSpace(string(out))
 		if id != "" && got != id {

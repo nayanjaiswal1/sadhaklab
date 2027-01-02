@@ -27,7 +27,6 @@ export default async function LearningLayout({ children }: { children: React.Rea
     ...(canRevise && !access.questions ? [{ label: "Weekly recap", href: ROUTES.WEEKLY_RECAP }] : []),
     ...(orgFeatures.includes(FEATURES.SYSTEM_DESIGN) ? [{ label: "My boards", href: ROUTES.LEARNING_BOARDS }] : []),
   ];
-  // With the knowledge notebook, the topic explorer docks at the top-left (VS Code style) and the page runs full width.
   const explorer = concepts && prefs ? <NotebookSidebar concepts={concepts} saved={prefs} /> : null;
   const header = (
     <>
@@ -38,7 +37,6 @@ export default async function LearningLayout({ children }: { children: React.Rea
       >
         {!explorer && <LearningActions canRevise={canRevise} overview={access.questions} />}
       </PageHeader>
-      {/* One tab is no navigation: show only the view switch then. */}
       {tabs.length > 1 ? (
         <RouteTabs
           tabs={tabs}

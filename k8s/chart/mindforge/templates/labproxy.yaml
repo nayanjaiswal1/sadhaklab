@@ -1,6 +1,3 @@
-# No ServiceAccount/RBAC — under LABS_RUNTIME=kubernetes, labproxy never
-# touches the container runtime directly (see cmd/labproxy/proxy.go); it only
-# dials lab Pods' ttyd port over the cluster network by IP.
 apiVersion: v1
 kind: Service
 metadata:
@@ -51,8 +48,6 @@ spec:
             seccompProfile:
               type: RuntimeDefault
             runAsUser: 10001 # matches Dockerfile.labproxy; also makes older images without a numeric USER start
-          # Explicit secret keys only: mindforge-secrets also holds JWT_SECRET
-          # and the app DB creds, which labproxy must never see (audit C4).
           envFrom:
             - configMapRef:
                 name: mindforge-config

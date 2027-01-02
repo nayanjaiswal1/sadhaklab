@@ -19,7 +19,6 @@ interface NotebookSidebarProps {
   saved: NotebookPrefs;
 }
 
-// Notebook adapter over the shared explorer: maps topics to folders and supplies the notebook actions.
 export function NotebookSidebar({ concepts, saved }: NotebookSidebarProps) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"page" | "folder" | "question" | null>(null);
@@ -33,10 +32,8 @@ export function NotebookSidebar({ concepts, saved }: NotebookSidebarProps) {
   const groups = groupConcepts(concepts, group, "");
   const bySubject = group === "subject";
   const topics = concepts.map((c) => c.concept);
-  // New pages go where you are: the open page's folder, else the open folder.
   const openFolder = concepts.find((c) => c.concept === activeConcept)?.subject || activeSubject || undefined;
 
-  // Filter the current view in place: Timeline by category/subcategory, By day and questions by subject/topic.
   const link = (subject?: string, topic?: string) => {
     const next = new URLSearchParams();
     if (timeline) {
@@ -44,7 +41,6 @@ export function NotebookSidebar({ concepts, saved }: NotebookSidebarProps) {
       if (subject) next.set("category", subject);
       if (topic) next.set("subcategory", topic);
     } else {
-      // By day filters in place too; the questions view is the default.
       if (search.get("view") === "days") next.set("view", "days");
       if (topic) next.set("topic", topic);
       else if (subject) next.set("subject", subject);
@@ -54,7 +50,6 @@ export function NotebookSidebar({ concepts, saved }: NotebookSidebarProps) {
   };
   const nextGroup = NOTEBOOK_GROUP_NEXT[group];
   const subjectOf = (concept: string) => concepts.find((c) => c.concept === concept)?.subject;
-  // Status and path groups are not folders: no link, no menu, no drop.
   const folders: ExplorerFolder[] = groups.map((g) => ({
     id: g.key,
     label: g.key,
@@ -70,7 +65,6 @@ export function NotebookSidebar({ concepts, saved }: NotebookSidebarProps) {
       badgeTitle: `${c.due_count} due`,
     })),
   }));
-  // Icon buttons open their dialogs by state, so each can carry a real tooltip.
   const icon = (label: string, glyph: React.ReactNode, onClick: () => void) => (
     <Tip label={label}>
       <Button aria-label={label} className="size-11 lg:size-8" onClick={onClick} size="icon" variant="ghost">
@@ -88,7 +82,6 @@ export function NotebookSidebar({ concepts, saved }: NotebookSidebarProps) {
       <AddQuestionDialog onOpenChange={(o) => !o && setDialog(null)} open={dialog === "question"} topic={activeConcept || undefined} topics={topics} />
     </>
   );
-  // Phones: a select instead of the tree (one row, native picker), same links and actions.
   const current = activeConcept ? link(subjectOf(activeConcept) ?? activeSubject, activeConcept) : activeSubject ? link(activeSubject) : link();
 
   return (

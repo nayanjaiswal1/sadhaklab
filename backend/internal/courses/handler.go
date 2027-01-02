@@ -191,7 +191,6 @@ type courseCreateReq struct {
 	PPPEnabled            *bool      `json:"ppp_enabled"`
 }
 
-// maxPriceCents keeps price_cents far from int4 overflow.
 const maxPriceCents = 10_000_000
 
 func checkPrice(priceCents int, isFree bool, fields map[string]string) {

@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# Publish the private course content (lms-content) into the running release's database, as its own step after a healthy rollout.
-# Run on the k3s host from the deployed checkout: by deploy/host/mindforge-deploy-poll.sh after a deploy and by the
-# mindforge-content-release timer. Gated and idempotent:
-#   - off unless $STATE_DIR/content-publish.enabled exists (opt-in, nothing publishes by default)
-#   - the deployed backend must be rolled out and /api/version must report this checkout's version
-#   - nothing happens when this version + the lms-content head were already published ($STATE_DIR/content-published)
-#   - content-publish.sh fails closed without a passing verify result per bundle; a dry run goes first, then `mf drift --db`
-# Env: STATE_DIR (~/mindforge-state), LMS_CONTENT_KEY_FILE (~/mindforge-secrets/lms-content.key), LMS_CONTENT_REF (master),
-#      PUBLIC_HOST (sadhaklab.in), KUBECTL (sudo -n kubectl), SYNC_CMD / PUBLISH_CMD / DRIFT_CMD (test hooks).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 STATE_DIR="${STATE_DIR:-$HOME/mindforge-state}"

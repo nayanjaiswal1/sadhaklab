@@ -1,8 +1,5 @@
 name: deploy
 
-# Builds and pushes the images of every published release to ghcr (GitHub's runners do the heavy work). The ideapad then
-# deploys it itself: deploy/host/mindforge-deploy-poll.timer polls for the release and runs scripts/deploy-ideapad.sh,
-# so nothing is reachable from outside. Manual run: Actions -> deploy -> Run workflow.
 on:
   release:
     types: [published]
@@ -10,7 +7,7 @@ on:
 
 concurrency:
   group: deploy-ideapad
-  cancel-in-progress: false # never kill a deploy mid helm upgrade
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -20,7 +17,6 @@ env:
   REF: ${{ github.event.release.tag_name || github.ref }}
 
 jobs:
-  # Heavy work (compiles, image builds) runs on GitHub's runners; the ideapad only pulls and runs helm.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Static checks for the deploy path, run by CI on every PR (and runnable locally). They catch the ways it
-# has broken before: the chart deleted/reverted by an unrelated change, scripts pointing at
-# files that no longer exist, a values file that stops rendering, kustomize creeping back over the Helm release.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -14,19 +11,15 @@ done
 
 for sh in scripts/*.sh; do bash -n "$sh" || bad "$sh has a syntax error"; done
 
-# Every repo path a script names must exist (generated and git-ignored files excepted).
 while IFS= read -r ref; do
-  # scripts/cheats and the lab-block fixture are synced from lms-content (not in this tree)
   case "$ref" in k8s/secrets.*.env|k8s/overlays/*|scripts/cheats/*|backend/db/fixtures/lab-blocks.generated.sql) continue ;; esac
   [[ -e "$ref" ]] || bad "$ref is referenced by a script but does not exist"
 done < <(grep -hoE '(k8s|scripts|backend/db/fixtures)/[A-Za-z0-9_./-]+\.(yaml|yml|sh|py|sql|env\.example)' scripts/*.sh | sort -u)
 
-# The cluster is owned by Helm; kustomize applies would fight it.
 if grep -nE 'kubectl apply -k|kustomize build' scripts/*.sh | grep -v 'check-deploy-config.sh'; then
   bad "kustomize apply found; the chart owns the cluster"
 fi
 
-# Behind the proxy req.url is the container's 0.0.0.0:3000, so a redirect built from it strands the browser.
 if grep -rnE 'new URL\([^)]*,\s*(req|request)\.url\)' frontend/app frontend/lib frontend/proxy.ts; then
   bad "redirect anchored to req.url; use NEXT_PUBLIC_APP_URL (see frontend/app/auth/callback/route.ts)"
 fi

@@ -1,8 +1,5 @@
 name: release
 
-# Keeps one "release PR" open that bumps the version and writes CHANGELOG.md from the Conventional Commit
-# titles merged to master. Merging it tags vX.Y.Z and creates the GitHub Release, for which deploy.yml
-# builds the images (docs/release.md).
 on:
   push:
     branches: [master]
@@ -20,15 +17,12 @@ jobs:
   release-please:
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     steps:
-      # A PAT (or app token) is needed so CI runs on the release PR; the default GITHUB_TOKEN never triggers workflows.
       - id: rp
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      # A release created with the default token does not fire `release` events, so start the image build for the new tag
-      # here (workflow_dispatch is the exception). The ideapad's poller deploys it once that build succeeds.
       - if: ${{ steps.rp.outputs.release_created == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}

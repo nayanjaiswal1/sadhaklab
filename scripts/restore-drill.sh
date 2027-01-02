@@ -1,20 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/restore-drill.sh — prove the newest backup restores, without touching
-# production data. Restores its Postgres dump into a throwaway database on the
-# prod Postgres container, runs smoke checks, drops it, and records the outcome
-# in backup_runs (kind=drill). A failed drill raises the ops.health alert and
-# posts to BACKUP_ALERT_WEBHOOK. Schedule weekly — see docs/backup-dr.md.
-#
-# Usage (from the mindforge/ directory on the prod server):
-#   bash scripts/restore-drill.sh                 # newest backup
-#   bash scripts/restore-drill.sh 20260726_120000 # a specific backup
-#
-# Needs BACKUP_AGE_IDENTITY (age private key file) to decrypt. Smoke checks:
-#   - every table in DRILL_TABLES (default: users organizations org_members) is
-#     non-empty in the restore whenever it is non-empty in production
-#   - no account on the backup's erasure ledger is un-erased in the dump
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,7 +78,6 @@ for t in $TABLES; do
 done
 
 STEP="erasure ledger check"
-# Ledger ids were erased before the dump was taken, so none may be un-erased in it.
 leaked="$({
   echo 'CREATE TEMP TABLE ledger (id uuid);'
   echo '\copy ledger FROM STDIN'

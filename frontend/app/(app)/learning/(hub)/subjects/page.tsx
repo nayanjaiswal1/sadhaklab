@@ -66,8 +66,6 @@ export default async function NotebookPage({ searchParams }: { searchParams: Pro
 
   const page = advanced ? { questions: findQuestions(listed.questions, opts), has_more: false } : listed;
 
-  // A stale link (renamed or merged topic) should say so, not "No questions match".
-  // Only checked when the list is empty; notebook pages count too (a folder can hold notes and no questions).
   let missing: string | undefined;
   let notesOnly = false;
   if (page.questions.length === 0 && (p.subject || p.topic)) {
@@ -94,10 +92,8 @@ export default async function NotebookPage({ searchParams }: { searchParams: Pro
           <QuestionDetail access={access} q={picked} />
         </QuestionSheet>
       )}
-      {/* The layout sidebar covers topics when the notebook is on. */}
       {!access.knowledge && <TopicsSidebar active={p.topic} topics={o.topics} />}
       <div className="flex min-w-0 flex-col gap-4">
-        {/* One toolbar line (VS Code style); wraps only below lg. */}
         <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
           <FilterMenu
             label="Status"
@@ -114,7 +110,6 @@ export default async function NotebookPage({ searchParams }: { searchParams: Pro
               ...IMPORTANCES.map((i) => ({ label: i.charAt(0).toUpperCase() + i.slice(1), href: href(p, { importance: i }), active: p.importance === i })),
             ]}
           />
-          {/* With the explorer, Add question sits in its header. */}
           {!access.knowledge && <AddQuestionDialog topic={p.topic} topics={o.topics.map((t) => t.concept)} />}
         </div>
 

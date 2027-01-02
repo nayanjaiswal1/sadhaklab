@@ -64,7 +64,6 @@ const rowScore = (row: Row, q: string) =>
   Math.max(
     fuzzyScore(q, row.label) * TITLE_WEIGHT,
     row.alias ? fuzzyScore(q, row.alias) * TITLE_WEIGHT : 0,
-    // Sentences are long enough to contain any few letters in order, so only literal matches count there.
     row.description ? literal(fuzzyScore(q, row.description)) : 0,
   );
 const search = (rows: Row[], q: string) =>

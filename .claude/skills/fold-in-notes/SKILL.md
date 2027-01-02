@@ -6,8 +6,10 @@ description: "Fold pasted interview-prep / study notes (from another chat, Notio
 # Folding pasted notes into an existing course
 
 A pasted technical Q&A/notes dump is the trigger by itself. Fold it into an **existing** course bundle
-under `content/bundles/<slug>/` as new lesson files: not a new course, not a standalone file. To create a
-course from scratch, use `create-course`.
+as new lesson files: not a new course, not a standalone file. To create a course from scratch, use `create-course`.
+
+All paths below are in an **lms-content** checkout (usually `../lms-content`), never the synced copy of `content/` in this
+repo: the next `scripts/content-sync.sh` deletes edits made here.
 
 **Don't ask first.** Run steps 1-6 straight away. Pause only when:
 - the content matches no existing course's stack and has no obvious home (see "Routing"), or
@@ -81,11 +83,11 @@ questions usually collapse to 2-4 files. Link relationships instead of restating
 ### 5. Build
 
 ```bash
-cd backend && go run ./cmd/mf build --in ../content/bundles/<slug> --out /tmp/mf-out
+cd backend && go run ./cmd/mf build --in <lms-content>/content/bundles/<slug> --out /tmp/mf-out
 ```
 
-Must succeed (strict validation). It does not touch a database. Publishing is `create-course` workflow
-step 4-5 and needs the user's go-ahead.
+Must succeed (strict validation). It does not touch a database. Publishing: `create-course`, "Workflow";
+it needs the user's go-ahead.
 
 ### 6. Report
 

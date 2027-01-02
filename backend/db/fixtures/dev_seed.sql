@@ -1,22 +1,3 @@
--- Consolidated dev fixtures: non-course seed data in one idempotent file.
--- Order: base org/users, role grants, role test accounts, GitLab teams,
--- habits, system path. Course content ships as bundles (`mf publish`).
-
--- ╔══════════════════════════════════════════════════════════════════════╗
--- ║ merged from fixtures/dev_seed.sql
--- ╚══════════════════════════════════════════════════════════════════════╝
-
--- ══════════════════════════════════════════════════════════════════════════
--- Dev fixtures — seed data for local development only
--- All passwords are: Admin123!
--- Hashes generated inline by pgcrypto crypt() with bcrypt cost 12.
--- Safe to run multiple times (ON CONFLICT DO NOTHING throughout).
--- ══════════════════════════════════════════════════════════════════════════
-
--- ─── Users ────────────────────────────────────────────────────────────────────
--- Password for all dev users: Admin123!
--- Hash is computed by Postgres at seed time using pgcrypto — no pre-computed hash needed.
-
 INSERT INTO users (id, email, name, password_hash, platform_role, email_verified)
 VALUES (
   '00000000-0000-0000-0000-000000000010',
@@ -76,10 +57,6 @@ INSERT INTO user_profiles (user_id, completed_at)
 SELECT id, now() FROM users WHERE email = 'student@sadhaklab.in'
 ON CONFLICT (user_id) DO UPDATE SET completed_at = COALESCE(user_profiles.completed_at, EXCLUDED.completed_at);
 
--- ─── Org membership ───────────────────────────────────────────────────────────
--- All five users are members of the default org with their respective roles.
--- The super_admin (platform-level) also gets org 'admin' role for full access in UI.
-
 INSERT INTO org_members (id, org_id, user_id, role)
 VALUES (
   '00000000-0000-0000-0000-000000000020',
@@ -125,16 +102,6 @@ VALUES (
 )
 ON CONFLICT (org_id, user_id) DO NOTHING;
 
--- ─── Lab org config ─────────────────────────────────────────────────────────
--- labs.Repo.GetOrgConfig reads org_settings.labs. Without allowed_images,
--- labs.Service.StartSession refuses every lab whose image is mapped to the
--- "nested-docker" profile in LABS_IMAGE_PROFILES ("This lab is not available
--- for your organization") — such an image is never a platform default.
---
--- allowed_images is all-or-nothing: once non-empty it also restricts ordinary
--- images, so this list must name EVERY image the dev course fixtures use. Adding
--- a lab on a new image means adding it here too. An existing allowed_images
--- wins, so a hand-edited dev list is not overwritten on the next boot.
 INSERT INTO org_settings (org_id, labs)
 VALUES (
   '00000000-0000-0000-0000-000000000001',
@@ -159,14 +126,6 @@ VALUES (
 )
 ON CONFLICT (org_id) DO UPDATE SET labs = EXCLUDED.labs || org_settings.labs;
 
--- ══════════════════════════════════════════════════════════════════════════
--- Assessment fixture — "React Fundamentals" test (MCQ + coding)
--- Authored by the dev instructor, assigned to a group that contains the dev
--- student, so logging in as student@sadhaklab.in surfaces it under /assessments.
--- Dollar-quoted JSON ($json$…$json$) avoids escaping in the gradable content.
--- ══════════════════════════════════════════════════════════════════════════
-
--- ─── Category ───────────────────────────────────────────────────────────────
 INSERT INTO question_categories (id, org_id, name, slug)
 VALUES (
   '00000000-0000-0000-0000-000000000101',
@@ -176,7 +135,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Question 1 — MCQ (single answer) ───────────────────────────────────────
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES (
   '00000000-0000-0000-0000-000000000110',
@@ -206,7 +164,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Question 2 — MCQ (multiple answers) ────────────────────────────────────
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES (
   '00000000-0000-0000-0000-000000000112',
@@ -236,7 +193,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Question 3 — Coding ────────────────────────────────────────────────────
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES (
   '00000000-0000-0000-0000-000000000114',
@@ -270,7 +226,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Assessment ─────────────────────────────────────────────────────────────
 INSERT INTO assessments (
   id, org_id, title, slug, description, type, status, parent_type,
   duration_minutes, pass_percentage, max_attempts, total_points,
@@ -300,7 +255,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Attach questions (pin their version) ───────────────────────────────────
 INSERT INTO assessment_questions (id, assessment_id, question_id, version_id, position, points)
 VALUES
   ('00000000-0000-0000-0000-000000000121', '00000000-0000-0000-0000-000000000120',
@@ -311,7 +265,6 @@ VALUES
    '00000000-0000-0000-0000-000000000114', '00000000-0000-0000-0000-000000000115', 2, 2)
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Group + membership (dev student, lead mentor) ──────────────────────────
 INSERT INTO groups (id, org_id, name, slug, description, created_by)
 VALUES (
   '00000000-0000-0000-0000-000000000130',
@@ -328,7 +281,6 @@ VALUES
   ('00000000-0000-0000-0000-000000000130', '00000000-0000-0000-0000-000000000013', 'mentor', true)
 ON CONFLICT (group_id, user_id) DO NOTHING;
 
--- ─── Assignment (group → assessment) ────────────────────────────────────────
 INSERT INTO content_assignments (id, content_type, content_id, assignee_type, assignee_id, assigned_by)
 VALUES (
   '00000000-0000-0000-0000-000000000140',
@@ -340,13 +292,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ══════════════════════════════════════════════════════════════════════════
--- Extended React assessment — 20-question mix (MCQ + code snippets +
--- subjective + coding), max_attempts = 100 (unlimited), assigned to
--- owner@mindforge.dev via the Frontend Cohort 2026 group.
--- ══════════════════════════════════════════════════════════════════════════
-
--- ─── User: owner@mindforge.dev ──────────────────────────────────────────────
 INSERT INTO users (id, email, name, password_hash, platform_role, email_verified)
 VALUES (
   '00000000-0000-0000-0000-000000000015',
@@ -367,8 +312,6 @@ INSERT INTO group_members (group_id, user_id, role)
 SELECT '00000000-0000-0000-0000-000000000130', id, 'student'
 FROM users WHERE email = 'owner@mindforge.dev'
 ON CONFLICT (group_id, user_id) DO NOTHING;
-
--- ─── Questions 4–8: additional MCQ ───────────────────────────────────────────
 
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES ('00000000-0000-0000-0000-000000000150', '00000000-0000-0000-0000-000000000001',
@@ -474,8 +417,6 @@ VALUES ('00000000-0000-0000-0000-000000000159', '00000000-0000-0000-0000-0000000
     "explanation": "React.memo is a higher-order component that skips re-rendering when props are shallowly equal to the previous render."
   }$json$::jsonb, '00000000-0000-0000-0000-000000000012')
 ON CONFLICT (id) DO NOTHING;
-
--- ─── Questions 9–14: code-snippet MCQ ────────────────────────────────────────
 
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES ('00000000-0000-0000-0000-000000000160', '00000000-0000-0000-0000-000000000001',
@@ -603,8 +544,6 @@ VALUES ('00000000-0000-0000-0000-000000000171', '00000000-0000-0000-0000-0000000
   }$json$::jsonb, '00000000-0000-0000-0000-000000000012')
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Questions 15–17: subjective ─────────────────────────────────────────────
-
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES ('00000000-0000-0000-0000-000000000172', '00000000-0000-0000-0000-000000000001',
   '00000000-0000-0000-0000-000000000101', 'subjective', 'React reconciliation algorithm', 'advanced', 3,
@@ -665,8 +604,6 @@ VALUES ('00000000-0000-0000-0000-000000000177', '00000000-0000-0000-0000-0000000
     ]
   }$json$::jsonb, '00000000-0000-0000-0000-000000000012')
 ON CONFLICT (id) DO NOTHING;
-
--- ─── Questions 18–20: coding ──────────────────────────────────────────────────
 
 INSERT INTO questions (id, org_id, category_id, type, title, difficulty, default_points, tags, current_version, created_by)
 VALUES ('00000000-0000-0000-0000-000000000178', '00000000-0000-0000-0000-000000000001',
@@ -743,7 +680,6 @@ VALUES ('00000000-0000-0000-0000-000000000183', '00000000-0000-0000-0000-0000000
   }$json$::jsonb, '00000000-0000-0000-0000-000000000012')
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Update assessment: 20 questions, 60 min, unlimited attempts (100) ────────
 UPDATE assessments
 SET max_attempts     = 100,
     total_points     = 30,
@@ -751,7 +687,6 @@ SET max_attempts     = 100,
     description      = 'A comprehensive proctored test covering React hooks, JSX, state management, code analysis, subjective design questions, and algorithmic problem solving.'
 WHERE id = '00000000-0000-0000-0000-000000000120';
 
--- ─── Attach new questions to assessment (positions 3–19) ─────────────────────
 INSERT INTO assessment_questions (id, assessment_id, question_id, version_id, position, points)
 VALUES
   ('00000000-0000-0000-0000-000000000184', '00000000-0000-0000-0000-000000000120',
@@ -790,12 +725,6 @@ VALUES
    '00000000-0000-0000-0000-000000000182', '00000000-0000-0000-0000-000000000183', 19, 2)
 ON CONFLICT (id) DO NOTHING;
 
--- ══════════════════════════════════════════════════════════════════════════
--- Labs fixture — "JavaScript Fundamentals Lab" (code type, standalone)
--- Student can navigate to /labs/00000000-0000-0000-0000-000000000300
--- ══════════════════════════════════════════════════════════════════════════
-
--- ─── Lab definition (insert unpublished; update to published after version exists) ──
 INSERT INTO lab_definitions (id, org_id, scope, title, description, lab_type, environment,
   language, max_duration, max_resets, hint_penalty_pct, is_required, is_published, created_by)
 VALUES (
@@ -816,7 +745,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Lab tasks ────────────────────────────────────────────────────────────────
 INSERT INTO lab_tasks (id, lab_id, position, title, description, verification_script,
   hint_context, explanation_context, points, is_optional, is_stateful)
 VALUES
@@ -861,7 +789,6 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Published task version (immutable JSONB snapshot) ───────────────────────
 INSERT INTO lab_task_versions (id, lab_id, version, tasks, published_by)
 VALUES (
   '00000000-0000-0000-0000-000000000320',
@@ -909,21 +836,11 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Publish the lab (idempotent: only sets version when not yet set) ─────────
 UPDATE lab_definitions
 SET is_published = true,
     published_version_id = '00000000-0000-0000-0000-000000000320'
 WHERE id = '00000000-0000-0000-0000-000000000300'
   AND published_version_id IS NULL;
-
--- ══════════════════════════════════════════════════════════════════════════
--- Interview Prep fixtures — owner@mindforge.dev, one of each plan shape
--- (quick, targeted-technical, targeted-non-technical/behavioral), fully
--- answered/graded so the merged UI has real-looking data to browse without
--- needing a live AI provider. See internal/interviewprep + internal/practice.
--- ══════════════════════════════════════════════════════════════════════════
-
--- ─── Quick plan: "Go", technical, 3 questions answered ─────────────────────
 
 INSERT INTO assessments (id, org_id, title, slug, type, parent_type, status, duration_minutes, pass_percentage, max_attempts, shuffle_questions, shuffle_options, allow_backtrack, show_results, created_by)
 VALUES ('00000000-0000-0000-0000-000000000540', '00000000-0000-0000-0000-000000000001', 'Go practice', 'seed-go-practice', 'practice', 'standalone', 'active', 1, 0, 1, false, false, false, false, '00000000-0000-0000-0000-000000000015')
@@ -952,8 +869,6 @@ VALUES (
   'conceptual', 0, '00000000-0000-0000-0000-000000000500', 'active'
 )
 ON CONFLICT (id) DO NOTHING;
-
--- ─── Targeted plan: Senior Backend Engineer, technical, 2 rounds + report ──
 
 INSERT INTO assessments (id, org_id, title, slug, type, parent_type, status, duration_minutes, pass_percentage, max_attempts, shuffle_questions, shuffle_options, allow_backtrack, show_results, created_by)
 VALUES ('00000000-0000-0000-0000-000000000541', '00000000-0000-0000-0000-000000000001', 'Go, PostgreSQL, Distributed Systems practice', 'seed-go-postgresql-distributed-systems-practice', 'practice', 'standalone', 'active', 1, 0, 1, false, false, false, false, '00000000-0000-0000-0000-000000000015')
@@ -1018,8 +933,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Targeted plan: Senior Product Manager, non-technical, single behavioral round + report ──
-
 INSERT INTO assessments (id, org_id, title, slug, type, parent_type, status, duration_minutes, pass_percentage, max_attempts, shuffle_questions, shuffle_options, allow_backtrack, show_results, created_by)
 VALUES ('00000000-0000-0000-0000-000000000542', '00000000-0000-0000-0000-000000000001', 'Stakeholder Management, Prioritization, Roadmapping practice', 'seed-stakeholder-management-practice', 'practice', 'standalone', 'active', 1, 0, 1, false, false, false, false, '00000000-0000-0000-0000-000000000015')
 ON CONFLICT (id) DO NOTHING;
@@ -1049,11 +962,6 @@ VALUES (
   'behavioral', 0, '00000000-0000-0000-0000-000000000502', 'completed'
 )
 ON CONFLICT (id) DO NOTHING;
-
--- ─── Practice items for the three sessions above ───────────────────────────
--- A practice item is questions -> question_versions -> assessment_questions
--- (owns `position`) -> attempt_answers, exactly as practice.Repo.InsertItems
--- writes it. Idempotent: a session that already has answers is skipped.
 
 DO $$
 DECLARE
@@ -1092,18 +1000,6 @@ BEGIN
     END LOOP;
   END LOOP;
 END $$;
-
--- ══════════════════════════════════════════════════════════════════════════
--- Public Discover roadmaps — pulled from system-design-12-week.vercel.app
--- and system-design-24-week.vercel.app, owned by the dev student account,
--- is_public so they render on the anonymous /paths gallery.
--- A roadmap is a path generated from a goal: the nested phase->milestone->module
--- tree below is staged as JSON in a temp table, then expanded by the DO block
--- after it into path_items (group_path = [phase, milestone], topic_key
--- 'rm:<item id>') plus paths.group_meta and the owner's user_paths row.
--- The expansion only runs for a roadmap that does not exist yet, so re-running
--- the seed never resets progress. Node ids are generated by gen_random_uuid().
--- ══════════════════════════════════════════════════════════════════════════
 
 DROP TABLE IF EXISTS _seed_roadmap_src;
 CREATE TEMP TABLE _seed_roadmap_src (
@@ -1506,37 +1402,12 @@ END $$;
 
 DROP TABLE _seed_roadmap_src;
 
-
--- ╔══════════════════════════════════════════════════════════════════════╗
--- ║ merged from fixtures/grant_all_roles_jaiswal.sql
--- ╚══════════════════════════════════════════════════════════════════════╝
-
--- Grant owner@mindforge.dev every role and permission on the platform.
--- Safe to run multiple times (all writes are idempotent).
---
--- Notes on the org_members role column:
---   owner > admin > instructor > mentor > student
---   The enforce_last_owner trigger blocks demoting the last active owner.
---   We only upgrade non-owner members — owners are already the highest.
---
--- Notes on user_roles (RBAC):
---   Requires migrations 016 + 017. The block below is guarded by a table
---   existence check so this file stays safe to run before those migrations.
---
--- Notes on feature grants:
---   Feature grants are permission rows coded "features.<key>" in the
---   permissions table, held per-user via user_permission_overrides (see
---   backend/internal/features/repo.go GrantedFeatureKeys). There is no
---   separate feature_grants table.
-
--- 1. Platform-level: elevate to super_admin
 UPDATE users
 SET    platform_role = 'super_admin',
        email_verified = true,
        updated_at     = now()
 WHERE  email = 'owner@mindforge.dev';
 
--- 2. Org-level: add to the default org as owner if not already a member
 INSERT INTO org_members (org_id, user_id, role)
 SELECT '00000000-0000-0000-0000-000000000001',
        u.id,
@@ -1545,14 +1416,11 @@ FROM   users u
 WHERE  u.email = 'owner@mindforge.dev'
 ON CONFLICT (org_id, user_id) DO NOTHING;
 
--- 3. Org-level: upgrade non-owner memberships to admin
---    (owners are not touched — demoting the last owner is blocked by trigger)
 UPDATE org_members
 SET    role = 'admin'
 WHERE  user_id = (SELECT id FROM users WHERE email = 'owner@mindforge.dev')
   AND  role NOT IN ('owner');
 
--- 4. RBAC: assign every system role per org (only if migrations 016+017 applied)
 DO $$
 BEGIN
   IF EXISTS (
@@ -1572,7 +1440,6 @@ BEGIN
   END IF;
 END $$;
 
--- 5. Feature grants: personal features with no org/plan concept
 INSERT INTO user_permission_overrides (user_id, org_id, permission_id, granted_by)
 SELECT u.id,
        om.org_id,
@@ -1586,10 +1453,6 @@ WHERE  u.email = 'owner@mindforge.dev'
   AND  p.is_active = true
 ON CONFLICT (user_id, org_id, permission_id) DO NOTHING;
 
--- 6. Revision digest is meant to stay exclusive to
---    jaiswal (beta, no plan/add-on concept) — revoke any grant another user picked up
---    (manual testing, a stale seed) every time this fixture runs, so a
---    stray grant never survives a reseed.
 DELETE FROM user_permission_overrides upo
 USING  permissions p, users u
 WHERE  upo.permission_id = p.id
@@ -1597,33 +1460,9 @@ WHERE  upo.permission_id = p.id
   AND  p.code = 'features.revision_digest'
   AND  u.email <> 'owner@mindforge.dev';
 
--- 7. Features in preview (Captures, Interview Prep) are open to the 'dev' feature
---    group only; migration 054 runs before these fixtures create the account.
 INSERT INTO feature_group_members (group_slug, user_id)
 SELECT 'dev', id FROM users WHERE email = 'owner@mindforge.dev'
 ON CONFLICT DO NOTHING;
-
-
--- ╔══════════════════════════════════════════════════════════════════════╗
--- ║ merged from fixtures/seed_role_test_accounts.sql
--- ╚══════════════════════════════════════════════════════════════════════╝
-
--- ══════════════════════════════════════════════════════════════════════════
--- seed_role_test_accounts.sql — One dedicated dev login per RBAC system role
--- ══════════════════════════════════════════════════════════════════════════
--- Five accounts, each holding exactly one system RBAC role (unlike
--- grant_all_roles_jaiswal.sql, which grants owner@mindforge.dev every
--- role on one account). Useful for testing role-gated UI/API in isolation.
--- All writes are idempotent — safe to run multiple times.
---
--- Login:  owner+<role>@mindforge.dev / Admin123!
---   owner+viewer@mindforge.dev       -> viewer
---   owner+member@mindforge.dev       -> member
---   owner+instructor@mindforge.dev   -> instructor
---   owner+mentor@mindforge.dev       -> mentor
---   owner+tenant_admin@mindforge.dev -> tenant_admin
-
--- ─── Users ────────────────────────────────────────────────────────────────────
 
 INSERT INTO users (id, email, name, password_hash, platform_role, email_verified)
 VALUES ('00000000-0000-0000-0000-000000000030', 'owner+viewer@mindforge.dev', 'Test Viewer',
@@ -1650,10 +1489,6 @@ VALUES ('00000000-0000-0000-0000-000000000034', 'owner+tenant_admin@mindforge.de
         crypt('Admin123!', gen_salt('bf', 12)), 'user', true)
 ON CONFLICT (email) DO UPDATE SET password_hash = crypt('Admin123!', gen_salt('bf', 12)), updated_at = now();
 
--- ─── Org membership (coarse org_members.role) ────────────────────────────────
--- org_members.role only accepts owner/admin/instructor/mentor/learner — viewer
--- and member both map to the closest coarse role, 'learner'.
-
 INSERT INTO org_members (id, org_id, user_id, role)
 VALUES ('00000000-0000-0000-0000-000000000040', '00000000-0000-0000-0000-000000000001',
         '00000000-0000-0000-0000-000000000030', 'learner')
@@ -1679,8 +1514,6 @@ VALUES ('00000000-0000-0000-0000-000000000044', '00000000-0000-0000-0000-0000000
         '00000000-0000-0000-0000-000000000034', 'admin')
 ON CONFLICT (org_id, user_id) DO NOTHING;
 
--- ─── Fine-grained RBAC (user_roles) — exactly one system role each ───────────
-
 INSERT INTO user_roles (user_id, role_id, org_id)
 VALUES ('00000000-0000-0000-0000-000000000030', '11111111-1111-1111-1111-000000000001', '00000000-0000-0000-0000-000000000001')
 ON CONFLICT DO NOTHING;
@@ -1701,8 +1534,6 @@ INSERT INTO user_roles (user_id, role_id, org_id)
 VALUES ('00000000-0000-0000-0000-000000000034', '11111111-1111-1111-1111-000000000005', '00000000-0000-0000-0000-000000000001')
 ON CONFLICT DO NOTHING;
 
--- The @sadhaklab.in role accounts: without a user_roles row a user has zero
--- permissions and the dashboard renders empty.
 INSERT INTO user_roles (user_id, role_id, org_id)
 SELECT u.id, r.id, '00000000-0000-0000-0000-000000000001'
 FROM (VALUES ('admin@sadhaklab.in', 'tenant_admin'),
@@ -1712,43 +1543,6 @@ FROM (VALUES ('admin@sadhaklab.in', 'tenant_admin'),
 JOIN users u ON u.email = g.email
 JOIN roles r ON r.name = g.role_name AND r.is_system
 ON CONFLICT DO NOTHING;
-
-
--- ╔══════════════════════════════════════════════════════════════════════╗
--- ║ merged from fixtures/gitlab_integration_seed.sql
--- ╚══════════════════════════════════════════════════════════════════════╝
-
--- ══════════════════════════════════════════════════════════════════════════
--- gitlab_integration_seed.sql — Batch 2 (Teams & provisioning) fixture
--- ══════════════════════════════════════════════════════════════════════════
--- Seeds MindForge's own project_assignments/project_teams/project_team_members
--- rows only, so the /projects UI has a real draft assignment + roster to
--- publish through the app. Reuses dev_seed.sql's default org
--- (00000000-0000-0000-0000-000000000001), instructor
--- (...-000000000012, "Nayan Jaiswal") and its existing dev student
--- (...-000000000014) — run dev_seed.sql first if starting from an empty
--- database. Three additional student users are added here (one goes on the
--- solo team, two more join the dev student on the multi-member team) using a
--- dedicated a1000000-... UUID block that cannot collide with dev_seed.sql's
--- own 00000000-...-0NNN/1NN/5NN ranges. All writes are idempotent
--- (ON CONFLICT ... DO NOTHING) — safe to run multiple times, and safe to run
--- before or after dev_seed.sql.
---
--- IMPORTANT CAVEAT: this fixture seeds MindForge's own tables only — it
--- cannot fake GitLab-side state (a real forked repo, subgroup, protected
--- branch, or synced membership). Those only come into existence once the
--- gitlab.provision_team job actually runs against a real or self-hosted-
--- sandbox GitLab instance, which only happens when a staff user publishes
--- this assignment for real through the UI/API (POST .../publish) — that is
--- the point of leaving the assignment in status='draft' here rather than
--- hand-inserting a fake "ready" provision_status. Before publishing for
--- real, an admin must first connect an org GitLab installation
--- (POST /api/gitlab/installations) and this assignment's template_project_path
--- must point at a real template repo that installation can see.
---
--- Login for the three new students: password Admin123! (same as dev_seed.sql).
-
--- ─── Additional student users (a1000000 block) ─────────────────────────────
 
 INSERT INTO users (id, email, name, password_hash, platform_role, email_verified)
 VALUES (
@@ -1783,16 +1577,12 @@ VALUES (
 )
 ON CONFLICT (email) DO NOTHING;
 
--- ─── Org membership ─────────────────────────────────────────────────────────
-
 INSERT INTO org_members (id, org_id, user_id, role)
 VALUES
   ('a1000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000001', 'learner'),
   ('a1000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000002', 'learner'),
   ('a1000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000003', 'learner')
 ON CONFLICT (org_id, user_id) DO NOTHING;
-
--- ─── Group ───────────────────────────────────────────────────────────────────
 
 INSERT INTO groups (id, org_id, name, slug, description, created_by)
 VALUES (
@@ -1813,10 +1603,6 @@ VALUES
   ('a1000000-0000-0000-0000-000000000030', 'a1000000-0000-0000-0000-000000000003', 'student', false)
 ON CONFLICT (group_id, user_id) DO NOTHING;
 
--- ─── Project assignment (draft — publish for real through the UI) ─────────
--- template_project_path is a placeholder; point it at a real template repo
--- path your GitLab installation can see before publishing this assignment.
-
 INSERT INTO project_assignments (
   id, org_id, group_id, title, slug, description,
   template_project_path, visibility, required_approvals,
@@ -1833,8 +1619,6 @@ VALUES (
   '00000000-0000-0000-0000-000000000012'
 )
 ON CONFLICT (id) DO NOTHING;
-
--- ─── Teams: one solo, one multi-member ─────────────────────────────────────
 
 INSERT INTO project_teams (id, org_id, assignment_id, name, slug, provision_status, created_by)
 VALUES (
@@ -1858,7 +1642,6 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- Solo team: gitlab-student1 only.
 INSERT INTO project_team_members (team_id, user_id, assignment_id, role, gitlab_access_level, sync_status, added_by)
 VALUES (
   'a1000000-0000-0000-0000-000000000050',
@@ -1869,27 +1652,12 @@ VALUES (
 )
 ON CONFLICT (team_id, user_id) DO NOTHING;
 
--- Multi-member team: dev student (lead) + the other two new students.
 INSERT INTO project_team_members (team_id, user_id, assignment_id, role, gitlab_access_level, sync_status, added_by)
 VALUES
   ('a1000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-000000000014', 'a1000000-0000-0000-0000-000000000040', 'lead', 40, 'pending', '00000000-0000-0000-0000-000000000012'),
   ('a1000000-0000-0000-0000-000000000051', 'a1000000-0000-0000-0000-000000000002', 'a1000000-0000-0000-0000-000000000040', 'member', 30, 'pending', '00000000-0000-0000-0000-000000000012'),
   ('a1000000-0000-0000-0000-000000000051', 'a1000000-0000-0000-0000-000000000003', 'a1000000-0000-0000-0000-000000000040', 'member', 30, 'pending', '00000000-0000-0000-0000-000000000012')
 ON CONFLICT (team_id, user_id) DO NOTHING;
-
-
--- ╔══════════════════════════════════════════════════════════════════════╗
--- ║ merged from fixtures/habits_seed_jaiswal.sql
--- ╚══════════════════════════════════════════════════════════════════════╝
-
--- Seed 3 daily habits for owner@mindforge.dev: Sleep (with night-wake
--- tracking), Read Book, Learn English. Safe to run multiple times — each
--- INSERT is guarded by NOT EXISTS on (user_id, name) so a rerun is a no-op.
---
--- Mirrors the exact INSERT shape used by Repo.Create (internal/habit/repo.go)
--- — same color-rotation/sort_order derivation from the user's existing habit
--- count, so these seeded rows are indistinguishable from ones added via the
--- "Add Habit" UI.
 
 WITH target_user AS (
   SELECT id FROM users WHERE email = 'owner@mindforge.dev'
@@ -1925,9 +1693,6 @@ WHERE NOT EXISTS (
   SELECT 1 FROM habits WHERE habits.user_id = target_user.id AND habits.name = 'Read Book'
 );
 
--- Learn English has no built-in type, so it's "custom" with two fields:
--- minutes practiced (number) and topic/activity (text) — both analyzable the
--- same way the built-in types' numeric/text fields are.
 WITH target_user AS (
   SELECT id FROM users WHERE email = 'owner@mindforge.dev'
 ),

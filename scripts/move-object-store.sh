@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# scripts/move-object-store.sh <stage|ideapad> <step> — move the uploaded files from MinIO to RustFS while the site stays
-# up, and give the app a key that opens only its own buckets. Guide: docs/object-storage.md.
-#   switch-help    print the whole procedure for this environment
-#   copy           copy every bucket from MinIO to RustFS; run it as often as needed, it skips what is already there.
-#                  Before the switch RustFS is made an exact mirror; after it, only files RustFS lacks are added
-#   verify         compare both stores: number of objects, sizes, and type and SHA-256 of every object
-#   copy-back      for going back: add the files only RustFS has to MinIO, then compare. Overwrites and removes nothing
-#   app-key        create a limited key in RustFS and write it to k8s/secrets.<env>.env (next deploy applies it)
-#   drop-old-keys  after that deploy: delete the limited keys the app no longer uses
-# Nothing is ever deleted from the store that is being copied from. Both stores must run (rustfs.enabled and
-# minio.enabled in the chart). All traffic stays in the cluster: the work runs inside the RustFS pod with its own `rc`.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
@@ -37,7 +26,7 @@ Move ($ENV_NAME, namespace $NS)
  3. switch the app over:         $(deploy "--set rustfs.enabled=true --set objectStore.engine=rustfs")
  4. straight after that deploy:  $me copy && $me verify     (files uploaded during step 3)
  5. limited key for the app:     $me app-key; deploy again as in step 3; $me drop-old-keys
- 6. change the nightly off-site backup from minio-0 to rustfs-0 (docs/object-storage.md)
+ 6. change the nightly off-site backup from minio-0 to rustfs-0 (docs/ops/object-storage.md)
 Go back (any time while MinIO still runs)
  a. $me copy-back
  b. after step 5 only: in $SECRETS set MINIO_ACCESS_KEY and MINIO_SECRET_KEY to the values of MINIO_ROOT_USER and MINIO_ROOT_PASSWORD
@@ -47,7 +36,6 @@ HELP
   exit 0
 fi
 
-# Runs in the RustFS pod, whose environment holds the root key of both stores.
 IN_POD="$(cat <<'POD'
 set -euo pipefail
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -57,10 +45,9 @@ export RC_HOST_minio="http://$cred@minio-store:9000" RC_HOST_rustfs="http://$cre
 die() { echo "$*" >&2; exit 1; }
 
 buckets() { rc --json ls "$1/" </dev/null | jq -r '.items[].key'; }
-# Prints whether the bucket has a public rule and leaves it in $T/policy.json. A failed read stops the run.
 public() { rc bucket anonymous get-json "$1" </dev/null > "$T/policy.json"; jq 'has("Statement")' "$T/policy.json"; }
 
-copy() { # <from> <to> [mirror flags]
+copy() {
   local from="$1" to="$2" list b rule; shift 2
   list="$(buckets "$from")"; [ -n "$list" ] || die "$from has no buckets; refusing to go on"
   for b in $list; do
@@ -72,7 +59,7 @@ copy() { # <from> <to> [mirror flags]
   done
 }
 
-objects() { # <store/bucket> -> "<size> <key>" lines
+objects() {
   rc --json ls -r "$1/" </dev/null | jq -r 'if .truncated then error("incomplete listing") else .items[] end | select(.is_dir | not) | "\(.size_bytes) \(.key)"' | LC_ALL=C sort
 }
 fingerprint() {
@@ -82,7 +69,7 @@ fingerprint() {
   echo "$sum $type"
 }
 
-verify() { # <from> <to> <exact|contains>
+verify() {
   local from="$1" to="$2" list b bad=0 line key a z n
   list="$(buckets "$from")"; [ -n "$list" ] || die "$from has no buckets"
   for b in $list; do
@@ -109,7 +96,7 @@ verify() { # <from> <to> <exact|contains>
   echo "OK: everything on $from is on $to, byte for byte"
 }
 
-app_key() { # <user> <bucket>...; the secret comes on stdin
+app_key() {
   local user="$1" secret have b; shift
   IFS= read -r secret
   have="$(buckets rustfs)"
@@ -136,7 +123,7 @@ app_key() { # <user> <bucket>...; the secret comes on stdin
   trap 'rm -rf "$T"' EXIT
 }
 
-drop_old_keys() { # <key prefix> <key to keep>
+drop_old_keys() {
   local u list
   list="$(rc --json admin user ls rustfs </dev/null | jq -r --arg p "$1" --arg keep "$2" '.users[].accessKey | select(startswith($p) and . != $keep)')"
   for u in $list; do rc admin user rm rustfs "$u" </dev/null; done
@@ -169,7 +156,7 @@ case "$STEP" in
     [[ -n "$bucket" ]] || die "MINIO_BUCKET is not set in the ConfigMap"
     user="${KEY_PREFIX}$(date -u +%Y%m%d%H%M%S)" secret="$(openssl rand -hex 24)"
     in_pod app_key "$user" "$bucket" "${private:-$bucket-private}" "$bucket-videos" <<<"$secret"
-    new="$(mktemp k8s/secrets.XXXXXX.env)"; trap 'rm -f "$new"' EXIT   # matches .gitignore's k8s/secrets.*.env
+    new="$(mktemp k8s/secrets.XXXXXX.env)"; trap 'rm -f "$new"' EXIT
     { grep -vE '^MINIO_(ACCESS|SECRET)_KEY=' "$SECRETS"; printf 'MINIO_ACCESS_KEY=%s\nMINIO_SECRET_KEY=%s\n' "$user" "$secret"; } > "$new"
     cp -p "$SECRETS" "${SECRETS%.env}.before-app-key-$(date +%Y%m%d-%H%M%S).env"
     mv "$new" "$SECRETS"

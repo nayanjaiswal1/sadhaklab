@@ -1,66 +1,107 @@
-# Frontend Rules (Non-Negotiable)
+# Frontend rules (non-negotiable)
 
-Rationale for non-obvious rules (z-index, `min-w-0`): [docs/frontend-gotchas.md](../docs/frontend-gotchas.md). Read only when a rule is unclear.
+Shared UI comes from the kit package (`@nayanjaiswal1/kit`, [docs/dev/shared-kit.md](../docs/dev/shared-kit.md)): primitives
+in `kit/ui/*`, `kit/hooks/*`, `kit/lib/*`, common classes in `kit/styles/components.css`. There is no `components/ui/` here.
+Bugs already paid for (popovers in dialogs, `min-w-0`, double page padding):
+[docs/dev/frontend-gotchas.md](../docs/dev/frontend-gotchas.md). Rules that load by path: `.claude/rules/frontend-data.md`,
+`frontend-gating.md`, `frontend-responsive.md`. UX skills: use them for patterns, a11y, timing and chart choice; ignore their
+colours and typography.
 
-UX skills (`/frontend-design`, `/ui-ux-pro-max`): use only for UX patterns, a11y, interaction timing, chart choice. Ignore their colors/typography; use tokens below.
+Lint is `vp lint` (oxlint), configured in `vite.config.ts`: `bun run lint`, `bun run lint:strict` (zero warnings). It enforces
+headings, palette classes, `dark:`, `text-[Npx]`, native date inputs, `any`, `!`, floating promises and type imports. Rules
+marked (review) are not checked by any tool.
 
-## Design — Forge Palette
+## Colour
 
-Cool slate surfaces, white cards. `--primary` blue (light `#2B4BAB`, dark `#93A8EA`): buttons, CTAs, links, progress. Focus ring `--ring` follows `--primary` (theme + accent setting), never a fixed colour. Base font 14px (`html` 87.5%). `--ai` cyan: AI panels, hints, generated content. Primary = human, cyan = AI. Never mix. Card, popover, secondary and sidebar text all use the page's slate ink; never add a warm grey.
+- Cool slate surfaces, white cards. All text on card, popover, secondary and sidebar uses the page's slate ink; never add a
+  warm grey. Contrast at least 4.5:1 on page, card, muted and its own 10% tint for `--primary`, `--ai`, `--muted-foreground`,
+  `--success`, `--warning`, `--destructive`, `--expert`; re-check before changing a token.
+- `--primary` (blue) = human: buttons, CTAs, links, progress. `--ai` (cyan) = AI panels, hints, generated content
+  (`.ai-surface`, `.ai-badge`). Never mix.
+- `--ring` follows `--primary` (theme and accent setting), never a fixed colour. A colour with a fixed meaning (status,
+  difficulty) gets its own token, never `--primary`: the accent setting can make it white, like body text.
+- Tokens live only in `app/globals.css`. New colour: `:root` + `.dark` + `@theme`, then use the semantic class.
+- Never: raw palette classes or `white`/`black` (use `text-foreground`, `text-muted-foreground`, `bg-muted`,
+  `bg-background`), `dark:*`, `bg-[#fff]` (review), `style={{ color }}` (review; inline style only for a dynamic `--var` or
+  computed size). Disabling a lint rule needs a reason after `--`.
+- Theme toggle only in Settings (`components/preferences/appearance-panel.tsx`), never in headers or layouts. One exception:
+  the public footer (`LandingThemeButton`), because signed-out visitors have no Settings.
+- PWA: `theme_color` in `app/manifest.ts` must match `--primary`, `themeColor` in `app/layout.tsx` must match `--background`.
+  Icons in `public/icons/` (maskable: logo in the 80% safe zone).
 
-Type scale (px at the 14px root; `@theme static` in `globals.css`): `text-xs` 12, `text-sm` 13, `text-base` 14 (body), `text-lg` 16, `text-xl` 18, `text-2xl` 22. 12px is the floor. Line height comes from the size; no fixed leading on `p`. Headings take a role class, never a size or weight utility:
-- page title: `<PageHeader>` or `.page-title` (22, 18 on phones) = bare `h1`
-- section or card title: `.section-title` (16) = bare `h2`
-- item, sub-section or small-panel title: `.subsection-title` (14) = bare `h3`; bare `h4` is 13
-- small uppercase label: `.section-label` (12); mono labels use `font-mono text-xs uppercase tracking-wider`
-- marketing headings (`components/landing/`) and the Focus Wall wordmark have their own scale
+## Type, spacing, motion
 
-AI content: `.ai-surface` panel, `.ai-badge` chip.
+- Base 14px (`html` 87.5%). `text-xs` 12 (the floor), `sm` 13, `base` 14, `lg` 16, `xl` 18, `2xl` 22. Line height comes from
+  the size; no fixed leading on `p`. Fonts: `--font-plus-jakarta` (UI), `--font-jetbrains-mono` (code).
+- Headings take a role class, never a size or weight utility: `.page-title` = bare `h1`, `.section-title` = `h2`,
+  `.subsection-title` = `h3`, `.section-label` = small uppercase label (mono labels: `font-mono text-xs uppercase
+  tracking-wider`). Only `components/landing/` and the Focus Wall wordmark have their own scale. Base `h1`-`h4`, `p`, `a`,
+  `code`, `body` are styled globally, never per component.
+- Page title and subtitle always go through `<PageHeader title description>` (an element for inline links), never a loose
+  `<p>` after it: the header keeps the title-subtitle gap smaller than the gap to the content.
+- Cards: `.card-base/-raised/-interactive` already have `p-5` and a radius; add only `p-4` (compact tile) or `p-0`
+  (edge-to-edge), no `rounded-*`. Input `px-3 py-2.5`, button `px-5 py-2.5`, page gutter `.page-container` (no `py-*` on it).
+  Radius: `sm` badge, `md` input, `lg` card, `xl` feature card.
+- Motion: `duration-fast/normal/slow`, `ease-smooth` for hover, honour `prefers-reduced-motion`, no bounce or spring. Every
+  switcher animates its active pill (`.segmented` / `.segmented-pill` with `--i` / `.segmented-item`), never a static swap.
+- Z-index: named layers only, never `z-[N]` (review): `z-raised` < `z-sticky` < `z-overlay` < `z-modal` < `z-dropdown` <
+  `z-toast`. Popper components must out-rank `z-modal`.
 
-Banned (lint rules `design-system/heading-type` and `design-system/tokens-only` in `eslint-rules/design-system.mjs`, run by `bun run lint`; disabling needs a reason). They catch heading sizes and weights, raw palette classes, `dark:` and `text-[Npx]`; the hex and `style` items below are by review:
-- `text-/bg-amber-*` → `primary`; `text-/bg-cyan-*` → `ai`
-- `text-gray-*`, `bg-zinc-*`, raw shades → `text-foreground`, `text-muted-foreground`, `bg-muted`
-- `bg-white`, `text-black` → `bg-background`, `text-foreground`
-- `bg-[#fff]`, `text-[#...]` → add CSS var in `globals.css`
-- `dark:*` → never; `.dark` + CSS vars handle it
-- `style={{ color }}` → CSS var; inline style only for dynamic `--var`
+## Reuse, don't reimplement
 
-Page intro: title and subtitle always go through `<PageHeader title description>` (element for inline links), never a loose `<p>` after it; the header groups them (`gap-1`) and its own padding separates them from the content, so the title-to-subtitle gap stays smaller than subtitle-to-content. Spacing: card `p-5`, already inside `.card-base/-raised/-interactive`, so add only `p-4` for compact tiles or `p-0` for edge-to-edge content, and no `rounded-*` on a card; input `px-3 py-2.5`; button `px-5 py-2.5`; page gutter `.page-container`. Radius: `--radius-sm` badge, `md` input, `lg` card, `xl` feature card. Contrast ≥4.5:1 on page, card, muted and own 10% tint verified for `--primary`, `--ai`, `--muted-foreground`, `--success`, `--warning`, `--destructive`, `--expert`; re-check before changing a token. A colour with a fixed meaning (status, difficulty) gets its own token, never `--primary`: the accent setting can make it white, like body text. Motion: `duration-fast/normal/slow` (120/200/350ms), `ease-smooth` hover, honor `prefers-reduced-motion`, no bounce/spring. Every switcher (segmented toggle, view/mode switch) animates its active indicator: a pill that slides to the active item (`.segmented` / `.segmented-pill` with `--i` / `.segmented-item`), never a static background swap. Z-index: named layers only (`z-raised`10 < `z-sticky`200 < `z-overlay`300 < `z-modal`400 < `z-dropdown`450 < `z-toast`500), never `z-[N]`; popper components must out-rank `z-modal`.
+Classes in `globals.css` or kit's `components.css`: `.app-shell/-sidebar/-main/-header/-content` `.sidebar-drawer`
+`.bottom-nav(-item)` `.touch-target` `.table-responsive` `.stack-sm/md/lg` `.grid-responsive(-2/-4)` `.grid-stats` `.card-grid`
+`.modal-responsive` `.safe-*` `.page-container(-sm)` `.page-header` `.form-stack` `.prose-content` `.empty-state`
+`.divider-label` `.kbd` `.skeleton` `.difficulty-*` `.progress-track/-fill` `.segmented*` (icon switch) `.segment-track/-item`
+(labelled switch) `.card-actions` (row menu cell in a phone table card). Same multi-class string twice: make a named utility.
+`globals.css` holds tokens, base and cross-feature classes only; component CSS stays local.
 
-## Theming
+## Code
 
-Tokens only in `app/globals.css` (`:root`/`.dark`, `next-themes`). New color: `:root` + `.dark` + `@theme`, then semantic class. Theme toggle only in Settings (`AppearanceSection`), never headers/layouts; the one exception is the public footer (`LandingThemeButton`), because signed-out visitors have no Settings. Fonts: `--font-plus-jakarta` (UI), `--font-jetbrains-mono` (code), never `font-geist-*`. PWA: `app/manifest.ts` `theme_color` must match `--primary`, the `themeColor` in `app/layout.tsx` must match `--background`; icons in `public/icons/` (maskable: logo in 80% safe zone).
+- UI: kit primitives only, no raw `<input>/<button>/<select>/<textarea>`. Variants via `cva()`, callers pass
+  `variant`/`size`; `cn()` for class names. Extract a shared component before a global utility.
+- Forms: react-hook-form + zod, no `useState` for fields. Schema above the component, `z.infer` type, errors in
+  `<FormMessage />`. Use kit's `FormInputField`, `FormSelectField`, `FormTextareaField`, `FormSwitchField`; dates use
+  `DateInput`/`FormDateField` (`components/shared/date-input.tsx`). New control shape: new typed primitive. No config-driven
+  forms for fixed API contracts.
+- Components: at most 300 lines and 2 `useState` (else a hook or URL params), one per file, props interface above. No
+  `useEffect` for data: server components, `use()`, URL state. Never `fetch()` in `useEffect` (review).
+- `"use client"` only for browser APIs, handlers and hooks, at the leaf, never a whole layout or page.
+- TS: `unknown` + narrow or zod instead of `any`; no `!`; named exports except Next pages and layouts; `@/` alias only; no
+  barrel `index.ts`; files `kebab-case.tsx`.
+- Structure: `components/<feature>/`, `app/(app)/<feature>/`, `lib/<feature>/`. Move to `components/shared/` only when an
+  unrelated feature reuses it. A cross-feature import needs an edge in `boundaries/dependencies` (`vite.config.ts`).
+- URL state (search, filters, sort, page, open modal) via `nuqs`; a refresh restores the UI.
+- Tabs, section switchers and kind filters are path segments (`/settings/profile/preferences`), never `?tab=` or `?kind=`: one
+  `page.tsx` per tab, or `[[...tab]]` validated against a list with `notFound()`. Old query links `redirect()` to the path.
+- Route paths come from `lib/routes.ts`. Every new page needs an entry in a nav list or `SEARCH_ENTRIES`
+  (`lib/search-nav.ts`) with the same feature and permission as its guard; a new settings section too (`#id` anchor).
+  `lib/search-nav.test.ts` fails on an unlisted page.
+- Options: no hardcoded option lists in components. Static ones in `lib/constants.ts`; per-org or per-user ones are fetched
+  server-side and passed as `options: {label, value}[]`.
+- Next: `next/image` with `sizes`, `next/link`, `next/font`, `notFound()`, `redirect()`. Monaco, React Flow, TipTap and
+  Recharts via `dynamic(..., {ssr:false})`. Toasts: Sonner only.
+- A11y: semantic HTML, `aria-label` on icon-only buttons, never override the focus ring or keyboard navigation.
+- Tests: vitest runs only `lib/**/*.test.ts` and `tools/**/*.test.ts`, so put testable logic in `lib/`.
+- `vendor/notion-table` is a copy: fix it in its own source repo, then copy it in.
 
-Scoped rules (auto-load by path): `.claude/rules/frontend-responsive.md`, `frontend-data.md`, `frontend-gating.md`.
+## Saving user changes
 
-## Reuse, don't reimplement (`globals.css`)
-
-`.app-shell/-sidebar/-main/-header/-content` `.bottom-nav(-item)` `.touch-target` `.table-responsive` `.stack-sm/md/lg` `.grid-responsive(-2/-4)` `.grid-stats` `.modal-responsive` `.safe-top/-bottom/-left/-right/-x/-y/-inset` `.page-container(-sm)` `.page-header` `.page-title` `.section-title` `.subsection-title` `.section-label` `.card-base/-raised/-interactive` `.ai-surface` `.ai-badge` `.mastery-*` `.difficulty-*` `.progress-track/-fill` `.segmented(-pill/-item)` (icon switch) `.segment-track/-item` (labelled switch) `.card-actions` (row menu cell in a phone table card) `.form-stack` `.card-grid` `.prose-content` `.empty-state` `.divider-label` `.kbd` `.skeleton`. Same multi-class string twice → named utility. `globals.css` = tokens/base/cross-feature only; component CSS stays local. Base `h1`–`h4`, `p`, `a`, `code`, `body` styled globally; never per component.
-
-## Code Rules
-
-- Lint: `bun run lint:strict` (zero warnings). Bans `fetch()` in `useEffect`; flags arbitrary Tailwind values
-- Forms: react-hook-form + zod, no `useState` for fields. Schema above component, `z.infer` type, errors `<FormMessage />`, pending `useFormStatus()`. Repeated Field/Item/Label/Control/Message → `<FormInputField />` (`components/ui/`) for text/email/password; new control shape → new typed primitive. No config-driven forms for fixed API contracts
-- Structure: `components/<feature>/`, `app/(app)/<feature>/`, `lib/<feature>/`. Promote to `components/shared/` only when unrelated feature reuses (`<CodeEditor>`, `<AccessGate>`, `<BrandMark>`, `<WithFeature>`). `eslint-plugin-boundaries`: cross-feature import needs commented allow-listed edge in `boundaries/dependencies`
-- UI: `components/ui/` shadcn primitives only (no raw `<input>/<button>/<select>/<textarea>`). Variants via `cva()`, callers pass `variant`/`size`. `cn()` for classNames. Extract shared component before global utility
-- Components: ≤300 lines, ≤2 `useState` (else hook/URL params), no `useEffect` (use server components, `use()`, SWR/React Query, URL state), one per file, props interface above
-- `"use client"` only for browser APIs/handlers/hooks; leaf-level, never whole layout/page
-- TS: no `any` (`unknown` + narrow / zod infer), no `!` unless provably non-null, named exports except Next pages/layouts
-- URL state (search/filters/sort/page/open modal) via `nuqs`; refresh restores UI
-- Tabs / section switchers / kind filters are path segments (`/settings/profile/preferences`, `/paths/new/generate`), never `?tab=` / `?kind=`: one `page.tsx` per tab (or `[[...tab]]` validated against a list, `notFound()` otherwise), links from `ROUTES`, old query links `redirect()` to the path. Query params are only for search, sort, filters inside a tab, pagination cursors and modals
-- Saving user changes: queue them, never fire a request per click. `lib/paths/save-queue.ts` (batches of progress changes → one `POST /api/progress/bulk`) and `lib/debounced-saver.ts` (merges a settings-like record; skips values already saved) debounce ~400-500 ms, keep one request in flight, flush when the tab hides. Show the result at once from a function that mirrors the backend rules (`lib/paths/progress-ops.ts`), keep the server's answer on screen until fresh page data arrives (no flicker), and on failure toast and roll back. Remembered choices (view, grouping) are saved on the account, not `localStorage`
-- `vendor/notion-table` is a copy of the component's own source repo: fix it there, then copy it in; never edit only the vendored file
-- Tests: only for logic that can break (state/date rules, queue ordering, failure paths); skip trivial rendering and duplicate cases
-- Files: `kebab-case.tsx`, PascalCase components, `@/` alias only, no barrel `index.ts`, route paths in `lib/routes.ts`
-- Next: `next/image` (with `sizes`), `next/link`, `next/font`, `notFound()`, `redirect()`. Monaco/React Flow/TipTap/Recharts via `dynamic(..., {ssr:false})`. Toasts: Sonner only
-- Options: no hardcoded option lists in components. Static → `lib/constants.ts`; per-org/user → fetch server-side, pass `options: {label, value}[]` as props
-- Global search: every new page needs an entry in a nav list or `SEARCH_ENTRIES` (`lib/search-nav.ts`) with the same feature and permission as its page guard; a new settings section gets one too (`#id` anchor). `lib/search-nav.test.ts` fails on an unlisted page
-- A11y: semantic HTML, `aria-label` on icon-only buttons, never override shadcn focus ring/keyboard nav
-
+Queue them, never a request per click. `lib/paths/save-queue.ts` batches progress changes into one `POST /api/progress/bulk`;
+kit's `DebouncedSaver` (`kit/lib/debounced-saver`) merges a settings-like record. Both debounce, keep one request in flight and
+flush when the tab hides. Show the result at once from a function that mirrors the backend rules
+(`lib/paths/progress-ops.ts`), keep the server's answer on screen until fresh page data arrives (no flicker), and on failure
+toast and roll back.
 
 ## Anonymous-viewable routes
 
-One address serves signed-in and signed-out visitors (e.g. `/paths`, `/paths/<slug>`); never a separate `/public/...` copy. To open a route: (1) add it to `PUBLIC_VIEW_ROUTES` in `lib/public-view.ts` (the proxy then lets cookie-less visitors in and `AdaptiveShell` in the layout gives them the slim public shell: no sidebar, breadcrumb or search); (2) make the page `<ViewerSwitch anonymous={...} member={...} />` (`components/shared/viewer-switch.tsx`, session via `getCurrentUser()`); (3) in the anonymous body do the real access check with `apiGetPublic` (Data Cache) and `redirect` to `/login?next=` or `notFound()` when the item is not public. Authorization stays server-side; the list only skips the login wall.
+One address serves signed-in and signed-out visitors (`/courses`, `/paths/<slug>`); never a separate `/public/...` copy.
+
+1. Add it to `PUBLIC_VIEW_ROUTES` in `lib/public-view.ts`: `proxy.ts` then lets cookie-less visitors in, and `AdaptiveShell`
+   gives them the slim public shell. This only skips the login wall; it authorizes nothing.
+2. Make the page `<ViewerSwitch anonymous={...} member={...} />` (`components/shared/viewer-switch.tsx`).
+3. In the anonymous body do the real access check with `apiGetPublic` (Data Cache), then `redirect` to `/login?next=` or
+   `notFound()` when the item is not public. Authorization stays server-side.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

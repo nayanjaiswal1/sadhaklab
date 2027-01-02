@@ -1,4 +1,3 @@
-# Ships every pod's stdout/stderr (all namespaces) to Loki, labelled namespace/pod/container/app.
 alloy:
   resources:
     requests: { cpu: 20m, memory: 80Mi }

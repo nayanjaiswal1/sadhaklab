@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/lib-alert.sh — shared failure-alert trap for backup/restore scripts.
-# Sourced, not executed directly.
-#
-# Usage (after `set -euo pipefail` and sourcing .env.prod):
-#   source "${SCRIPT_DIR}/lib-alert.sh"
-#   trap 'alert_on_failure "backup-prod.sh"' ERR
-#
-# Requires BACKUP_ALERT_WEBHOOK in the environment (e.g. from .env.prod) — a
-# Slack/Discord/generic incoming-webhook URL. If unset, failures still exit
-# non-zero as before, just without a notification.
-# ══════════════════════════════════════════════════════════════════════════════
 
 alert_on_failure() {
   local exit_code=$?

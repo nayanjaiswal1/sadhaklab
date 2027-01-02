@@ -26,7 +26,6 @@ interface TopNavCrumbsProps {
   onMenuOpen: () => void;
 }
 
-/** VS Code style path: every part is shown, and each opens the list of what sits beside it. */
 export function TopNavCrumbs({ crumbs, allItems, scope, onMenuOpen }: TopNavCrumbsProps) {
   const { t, text } = useI18n();
   return (
@@ -35,7 +34,6 @@ export function TopNavCrumbs({ crumbs, allItems, scope, onMenuOpen }: TopNavCrum
         {crumbs.map((c, i) => {
           const parent = c.href.slice(0, c.href.lastIndexOf("/"));
           const siblings = siblingsOf(parent, allItems, scope);
-          // A record page is often in no list; it still has to show in its own.
           const items = siblings.some((s) => s.href === c.href) ? siblings : [{ label: c.label, href: c.href, icon: FileText }, ...siblings];
           const last = i === crumbs.length - 1;
           return (

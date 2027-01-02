@@ -1,4 +1,3 @@
--- Tables the generic generator cannot fill (deferrable keys, JSON shapes, fixed-length codes).
 SET session_replication_role=replica; SET synchronous_commit=off;
 CREATE OR REPLACE FUNCTION _u(i bigint) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT (lpad(to_hex(i),8,'0')||'-0000-4000-8000-000000000000')::uuid $$;
 CREATE TEMP TABLE body AS SELECT string_agg(md5(random()::text),' ') t FROM generate_series(1,320);

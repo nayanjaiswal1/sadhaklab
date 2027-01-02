@@ -1,14 +1,4 @@
 {{- with .Values.labs.prepullImages }}
-# workingDir is / because these run as 65534, which cannot enter an image's
-# WORKDIR /home/labuser (mode 0750).
-# The init and hold commands need `sh` in each listed image (lab images ship one).
-# Keeps the listed lab images on every node so a student's first lab start does
-# not wait for a pull and unpack (#594). Each image runs once as an init
-# container that exits at once; the main container then sleeps on the first
-# image. Images in use by these Pods are never removed by kubelet image GC, so
-# list only images the node's disk can hold next to production. Lab tags are
-# rebuilt in place: scripts/push-lab-images.sh restarts this DaemonSet after a
-# push so the nodes hold the new digests.
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:

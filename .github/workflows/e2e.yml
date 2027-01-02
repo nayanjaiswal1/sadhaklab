@@ -33,11 +33,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
 
-  # The visitor project against this PR's own backend and frontend, on a throwaway stack. Hosted runner: the
-  # self-hosted Oracle box (1 GB) cannot hold Postgres, Redis, MinIO, the backend and a Next.js build at once.
-  # Only the lab-free bundles are published (their verify needs no lab images); the paths come from migrations
-  # and the users from the backend's dev seed. Turnstile runs with Cloudflare's always-pass test keys, which the
-  # backend accepts only when ENV=development, so the sign-in test drives the real widget and siteverify call.
   stack:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -72,7 +67,7 @@ jobs:
       MINIO_ENDPOINT: localhost:9000
       MINIO_PUBLIC_ENDPOINT: localhost:9000
       MINIO_ACCESS_KEY: mindforge
-      MINIO_SECRET_KEY: mindforge-e2e-secret # gitleaks:allow
+      MINIO_SECRET_KEY: mindforge-e2e-secret
       MINIO_USE_SSL: "false"
       TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
@@ -97,7 +92,6 @@ jobs:
             echo "$v=$s" >> "$GITHUB_ENV"
           done
           echo "LABPROXY_DB_URL=$DATABASE_URL" >> "$GITHUB_ENV"
-      # Object storage is RustFS (S3-compatible); the backend reaches it through the MINIO_* env vars.
       - name: Start RustFS
         working-directory: .
         env:
@@ -114,7 +108,6 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      # The service container's user is a superuser, which skips row security. The app gets an ordinary owner instead.
       - name: Create the app's database user
         run: |
           docker exec -i "${{ job.services.postgres.id }}" psql -U mindforge -d mindforge_dev -v ON_ERROR_STOP=1 -q <<'SQL'
@@ -149,8 +142,6 @@ jobs:
           for f in system-design-roadmaps.sql leetcode-150-roadmap.sql course-post-seed.sql path_icons.sql; do
             docker exec -i "${{ job.services.postgres.id }}" psql -U mindforge -d mindforge_dev -v ON_ERROR_STOP=1 -q < "backend/db/fixtures/$f"
           done
-      # Before the browser tests, so the thresholds measure the API and not a busy runner. The lab is whichever code lab
-      # the dev seed published: it starts without a sandbox, so no cluster is needed (docs/qa/load-and-accessibility.md).
       - name: Load smoke (k6 thresholds)
         run: |
           LAB_ID=$(docker exec "${{ job.services.postgres.id }}" psql -U mindforge -d mindforge_dev -v ON_ERROR_STOP=1 -Atc \

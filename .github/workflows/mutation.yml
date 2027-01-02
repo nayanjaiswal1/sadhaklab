@@ -1,7 +1,5 @@
 name: mutation
 
-# Report-only mutation run on the packages where a missed regression costs most.
-# No efficacy threshold: surviving mutants are triaged by hand from the artifact.
 on:
   schedule:
     - cron: "0 4 1 * *"
@@ -19,7 +17,6 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Private shared kit (github.com/nayanjaiswal1/kit): read-only deploy key for go/bun (docs/shared-kit.md).
       - uses: ./.github/actions/kit-access
         with:
           deploy-key: ${{ secrets.KIT_DEPLOY_KEY }}
@@ -31,7 +28,6 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-      # --workers 1: each mutant's test run starts its own Postgres/Redis containers; parallel runs overload one machine.
       - name: Mutate authz and payments
         run: |
           mkdir -p ../mutation-report

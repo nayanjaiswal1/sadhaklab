@@ -4,11 +4,6 @@ metadata:
   name: mindforge-backend
   namespace: {{ .Release.Namespace }}
 ---
-# Grants the backend just enough Kubernetes API access to run
-# internal/labs/runtime_kubernetes.go: create/inspect/delete lab sandbox Pods
-# and exec into them for setup scripts and task verification. Scoped to the
-# mindforge-labs namespace only — the backend has no access to any other
-# namespace's resources.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -73,17 +68,12 @@ spec:
     spec:
       serviceAccountName: mindforge-backend
       volumes:
-        # The only path the backend writes: org exports, lab sets and large uploads go through temp files.
         - name: tmp
           emptyDir: { sizeLimit: 4Gi }
         {{- if .Values.datastoreTLS.enabled }}
         {{- include "mindforge.datastoreCAVolume" . | nindent 8 }}
         {{- end }}
       initContainers:
-        # Applies pending schema migrations before this pod serves. RunMigrations is idempotent and
-        # advisory-locked, so replicas starting together serialize and the rest find nothing to do. A failed
-        # migration keeps the pod unready: old pods keep serving and `helm --atomic` rolls the upgrade back.
-        # Works on first install too (the pod just waits for Postgres), so no install/upgrade branching.
         - name: migrate
           image: {{ include "mindforge.image" (dict "root" . "name" "backend") }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -107,8 +97,6 @@ spec:
             - secretRef:
                 name: {{ .Values.secret.name }}
           env:
-            # The schema owner, when the app itself runs as a role that cannot change the schema (scripts/harden-datastores.sh).
-            # Without the key the pod falls back to the Secret's DATABASE_URL.
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: { name: {{ .Values.secret.name }}, key: MIGRATE_DATABASE_URL, optional: true }
@@ -149,8 +137,6 @@ spec:
             {{- end }}
 {{- end }}
 {{- if .Values.public.host }}
-            # OAuth redirect URIs and the MCP URL must be browser-reachable. The shared
-            # ConfigMap's BACKEND_URL stays cluster-internal for the frontend's server-side proxying.
             - name: BACKEND_URL
               value: {{ printf "%s://%s" .Values.publicScheme .Values.public.host | quote }}
 {{- end }}

@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
-# scripts/ci-scripts-test.sh — behaviour tests of the scripts that decide which lab images and content get verified, pushed or
-# published, run by CI's deploy-config job. Needs only git and python3: docker is a fake.
 set -euo pipefail
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 fail=0
-expect() { # <name> <wanted line> <output>
+expect() {
   if grep -qxF -- "$2" <<<"$3"; then echo "ok: $1"; else echo "FAIL: $1: want '$2', got: $3" >&2; fail=1; fi
 }
 
 mkdir "$tmp/bin"
 
-# ── lab images: a fake docker (local image store + registry in files) and the real lib with its own image list ──
 export FAKE="$tmp/fake" FAKE_LOG="$tmp/docker.log"
 cat >"$tmp/bin/docker" <<'SH'
 #!/usr/bin/env bash
@@ -73,7 +70,6 @@ text, found = re.subn(r'LAB_IMAGE_SPECS=\(\n.*?\n\)', lambda m: 'LAB_IMAGE_SPECS
 assert found == 1
 open(path, 'w').write(text)
 PY
-# stands in for the artifact assembly: "complete" when the cache holds the marker for that image
 cat >scripts/import-lab-artifacts.sh <<'SH'
 for cache; do [[ "$cache" == --assemble-only ]] && break; last="$cache"; done
 [[ -f "$last/complete-$LAB_IMAGE" ]]
@@ -104,7 +100,7 @@ is() { if [[ "$2" == "$3" ]]; then echo "ok: $1"; else echo "FAIL: $1: want '$2'
 push() { if bash scripts/push-lab-images.sh "$@" >"$tmp/push.log" 2>&1; then echo pushed; else echo refused; fi; }
 vpush() { VERIFIED_IMAGES_FILE="$record" push; }
 resolve_id() { bash -c 'set -euo pipefail; . scripts/lib-lab-images.sh; lab_image_resolve "$1"' _ "$1" 2>/dev/null; }
-record_of() { # <name> <id>...
+record_of() {
   {
     bash -c '. scripts/lib-lab-images.sh; lab_record_header'
     printf '%s %s\n' "$@"
@@ -112,7 +108,6 @@ record_of() { # <name> <id>...
 }
 builds() { grep -c '^build ' "$FAKE_LOG" || true; }
 
-# resolve: one image per set of inputs
 reset_docker
 first="$(resolve_id mindforge/unlisted:1)"
 is "resolve: unchanged inputs reuse the build" "$first 1" "$(resolve_id mindforge/unlisted:1) $(builds)"
@@ -125,7 +120,6 @@ if [[ "$(resolve_id mindforge/unlisted:1)" != "$first" ]]; then echo "ok: resolv
 fi
 git checkout -q lab-images/u/tool.sh && rm lab-images/u/unrelated
 
-# without a record nothing overwrites the default (production) registry
 reset_docker
 for default in "" localhost:5000 127.0.0.1:5000; do
   is "push: no record, registry '${default:-default}' is refused" "refused 0" "$(REGISTRY="$default" push) $(grep -c '^push ' "$FAKE_LOG" || true)"
@@ -140,7 +134,6 @@ fi
 reset_docker
 is "bootstrap: an unreadable registry is not an empty one" "refused 0" "$(FAKE_REGISTRY_DOWN=1 push --bootstrap) $(grep -c '^push ' "$FAKE_LOG" || true)"
 
-# verified mode
 reset_docker
 local_image sha256:good
 local_image sha256:debug
@@ -162,12 +155,11 @@ is "unlisted: changed inputs rebuild and push it" "pushed sha256:built1" "$(vpus
 
 rm "$FAKE/local/$(key sha256:good)"
 is "push: pruned local image is fine while the registry serves the id" pushed "$(vpush)"
-rm "$FAKE/local/$(key sha256:good)" # the pull above restored it
+rm "$FAKE/local/$(key sha256:good)"
 serve mindforge/verified:1 sha256:other
 is "push: pruned local image the registry lacks is refused" refused "$(vpush)"
 local_image sha256:good
 is "push: a registry that serves another id after the push is refused" refused "$(FAKE_PUSH_LOST=1 vpush)"
-# not committed: the real files are git-ignored copies of the private content repo
 write content/bundles/x/a.md b
 is "push: a record of other bundle content is refused" refused "$(vpush)"
 write content/bundles/x/a.md a
@@ -176,7 +168,6 @@ write lab-images/v/Dockerfile 'FROM other'
 is "push: a record of another lab-images tree is refused" refused "$(vpush)"
 is "push: a record plus a flag is refused" refused "$(VERIFIED_IMAGES_FILE="$record" push --unverified)"
 
-# ── ci-lab-runtime.sh: when the verify stages must run, and what a deploy may rely on ──
 reset_docker
 runtime() { VERIFIED_IMAGES_FILE="$record" LAB_VERIFY_CACHE="$tmp/lab-cache" bash scripts/ci-lab-runtime.sh "$@" 2>/dev/null; }
 rm -f "$record"
@@ -197,14 +188,13 @@ is "lab runtime: recorded refuses an image nothing can push" refused "$(runtime 
 echo "# lab-images 0000 content 0000" >"$record"
 is "lab runtime: recorded refuses a stale record" refused "$(runtime recorded >/dev/null && echo accepted || echo refused)"
 
-# ── import-lab-artifacts.sh: a probe or gate (assemble-only) must not prune the served image's cache entries ──
 mkdir -p "$tmp/importer/scripts" "$tmp/importer/backend" "$tmp/cache"
 cp "$scripts/import-lab-artifacts.sh" "$tmp/importer/scripts/"
 echo 'echo 0123456789abcdef' >"$tmp/importer/scripts/checker-id.sh"
 printf '#!/usr/bin/env bash\necho "$*" >>"$FAKE_LOG"\n' >"$tmp/bin/go"
 printf '#!/usr/bin/env bash\necho runtime-id\n' >"$tmp/bin/docker"
 chmod +x "$tmp/bin/go"
-assemble() { # <extra args>...: the coursegen command line of an assembly
+assemble() {
   : >"$FAKE_LOG"
   LAB_IMAGE=img bash "$tmp/importer/scripts/import-lab-artifacts.sh" --target local --from-cache "$tmp/cache" "$@" "$tmp/labset" >/dev/null 2>&1 || true
   cat "$FAKE_LOG"
@@ -213,7 +203,6 @@ gate="$(assemble --assemble-only)"
 is "import: assemble-only never prunes" "1 0" "$(grep -c -- --cached-only <<<"$gate") $(grep -c -- --prune <<<"$gate" || true)"
 is "import: a real import prunes" 1 "$(assemble | grep -c -- --prune || true)"
 
-# ── content-release.sh: opt-in, only on a healthy matching rollout, once per release + content head ──
 mkdir -p "$tmp/cr/scripts" "$tmp/crbin" "$tmp/crstate"
 cp "$scripts/content-release.sh" "$tmp/cr/scripts/"
 printf '#!/usr/bin/env bash\ncase "$1" in describe) echo v1.0.0;; ls-remote) printf "%%s\\trefs/heads/master\\n" "$CR_HEAD";; esac\n' >"$tmp/crbin/git"
@@ -221,7 +210,7 @@ printf '#!/usr/bin/env bash\necho "{\\"data\\":{\\"version\\":\\"$CR_RUNNING\\"}
 printf '#!/usr/bin/env bash\necho "$1:${DRY_RUN:-0}" >>"$CR_LOG"\n' >"$tmp/crbin/hook"
 chmod +x "$tmp/crbin/hook" "$tmp/crbin/git" "$tmp/crbin/curl"
 echo key >"$tmp/cr.key"
-crun() { # <running version> <content head>: the steps that ran (sync, dry run, publish, drift)
+crun() {
   : >"$tmp/cr.log"
   PATH="$tmp/crbin:$PATH" CR_LOG="$tmp/cr.log" CR_RUNNING="$1" CR_HEAD="$2" STATE_DIR="$tmp/crstate" LMS_CONTENT_KEY_FILE="$tmp/cr.key" KUBECTL=true \
     SYNC_CMD="$tmp/crbin/hook sync" PUBLISH_CMD="$tmp/crbin/hook publish" DRIFT_CMD="$tmp/crbin/hook drift" \
@@ -235,7 +224,6 @@ is "content-release: rehearsal, then publish, then drift" "sync:0 publish:1 publ
 is "content-release: already published is a no-op" "" "$(crun v1.0.0 aaa)"
 is "content-release: new content head publishes again" "sync:0 publish:1 publish:0 drift:0 " "$(crun v1.0.0 bbb)"
 
-# ── cpu-per-request.sh: cgroup lookup for both drivers, per-request arithmetic, failed requests ──
 mkdir -p "$tmp/cpubin" "$tmp/cg/kubepods.slice/kubepods-podaa_1.slice" "$tmp/cg/kubepods/podbb-2"
 cat >"$tmp/cpubin/kubectl" <<'SH'
 #!/usr/bin/env bash
@@ -267,7 +255,6 @@ expect "cpu-per-request: endpoint heading" "## frontend /healthz" "$out"
 expect "cpu-per-request: all requests answered" "exit 0" "$out"
 expect "cpu-per-request: refused requests fail the run" "exit 1" "$(cpurun 429)"
 
-# ── prune-ghcr.sh: a fake package list; release and latest images must never be deleted, whatever their age ──
 mkdir "$tmp/ghbin"
 cat >"$tmp/ghbin/gh" <<'SH'
 #!/usr/bin/env bash

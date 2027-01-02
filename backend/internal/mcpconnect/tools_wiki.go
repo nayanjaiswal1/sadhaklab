@@ -6,7 +6,6 @@ import (
 	"github.com/mindforge/backend/internal/wiki"
 )
 
-// wiki tools of the AI connector; assembled into tools in tools.go.
 var wikiTools = []mcpTool{
 	{
 		Name:        "get_wiki_space",

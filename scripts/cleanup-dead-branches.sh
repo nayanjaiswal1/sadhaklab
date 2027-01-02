@@ -1,25 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/cleanup-dead-branches.sh — Remove local branches and agent worktrees
-# whose pull request was MERGED, which `git branch --merged` misses because the
-# repo squash-merges.
-#
-# It also brings the default branch up to date (fast-forward only, never a merge).
-#
-# Usage: scripts/cleanup-dead-branches.sh [--apply] [--remote]
-#   (default)  dry run: print what would be removed / pulled
-#   --apply    actually delete and pull
-#   --remote   also delete the matching origin branch (off in the cron job: turn on
-#              "Automatically delete head branches" in the GitHub repo settings instead)
-#
-# A branch is dead only when ALL hold:
-#   - a merged PR exists with that head branch AND its head commit is the branch's
-#     tip (so a commit made after the merge is never thrown away)
-#   - no open PR uses the branch
-#   - it is not the default branch and not checked out in the main worktree
-# A worktree is removed only when it is under .claude/worktrees, its branch is dead
-# and it has no uncommitted changes. Needs `gh` logged in.
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 apply="" remote=""
@@ -37,9 +16,6 @@ default="$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)"
 [[ -n "$default" ]] || { echo "cleanup: cannot read the default branch from GitHub" >&2; exit 1; }
 current="$(git branch --show-current)"
 
-# Fast-forward the default branch to origin. Checked out and clean: `git pull --ff-only`. Checked out with
-# local changes: skipped (never touches the work). Not checked out: `git fetch origin default:default`, which
-# refuses anything but a fast-forward.
 pull_default() {
   git fetch -q --prune origin || { echo "pull: fetch failed, skipping" >&2; return 0; }
   local ahead; ahead="$(git rev-list --count "refs/heads/$default..refs/remotes/origin/$default" 2>/dev/null || echo 0)"
@@ -56,7 +32,6 @@ act() { if [[ -n "$apply" ]]; then echo "running: $*"; "$@"; else echo "would ru
 
 pull_default
 
-# worktree path per branch
 declare -A wt
 while IFS= read -r line; do
   case "$line" in
@@ -65,7 +40,7 @@ while IFS= read -r line; do
   esac
 done < <(git worktree list --porcelain)
 
-merged_tip() { # merged PR head sha for a branch, empty if none
+merged_tip() {
   gh pr list --state merged --head "$1" --json headRefOid -q '.[0].headRefOid // empty'
 }
 has_open_pr() { [[ -n "$(gh pr list --state open --head "$1" --json number -q '.[0].number // empty')" ]]; }
@@ -94,7 +69,6 @@ while IFS= read -r b; do
   removed=$((removed+1))
 done < <(git for-each-ref --format='%(refname:short)' refs/heads)
 
-# worktrees whose branch is already gone, and anything git no longer tracks
 [[ -n "$apply" ]] && git worktree prune
 if [[ -n "$apply" ]]; then verb=removed; else verb=found; fi
 echo "cleanup: $removed dead branch(es) $verb, $kept kept"

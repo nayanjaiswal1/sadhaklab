@@ -53,7 +53,6 @@ function LearnerCard({ learner }: { learner: Learner }) {
   );
 }
 
-// Overview of the question set; shown only in the overview modal.
 export async function OverviewContent() {
   const access = await learningAccess();
   if (!access.questions) redirect(ROUTES.LEARNING_MISTAKES);
@@ -82,7 +81,6 @@ export async function OverviewContent() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Lead with a doable round today, not the whole backlog. */}
       <section aria-labelledby="today" className="card-base flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="section-label" id="today">Today</h2>

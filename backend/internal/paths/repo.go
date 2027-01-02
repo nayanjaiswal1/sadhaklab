@@ -40,7 +40,6 @@ func (r *Repo) awardSolves(ctx context.Context, userID string, topicTags []strin
 	if r.rewards == nil {
 		return
 	}
-	// Only curated (system path) topics earn XP: a user-made topic or notebook concept would let one farm it.
 	var curated []string
 	if err := r.pool.QueryRow(ctx,
 		`SELECT COALESCE(array_agg(DISTINCT pi.topic_key), '{}') FROM path_items pi

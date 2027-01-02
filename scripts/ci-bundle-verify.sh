@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# scripts/ci-bundle-verify.sh — `mf verify` for every first-party content bundle (content/bundles/<slug>).
-# Run from the repo root on a host with Docker (the k3s host before its lab images are pushed, or a dev machine); Go is fetched on demand.
-# Writes OUT_DIR/<slug>.json (default bundle-verify/), the attestation `mf publish --verify-result OUT_DIR` reads.
-# Container labs run in network-less sandboxes; recipe and code labs are skipped by the verifier and stay covered by
-# scripts/ci-lab-artifacts.sh. Every course runs even after one fails;
-# the script then exits 1 naming the failed ones, so one run shows every problem.
-# Lab images: every image a bundle manifest names (`mf images`), plus lab-debug (platform recipes run in it), is
-# resolved by scripts/lib-lab-images.sh (built only when its inputs changed) and the labs run on that image id. Only
-# when EVERY bundle passed are those ids written to
-# VERIFIED_IMAGES_FILE (default ~/.cache/mindforge-verified-lab-images): scripts/push-lab-images.sh pushes exactly them,
-# and `mf publish --served-images` refuses results from any other image.
-# BUNDLE_VERIFY_CACHE=<dir> (default ~/.cache/mindforge-bundle-verify; set empty to disable): each passed lab is kept
-# per its own content + image id + runtime class + checker id (scripts/checker-id.sh), so only affected labs re-run.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/kit-env.sh"
 

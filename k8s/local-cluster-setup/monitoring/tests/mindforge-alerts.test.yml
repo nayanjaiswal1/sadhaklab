@@ -23,14 +23,14 @@ tests:
           - exp_labels: { severity: critical }
             exp_annotations:
               summary: "5xx ratio is 0.10"
-              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/runbooks/alerts.md#high5xxrate
+              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/ops/runbooks/alerts.md#high5xxrate
       - eval_time: 10m
         alertname: BackendDown
         exp_alerts:
           - exp_labels: { severity: critical, job: backend, instance: b1 }
             exp_annotations:
               summary: "Backend b1 is not scrapable"
-              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/runbooks/alerts.md#backenddown
+              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/ops/runbooks/alerts.md#backenddown
       - eval_time: 10m
         alertname: DBPoolNearlyExhausted
         exp_alerts: []
@@ -40,7 +40,7 @@ tests:
           - exp_labels: { severity: warning, namespace: mindforge, name: tls }
             exp_annotations:
               summary: "Certificate mindforge/tls expires within 14 days"
-              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/runbooks/alerts.md#certificateexpiringsoon
+              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/ops/runbooks/alerts.md#certificateexpiringsoon
       - eval_time: 5m
         alertname: JobQueueStalled
         exp_alerts: []
@@ -50,4 +50,4 @@ tests:
           - exp_labels: { severity: warning }
             exp_annotations:
               summary: "The oldest due job has waited 16m 40s"
-              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/runbooks/alerts.md#jobqueuestalled
+              runbook_url: https://github.com/nayanjaiswal1/sadhaklab/blob/master/docs/ops/runbooks/alerts.md#jobqueuestalled

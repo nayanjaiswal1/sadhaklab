@@ -49,7 +49,7 @@ export async function resolveLoginDestination(
       const switchRes = await authFetchWithCookies(
         "/api/orgs/switch",
         { org_id: orgId },
-        // eslint-disable-next-line no-restricted-syntax -- see comment above; raw token forward required for forwardSetCookies.
+        // eslint-disable-next-line no-restricted-syntax -- raw token forward required for forwardSetCookies.
         { headers: accessCookie ? { Cookie: accessCookie } : {} },
       ).catch(() => null);
       void switchRes;

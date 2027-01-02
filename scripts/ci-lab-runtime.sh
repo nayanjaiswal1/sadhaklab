@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# scripts/ci-lab-runtime.sh — which lab images this build is about. Runs on the k3s host (the one that serves them),
-# from the repo root.
-#
-#   (no argument)  before any lab is verified: resolves the lab-debug image recipes run in (built
-#                  only when its inputs changed) and prints KEY=value lines:
-#                    layers=<hash>              filesystem identity ci-lab-artifacts.sh must verify on (LAB_DEBUG_LAYERS)
-#                    bundles_stale=true|false   ci-bundle-verify.sh must run: the verified-images record is missing, is for
-#                                               other lab-images/ or content/bundles trees, or names an image that is
-#                                               no longer the one for its inputs
-#                    labs_missing=true|false    ci-lab-artifacts.sh must run: LAB_VERIFY_CACHE lacks a verified recipe for
-#                                               this image
-#   recorded       before a deploy: fails unless push-lab-images.sh can push every recorded image later
-#                  (record current; each id in local docker or already served), then prints the recorded lab-debug id.
-# Env: VERIFIED_IMAGES_FILE, LAB_VERIFY_CACHE (no argument only), LAB_IMAGE_STATE_DIR, REGISTRY.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib-lab-images.sh
@@ -59,7 +45,6 @@ else
 fi
 echo "bundles_stale=$stale"
 
-# The same assembly `import-lab-artifacts.sh --assemble-only` does later, so "missing" means exactly what that gate would refuse.
 cache="${LAB_VERIFY_CACHE:?LAB_VERIFY_CACHE is not set}"
 mkdir -p "$cache"
 tmp="$(mktemp -d)"

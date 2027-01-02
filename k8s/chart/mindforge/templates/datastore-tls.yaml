@@ -1,7 +1,4 @@
 {{- if .Values.datastoreTLS.enabled }}
-# Private CA and one server certificate shared by the in-cluster Postgres and Redis (docs/server-hardening.md).
-# Clients verify it through SSL_CERT_DIR, which Go adds to the system roots, so no code knows about it.
-# Ten years on purpose: neither server reloads a renewed certificate without a restart.
 {{- $ns := .Release.Namespace }}
 apiVersion: cert-manager.io/v1
 kind: Issuer

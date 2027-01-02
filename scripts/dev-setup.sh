@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/dev-setup.sh — One-shot dev environment bootstrap
-# Safe to run multiple times (idempotent).
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +15,6 @@ success() { echo -e "${GREEN}[OK]${NC}    $*"; }
 warn()    { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 
-# ─── 1. Check prerequisites ───────────────────────────────────────────────────
 info "Checking prerequisites..."
 
 check_cmd() {
@@ -39,7 +34,6 @@ check_cmd go       "Go"
 check_cmd node     "Node.js"
 check_cmd bun      "Bun"
 
-# Check docker compose (v2 plugin syntax)
 if docker compose version &>/dev/null; then
   success "Docker Compose: $(docker compose version --short 2>/dev/null || echo 'v2')"
 elif command -v docker-compose &>/dev/null; then
@@ -48,7 +42,6 @@ else
   error "Docker Compose is not available. Install Docker Desktop or the Compose plugin."
 fi
 
-# ─── 2. Copy .env if missing ──────────────────────────────────────────────────
 cd "$PROJECT_ROOT"
 
 if [[ ! -f .env ]]; then
@@ -62,7 +55,6 @@ else
   success ".env already exists — skipping copy."
 fi
 
-# Load env vars for container name resolution
 set -a
 # shellcheck disable=SC1091
 source .env
@@ -71,12 +63,10 @@ set +a
 POSTGRES_USER="${POSTGRES_USER:-mindforge}"
 POSTGRES_DB="${POSTGRES_DB:-mindforge_dev}"
 
-# ─── 3. Start dev containers ──────────────────────────────────────────────────
 info "Starting dev containers..."
 docker compose -f docker-compose.dev.yml up -d
 success "Containers started."
 
-# ─── 4. Wait for Postgres to be healthy ──────────────────────────────────────
 info "Waiting for Postgres to be ready..."
 CONTAINER="mindforge_postgres_dev"
 MAX_ATTEMPTS=30
@@ -93,17 +83,14 @@ done
 echo ""
 success "Postgres is ready."
 
-# ─── 5. Run migrations ────────────────────────────────────────────────────────
 info "Running migrations..."
 bash "${SCRIPT_DIR}/db-migrate.sh"
 success "Migrations applied."
 
-# ─── 6. Run seed ──────────────────────────────────────────────────────────────
 info "Loading dev seed data..."
 bash "${SCRIPT_DIR}/db-seed.sh"
 success "Seed data loaded."
 
-# ─── 7. Done ──────────────────────────────────────────────────────────────────
 echo ""
 echo -e "${GREEN}══════════════════════════════════════════════${NC}"
 echo -e "${GREEN}  MindForge dev environment is ready!${NC}"

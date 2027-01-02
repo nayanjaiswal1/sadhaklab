@@ -1,9 +1,3 @@
-# The release namespace (mindforge) is created by `helm --create-namespace`.
-# Lab session Pods created at runtime by the backend via the Kubernetes API.
-# PSA enforces "baseline" (no privileged, hostPath, added caps) rather than
-# "restricted": nested-docker runs as root inside a sysbox user namespace
-# (hostUsers:false), which restricted rejects. Standard lab Pods comply with
-# restricted, so audit/warn use it.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -14,8 +8,6 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
 {{- if .Values.piston.enabled }}
 ---
-# Piston is isolated here, with no RBAC granted to any workload-creating
-# ServiceAccount. Under piston.sandbox=sysbox nothing in it may be privileged.
 {{- $level := ternary "baseline" "privileged" (eq .Values.piston.sandbox "sysbox") }}
 apiVersion: v1
 kind: Namespace

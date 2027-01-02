@@ -1,18 +1,3 @@
-# Fixes the recurring MindForge MCP connector breakage:
-#   - a killed Claude Desktop sometimes leaves its child `mcp-remote` process
-#     orphaned, still squatting the OAuth callback port with stale auth state
-#   - mcp-remote's disk cache (~/.mcp-auth) can point at a client_id the
-#     backend no longer knows about (e.g. after a DB reset/switch), which
-#     makes every /oauth/authorize call 400 before the consent screen ever
-#     shows up
-# It also restarts the backend container first: its `air` hot-reloader can
-# drop its file watch on Windows bind mounts (bulk "input/output error" on
-# every path in its log), silently freezing the running binary while still
-# answering health checks - a plain restart clears that.
-# This kills any stray mcp-remote/Claude Desktop processes, wipes the mcp-remote
-# auth cache so it re-registers clean, relaunches Claude Desktop, then prints
-# the backend's own oauth/mcp log lines so you can see whether it worked.
-
 $claudeDesktopExe = "C:\Program Files\WindowsApps\Claude_1.28929.0.0_x64__pzs8sxrjxfjjc\app\Claude.exe"
 $backendContainer  = "mindforge_backend_dev"
 

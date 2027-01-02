@@ -1,14 +1,10 @@
 {$DOMAIN} {
-	# DNS-01: behind a Cloudflare Tunnel nothing reaches :80, so HTTP-01 cannot
-	# validate.
 	tls {
 		dns {$CADDY_DNS_PROVIDER} {$CADDY_DNS_API_TOKEN}
 	}
 	encode gzip
 	header Strict-Transport-Security "max-age=63072000; includeSubDomains"
 
-	# Unauthenticated auth routes get the same small body cap the backend applies
-	# (AUTH_MAX_BODY_BYTES, 16 KiB), so oversized bodies are cut at the edge.
 	handle /api/auth/* {
 		request_body {
 			max_size 16KB
@@ -16,18 +12,12 @@
 		reverse_proxy backend:8080
 	}
 
-	# Route all /api/* requests to the Go backend
 	reverse_proxy /api/* backend:8080
 
-	# Terminal WebSocket relay (frontend connects to {$NEXT_PUBLIC_LAB_PROXY_URL}/ws).
-	# labproxy only serves "/ws" and "/health", so the "/lab-ws" prefix is
-	# stripped before proxying.
 	handle_path /lab-ws/* {
 		reverse_proxy {$LABPROXY_UPSTREAM:labproxy:8081}
 	}
 
-	# labproxy down/unreachable: Caddy's default 502 body is empty, so the IDE and
-	# App iframes would render a blank pane. Show a readable message instead.
 	handle_errors {
 		@labws path /lab-ws/*
 		handle @labws {
@@ -36,10 +26,6 @@
 		}
 	}
 
-	# MinIO S3 API — presigned PUT/GET URLs and public-read object fetches are
-	# signed against {$MINIO_PUBLIC_ENDPOINT}, so the bucket path must be
-	# proxied through unmodified (no prefix stripping) for signatures to verify.
-	# Uploads are user-controlled: never render them on the app origin.
 	@storage path /{$MINIO_BUCKET}/* /{$MINIO_BUCKET}-videos/*
 	handle @storage {
 		header {
@@ -50,19 +36,9 @@
 		reverse_proxy minio:9000
 	}
 
-	# All other requests go to the Next.js frontend
 	reverse_proxy frontend:3000
 }
 
-# Live preview subdomains — one origin per port+session
-# (p<port>-<sessionID>.{$LABPROXY_PREVIEW_DOMAIN}, see
-# backend/cmd/labproxy/host.go). A wildcard host needs a wildcard cert, which
-# Caddy's default HTTP-01 issuance cannot obtain — this block uses DNS-01
-# instead (needs the custom Caddy build in Dockerfile.caddy, with the
-# provider module for whatever CADDY_DNS_PROVIDER names). LABPROXY_PREVIEW_DOMAIN
-# must be a subdomain of {$DOMAIN} (e.g. labs.{$DOMAIN}) so SameSite=Lax still
-# holds for the ServePreview→ServePreviewAuth redirect. No path stripping:
-# labproxy's host-based router reads the port straight off the Host header.
 *.{$LABPROXY_PREVIEW_DOMAIN} {
 	tls {
 		dns {$CADDY_DNS_PROVIDER} {$CADDY_DNS_API_TOKEN}

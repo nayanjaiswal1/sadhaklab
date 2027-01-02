@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Prove the newest scripts/backup-db.sh dump restores, without touching production data: load it into a
-# throwaway database (mindforge_drill) on the in-cluster Postgres, check that every table in DRILL_TABLES is
-# non-empty wherever production is, drop the scratch database, and record the outcome in backup_runs
-# (kind=drill), which /platform shows as "Last restore drill" and ops.health alerts on when it fails.
-# Run weekly by deploy/host/mindforge-db-restore-drill.timer; by hand on the k3s host:
-#   bash scripts/restore-drill-k8s.sh               # newest dump in BACKUP_DIR
-#   bash scripts/restore-drill-k8s.sh <dump file>   # a specific dump
-# An encrypted dump (.sql.gz.age) needs BACKUP_AGE_IDENTITY (the age private key file). See docs/backup-dr.md.
 set -euo pipefail
 # shellcheck source=lib-backup-k8s.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib-backup-k8s.sh"

@@ -7,11 +7,7 @@ import { ChevronRight, FileText, Folder, FolderOpen, Layers } from "lucide-react
 
 import { cn } from "@/lib/utils";
 
-// VS Code-style explorer, data-agnostic: callers map their data to folders and items
-// and supply the actions (right-click menu, move). Used by the learning notebook.
 
-/** Dense context-menu styling shared by explorer menus (notebook rows, lab file tree). */
-/** Fast tooltip for icon-only controls (the browser's title tip is slow and easy to miss). */
 export function Tip({ label, side = "bottom", children }: { label: string; side?: "top" | "right" | "bottom" | "left"; children: React.ReactElement }) {
   return (
     <Tooltip>
@@ -28,7 +24,6 @@ interface ExplorerItem {
   label: string;
   href: string;
   active?: boolean;
-  /** Small trailing marker, e.g. a due count. */
   badge?: React.ReactNode;
   badgeTitle?: string;
 }
@@ -36,7 +31,6 @@ interface ExplorerItem {
 export interface ExplorerFolder {
   id: string;
   label: string;
-  /** Folders with an href are links; without, the row only toggles. */
   href?: string;
   active?: boolean;
   open?: boolean;
@@ -51,7 +45,6 @@ interface ExplorerPanelProps {
   className?: string;
 }
 
-/** Panel: slim uppercase header with icon actions over a scrolling body. */
 export function ExplorerPanel({ title, label = title, actions, children, className }: ExplorerPanelProps) {
   return (
     <nav
@@ -71,16 +64,13 @@ interface ExplorerTreeProps {
   root?: { label: string; href: string; active: boolean };
   folders: ExplorerFolder[];
   empty?: string;
-  /** Wraps a folder row, e.g. in a right-click menu. */
   folderMenu?: (folder: ExplorerFolder, row: React.ReactElement) => React.ReactNode;
   itemMenu?: (item: ExplorerItem, folder: ExplorerFolder, row: React.ReactElement) => React.ReactNode;
-  /** Set to let items be dragged onto folders; called only when the folder changes. */
   onMove?: (item: ExplorerItem, from: ExplorerFolder, to: ExplorerFolder) => void;
 }
 
 const DRAG = "application/x-explorer-item";
 
-// Dense on desktop, 44px touch targets below lg; a left accent bar marks the current row.
 const row = (current: boolean) =>
   cn(
     "relative flex min-h-11 items-center gap-1.5 pe-2 text-sm lg:min-h-[26px]",
@@ -98,7 +88,6 @@ export function ExplorerTree({ root, folders, empty = "Nothing here yet.", folde
     }
     return null;
   };
-  // Drag an item onto a folder (desktop only; touch uses the menu's Move to).
   const drop = (to: ExplorerFolder) =>
     onMove
       ? {
@@ -156,7 +145,6 @@ export function ExplorerTree({ root, folders, empty = "Nothing here yet.", folde
         return (
           <details className="group relative" key={f.id} open={f.open || undefined}>
             {folderMenu ? folderMenu(f, summary) : summary}
-            {/* Indent guide sits under the folder chevron, like VS Code's tree. */}
             <ul className="relative before:absolute before:inset-y-0 before:start-[13px] before:w-px before:bg-border">
               {f.items.map((item) => {
                 const link = (

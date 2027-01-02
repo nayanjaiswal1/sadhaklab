@@ -1,33 +1,19 @@
 # frontend/app/register
 
-Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
-Update the entry when you change the code it describes.
-
 ## actions.ts
 
-### `function getFields(body: unknown): Record<string, string> | undefined {`
-
-The backend wraps every field-validation response in the same literal
-"validation failed" placeholder — the real reason (e.g. a breached-password
-rejection from ValidatePassword) lives in `fields`, keyed by backend field name.
+### `getFields`
+The backend's top-level error is a generic "validation failed"; the real reason is in `fields`.
 
 ## page.tsx
 
-### `export const dynamic = "force-dynamic";`
+### `dynamic`
+`force-dynamic`: depends on the live sign-up mode, which the image build cannot read.
 
-The form depends on the live sign-up mode; the image build has no backend to prerender against.
-
-### `if (await getCurrentUser()) redirect(ROUTES.DASHBOARD);`
-
-A signed-in visitor has nothing to register; same rule as /login.
-
-### `<details className="group">`
-
-Invited and allowlisted people still create their account here; the backend decides.
+### closed sign-ups
+Invited and allowlisted people still register here; the backend decides.
 
 ## request-access-actions.ts
 
-### `export async function requestAccessAction(formData: FormData): Promise<ActionResult<{ m...`
-
-Shown on /register while sign-ups are closed. The backend answers the same
-for every email, so a success here never says whether an account exists.
+### `requestAccessAction`
+Same answer for every email (no account enumeration).

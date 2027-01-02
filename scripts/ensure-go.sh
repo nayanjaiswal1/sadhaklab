@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/ensure-go.sh — Make sure a Go toolchain that satisfies backend/go.mod is
-# available, without root: use the Go already on PATH when it is new enough,
-# otherwise download the exact release into a user-owned cache (the sha256 comes
-# from go.dev's release index and is checked before anything is unpacked).
-#
-# Prints the directory to put on PATH (the bin/ of the toolchain to use):
-#   export PATH="$(bash scripts/ensure-go.sh):$PATH"
-#
-# Used by the lab and bundle verification scripts, which otherwise need
-# nothing but Docker. GO_CACHE overrides the cache directory
-# (default $HOME/.cache/mindforge-go). Progress goes to stderr; stdout is only
-# the directory.
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +14,6 @@ done
 need="$(awk '/^go [0-9]/ {print $2; exit}' "$GO_MOD")"
 [[ "$need" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || die "cannot read the go version from $GO_MOD"
 
-# version_ge A B: A >= B (dotted versions, missing patch = 0)
 version_ge() { [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" == "$2" ]]; }
 
 if command -v go >/dev/null; then
@@ -47,15 +32,12 @@ esac
 [[ "$(uname -s)" == "Linux" ]] || die "only Linux agents are supported"
 
 root="$CACHE/go$need"
-# pkg/tool/*/compile is unpacked last: bin/go alone also exists in a half-written or half-deleted tree
 installed() { [[ -x "$root/go/bin/go" ]] && compgen -G "$root/go/pkg/tool/*/compile" >/dev/null; }
 if installed; then
   echo "$root/go/bin"
   exit 0
 fi
 
-# Parallel lab and bundle verification call this at once: serialise the install, or the
-# second one's rm -rf below deletes the toolchain the first is already compiling with.
 mkdir -p "$CACHE"
 exec 9>"$CACHE/.install.lock"
 flock 9

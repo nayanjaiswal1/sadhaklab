@@ -1,5 +1,3 @@
-# Data-store ingress: redis/minio accept connections only from the
-# in-namespace workloads that use them (plus the Gateway for MinIO). Lab Pods (other namespace) are denied.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -33,7 +31,6 @@ metadata:
   name: minio-allow-ingress
   namespace: {{ .Release.Namespace }}
 spec:
-  # Either engine (objectStore.engine), so the rule holds before, during and after a move.
   podSelector:
     matchExpressions:
       - { key: app, operator: In, values: [minio, rustfs] }
@@ -45,13 +42,10 @@ spec:
             matchLabels:
               app: backend
         {{- if .Values.rustfs.enabled }}
-        # scripts/move-object-store.sh copies between the two stores from inside the RustFS pod.
         - podSelector:
             matchLabels:
               app: rustfs
         {{- end }}
-        # Browsers reach MinIO through the Gateway's /<bucket> route (presigned
-        # uploads and downloads), so the Gateway controller must be allowed in.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
@@ -61,10 +55,6 @@ spec:
       ports:
         - { protocol: TCP, port: 9000 }
 ---
-# Backend egress: everything except link-local (cloud metadata at
-# 169.254.169.254). Postgres, Redis, MinIO, DNS, the LLM and mail providers all
-# live elsewhere. A full default-deny needs the egress allow-list for every
-# external provider, which differs per deployment.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

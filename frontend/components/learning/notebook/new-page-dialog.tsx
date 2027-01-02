@@ -15,21 +15,16 @@ import ROUTES from "@/lib/routes";
 import { notesHref } from "@/lib/learning/notebook";
 
 interface Props {
-  /** New folder: the folder name starts empty; new page: it starts at the open folder. */
   folder?: boolean;
   subject?: string;
-  /** Every existing page with its folder, to catch duplicates before saving. */
   pages: { subject: string; concept: string }[];
   trigger?: React.ReactNode;
-  /** Controlled use (from a row's right-click menu). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-// A folder (subject) only exists while it holds a page, so a new folder is made with its first page.
-/** A text field from the form; file inputs and missing fields read as "". */
 const text = (fd: FormData, key: string) => {
   const v = fd.get(key);
   return typeof v === "string" ? v : "";
@@ -44,7 +39,6 @@ export function NewPageDialog({ folder, subject, pages, trigger, open: openProp,
   const [error, setError] = useState<React.ReactNode>(null);
   const subjects = [...new Set(pages.map((p) => p.subject))].sort();
 
-  // Names the server would merge or reject: say so here, with a way out.
   function problem(page: { subject: string; concept: string }): React.ReactNode {
     const existing = pages.find((p) => same(p.concept, page.concept));
     if (existing) {

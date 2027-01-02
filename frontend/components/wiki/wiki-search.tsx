@@ -34,7 +34,6 @@ export function WikiSearch({ spaceSlug }: WikiSearchProps) {
       clearTimeout(t);
     };
   }, [query, spaceSlug]);
-  // A short query hides the list without clearing state inside the effect.
   const shown = query.trim().length < 2 ? null : results;
 
   async function openResult(result: WikiSearchResult) {

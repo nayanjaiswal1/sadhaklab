@@ -10,7 +10,6 @@ import { getLearningDays } from "@/lib/server/days";
 
 interface Props {
   before?: string;
-  /** Folder, page and text filters, shared with the explorer and the search box. */
   subject?: string;
   topic?: string;
   q?: string;

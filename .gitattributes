@@ -2,7 +2,6 @@
 *.sh text eol=lf
 *.bat text eol=crlf
 
-# Left out of GitHub's language statistics; generated files are also collapsed in diffs.
 docs/index/** linguist-generated
 frontend/public/monaco-vs/** linguist-vendored
 frontend/vendor/** linguist-vendored

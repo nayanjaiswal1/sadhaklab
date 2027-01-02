@@ -1,8 +1,3 @@
--- System Design roadmaps (12-week mental models, 26-week implementation) exported from the dev
--- database so prod has them: they were generated in the app on the dev box and never seeded.
--- Public roadmaps owned by the production-safe platform author (platform-author.sql), no login.
--- Idempotent: rows are keyed by fixed id and upserted, so user progress on items is never orphaned.
-
 INSERT INTO paths (id, name, slug, description, category, is_system, created_by, org_id, is_public,
   mode, status, goal_description, target_role, skill_level, timeframe_weeks, focus_areas, generated_at,
   group_meta, icon, duration_days)

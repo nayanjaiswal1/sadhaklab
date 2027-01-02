@@ -1,10 +1,3 @@
--- LeetCode 150 Roadmap path fixture — 90-day plan (problems, review days, mocks)
--- generated from Downloads/Copy of LeetCode_150_Roadmap.xlsx.
--- System path (is_system = true): users subscribe or fork it, see docs/paths.md.
--- topic_key = problem slug (overlap key), category = pattern; the day lives in metadata.
--- Safe to re-run: items are keyed by
--- deterministic id and upserted, so user progress rows are never orphaned.
-
 DO $$
 DECLARE
   v_path_id UUID;

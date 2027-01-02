@@ -309,7 +309,6 @@ interface McqOptionProps {
   onPick: (option: string) => void;
 }
 
-// Same option card as the assessment MCQ (components/shared/mcq-question.tsx), plus right/wrong once picked.
 function McqOption({ option, picked, correct, disabled, keyHint, onPick }: McqOptionProps) {
   const answered = picked !== null;
   const chosen = option === picked;

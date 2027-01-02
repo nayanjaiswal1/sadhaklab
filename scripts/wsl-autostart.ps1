@@ -1,9 +1,3 @@
-# Boots WSL2 (and its systemd -> k3s, already `systemctl enable`d) after a
-# Windows restart/logon, then force-restarts any pod stuck in "Unknown" —
-# the state traefik/piston have both landed in after WSL2 resumes, which a
-# plain `wsl.exe` boot alone doesn't clear.
-# Registered as a Task Scheduler "At log on" action — see docs/local-k3s-dev.md.
-
 $distro = "Ubuntu-22.04"
 
 wsl.exe -d $distro -e true

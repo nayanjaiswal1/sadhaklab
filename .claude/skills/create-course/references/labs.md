@@ -28,7 +28,7 @@ lab, which then also carries the common fields `kind: lab`, `stable_key`, `cours
 
 - `run_script` (sandbox only): command behind the Run button; stored but never sent to the client.
 - Every lab except `playground`/`sandbox` needs >=1 task; an `is_required` lab needs >=1 non-optional task.
-- `sandbox` renders the IDE-style workspace instead of the task checklist (`docs/labs.md` "Lab Types").
+- `sandbox` renders the IDE-style workspace instead of the task checklist (`docs/labs/labs.md` "Lab Types").
 - Proof: `mf verify` runs the solution (must pass), the untouched starter and an empty sandbox (must fail)
   over 3 seeds, network off. An unverified lab is unshipped. Single-lab check against a specific image: `python scripts/test-k8s-labs.py content/bundles/<course>/labs/<key>` (env `LAB_IMAGE`, `LAB_SETUP_USER=labuser`).
 
@@ -66,7 +66,7 @@ Examples: `content/bundles/interview-prep-45/labs/interview-prep-45-lab-{django-
 ## Platform recipe labs (debug labs)
 
 A lab folder with `recipe.yaml` (`lab_kind`, `app_range`, `seed`, `blocks: [{block: key@version, pool, params}]`)
-is composed from platform lab blocks (`content/lab-blocks/`, see `docs/debug-labs.md`). Omit `lab_type`,
-`environment`, `tasks`, `files`, `setup.sh`; `lab.yaml` must not set `recipe`. `mf verify` skips them; CI proves
-them with `coursegen blocks verify`, and `mf publish` needs `--blocks-verified` for bundles that contain them.
+is composed from platform lab blocks (`content/lab-blocks/`, see `docs/labs/debug-labs.md`). Omit `lab_type`,
+`environment`, `tasks`, `files`, `setup.sh`; `lab.yaml` must not set `recipe`. `mf verify` skips them: `coursegen blocks verify`
+proves them, and `mf publish` needs `--blocks-verified` for bundles that contain them.
 Tenant bundles may not contain recipe labs.

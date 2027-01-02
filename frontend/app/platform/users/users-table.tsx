@@ -21,7 +21,6 @@ import { EmailText } from "@/components/shared/email-text";
 interface UsersTableProps {
   users: PlatformUser[];
   tiers: PricingTier[];
-  /** The signed-in Platform owner; null for staff, who cannot open accounts or manage roles. */
   ownerId: string | null;
 }
 

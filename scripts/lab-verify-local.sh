@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Verify lab recipes locally, the same way CI does, and print every failure in one pass.
-# Usage: scripts/lab-verify-local.sh [recipe.yaml ...]   (default: every recipe)
-# Env: LAB_VERIFY_PARALLEL (default 2), LAB_VERIFY_OUT (default /tmp/lab-verify-out).
 set -uo pipefail
 root="$(git rev-parse --show-toplevel)"
 out="${LAB_VERIFY_OUT:-/tmp/lab-verify-out}"
@@ -9,7 +6,7 @@ log="$out/verify.log"
 rm -rf "$out"; mkdir -p "$out"
 
 recipes=()
-for r in "$@"; do recipes+=("$(realpath "$r")"); done # the run below cd's into backend/, so paths must not be cwd-relative
+for r in "$@"; do recipes+=("$(realpath "$r")"); done
 if [ ${#recipes[@]} -eq 0 ]; then
   mapfile -t recipes < <(ls "$root"/content/bundles/*/labs/*/recipe.yaml)
 fi

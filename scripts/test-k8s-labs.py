@@ -21,21 +21,15 @@ import yaml
 
 IMAGE = os.environ.get("LAB_IMAGE", "mindforge/lab-k8s:1.31")
 READY_CMD = os.environ.get("LAB_READY_CMD", "test -f /tmp/lab-ready")
-# The backend runs setup_script as the image's default USER (container.go ExecSetup passes no --user),
-# which is labuser for every lab image; set LAB_SETUP_USER=labuser to reproduce that exactly.
 SETUP_USER = os.environ.get("LAB_SETUP_USER", "root")
 IDEMPOTENT = os.environ.get("LAB_IDEMPOTENT") == "1"
 RUN_ARGS = os.environ.get("LAB_RUN_ARGS", "").split()
 CHEATS = json.load(open(os.environ["LAB_CHEATS"])) if os.environ.get("LAB_CHEATS") else {}
 
-
 def sh(name, script, user="labuser", limit=120):
-    # bash -c with the script as an argument (like the backend's `timeout 10 bash -c`), so commands
-    # that read stdin cannot swallow the rest of the script.
     r = subprocess.run(["docker", "exec", "-u", user, "-w", "/home/labuser/work", name, "timeout", str(limit), "bash", "-c", script],
                        capture_output=True, timeout=limit + 60)
     return r.returncode, (r.stdout + r.stderr).decode(errors="replace")
-
 
 def lab_of(path):
     """Load a bundle lab folder (or its lab.yaml) into the shape run() drives."""
@@ -50,12 +44,11 @@ def lab_of(path):
     for f in lab.get("files") or []:
         f["content"] = read("files/" + f["path"])
     for t in lab["tasks"]:
-        stem = re.sub(r"[^A-Za-z0-9._-]", "-", t["stable_key"])  # the bundle layout's file stem (bundle.stem)
+        stem = re.sub(r"[^A-Za-z0-9._-]", "-", t["stable_key"])
         t["id_key"] = t["stable_key"]
         t["verification_script"] = read(f"grader/{stem}.sh")
         t["solution_script"] = read(f"solution/{stem}.sh")
     return lab.get("title") or os.path.basename(d), lab
-
 
 def run(path):
     title, lab = lab_of(path)
@@ -75,7 +68,6 @@ def run(path):
             print(f"  SETUP FAILED: {out}")
             return False
         for t in lab["tasks"]:
-            # verify_timeout_seconds mirrors the backend's per-task cap (labs.TaskSnapshot.VerifyTimeout).
             lim = min(int(t.get("verify_timeout_seconds") or 120), 120)
             ver_sh = lambda: sh(name, t["verification_script"], limit=lim)
             pre, _ = ver_sh()
@@ -93,7 +85,7 @@ def run(path):
                     print(f"  cheat blocked ({t['id_key']}): {vmsg.strip().splitlines()[-1][:160] if vmsg.strip() else '(no message)'}")
             rc, out = sh(name, t["solution_script"])
             ver, vout = 1, ""
-            for _ in range(20):  # controllers need a moment to reconcile
+            for _ in range(20):
                 ver, vout = ver_sh()
                 if ver == 0:
                     break
@@ -111,7 +103,6 @@ def run(path):
     finally:
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
     return ok
-
 
 if __name__ == "__main__":
     results = {}

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# scripts/cpu-room.sh <millicores> — fail unless the cluster can still reserve that much CPU on one node. A deploy restarts
-# Postgres while the new app pods are already asking for room; on a full node they take its place and it stays down.
 set -euo pipefail
 want="${1:?usage: cpu-room.sh <millicores>}"
 free="$({ kubectl get nodes -o json; kubectl get pods -A -o json; } | python3 -c '
