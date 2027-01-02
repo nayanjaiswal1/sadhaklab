@@ -31,7 +31,7 @@ Config is passed in, never read by kit: for example `cfg.PasswordPolicy()` → `
 MindForge still owns its rich session layer in `internal/auth` (claims, accounts, MFA, WebAuthn); it builds
 on kit's `authtoken`, `totp` and `pwpolicy` primitives rather than on `kit/auth`.
 
-Why each kit package works the way it does (and its security notes) is in kit's `docs/packages.md`.
+Why each kit package works the way it does (and its security notes) is in kit's `docs/` (`auth.md`, `http.md`, `llm.md`, `mailer.md`, `platform.md`, `web.md`, `web-hooks.md`).
 
 ## Access (kit is private)
 

@@ -13,9 +13,9 @@ This exists for testing the actual k8s deployment path locally before/instead of
 
 | Decision | Why |
 |---|---|
-| **Gateway API, not Ingress+ingress-nginx** | `kubernetes/ingress-nginx` (the project) was retired/archived by the Kubernetes Steering and Security Response Committees on **2026-03-31** — no further security patches will ever ship. Gateway API is the maintained, industry-standard successor. This changed `k8s/base/` itself (`gateway.yaml` + `httproute.yaml` replace the old `ingress.yaml`), so it benefits the cloud deploy too, not just local. |
+| **Gateway API, not Ingress+ingress-nginx** | `kubernetes/ingress-nginx` (the project) was retired/archived by the Kubernetes Steering and Security Response Committees on **2026-03-31** — no further security patches will ever ship. Gateway API is the maintained, industry-standard successor. The chart templates `gateway.yaml` and `httproute.yaml` replaced the old `ingress.yaml`, so it benefits the cloud deploy too, not just local. |
 | **k3s's bundled Traefik as the Gateway API implementation** | Traefik ≥ v3 supports Gateway API v1.4 natively; k3s already bundles it, so no second ingress controller to install. Its Gateway API provider is off by default — `k8s/local-cluster-setup/traefik-gateway-helmchartconfig.yaml` turns it on. |
-| **cert-manager with Gateway API support, local `selfSigned` ClusterIssuer** | Same `cert-manager.io/cluster-issuer: letsencrypt-prod` annotation as prod (baked into `k8s/base/gateway.yaml`, zero patching needed) — only the ClusterIssuer *implementation* differs per environment: self-signed locally (`k8s/local-cluster-setup/selfsigned-issuer.yaml` — browser will show an untrusted-certificate warning, expected), real ACME in prod. There's no way to get a browser-trusted cert for a cluster with no public domain, so this is the correct floor for local dev, not a shortcut. |
+| **cert-manager with Gateway API support, local `selfSigned` ClusterIssuer** | Same `cert-manager.io/cluster-issuer: letsencrypt-prod` annotation as prod (in the chart's `gateway.yaml`, zero patching needed) — only the ClusterIssuer *implementation* differs per environment: self-signed locally (`k8s/local-cluster-setup/selfsigned-issuer.yaml` — browser will show an untrusted-certificate warning, expected), real ACME in prod. There's no way to get a browser-trusted cert for a cluster with no public domain, so this is the correct floor for local dev, not a shortcut. |
 | **`mindforge.127.0.0.1.nip.io` as the local hostname** | `nip.io` is public DNS that resolves any `<anything>.<IP>.nip.io` to `<IP>` — so this resolves to `127.0.0.1` with zero configuration. Avoids editing `C:\Windows\System32\drivers\etc\hosts`, which needs admin rights. WSL2's localhost-forwarding makes k3s's LoadBalancer ports (80/443, bound by Traefik) reachable at `localhost` from Windows, which is what this hostname resolves to. |
 | **App images (backend/labproxy/frontend): built locally, imported into k3s's containerd — no registry** | k3s runs its own containerd, separate from the docker daemon's image store — `docker build` alone is invisible to it. `docker save <image> \| sudo k3s ctr images import -` copies it across without needing a registry (local or remote) for a single-node dev cluster. These are rebuilt on every code change (`scripts/build-k3s-local-images.sh`), so the manual-import step stays visible and hard to forget. |
 | **Lab sandbox images (lab-docker, lab-k8s, ...): pushed to a registry instead** | Unlike the app images, lab images are referenced by *content* (course frontmatter, `LABS_IMAGE_PROFILES`) that's meant to be identical across every environment — baking a registry host into those bare names would break that portability, and a course can reference a lab image (e.g. `mindforge/lab-k8s:1.31`) without anyone re-running an images script that has no reason to know about it. A real registry (`scripts/push-lab-images.sh`, default a local `registry:2` container at `localhost:5000`) makes pulls just work the normal Kubernetes way — the backend prepends the registry (`LABS_IMAGE_REGISTRY`, `runtime_kubernetes.go`'s `qualifyImage`) only when constructing the Pod spec, so the bare name in content/config never changes. See "Bugs found and fixed" #13. |
@@ -76,7 +76,7 @@ Kubernetes has no `--cap-add` equivalent, so `KubernetesContainerService.Start`
 refuses to run any `nested-docker`-profile image (`LABS_IMAGE_PROFILES`, e.g.
 `mindforge/lab-docker-sysbox:27`) without a `RuntimeClass` configured (see
 "Bugs found and fixed" #11 below). This is the same `RuntimeClass`
-(`k8s/base/runtimeclass-sysbox.yaml`) production uses, not a local-only
+(`k8s/chart/mindforge/templates/runtimeclass-sysbox.yaml`) production uses, not a local-only
 manifest — see the note in that file for why
 `scheduling.nodeSelector`/`scheduling.tolerations` are on it. The script
 only labels this single node `mindforge.io/sysbox=true`; it deliberately does
@@ -157,6 +157,8 @@ kubectl rollout restart deployment/backend deployment/frontend deployment/labpro
 
 ## Bugs found and fixed along the way
 
+A history. File names are the ones of that time: `k8s/base/` has since become the Helm chart `k8s/chart/mindforge/templates/`, and the frontend moved from pnpm to Bun.
+
 None of these were local-only issues — they'd have broken the cloud deploy path (`scripts/build-push-k8s-images.sh` + `scripts/deploy-k8s.sh`) too, since it uses the same Dockerfiles and (now) the same `k8s/base/`. Fixed at the root rather than worked around.
 
 | # | File(s) | Bug | Fix |
@@ -180,8 +182,8 @@ None of these were local-only issues — they'd have broken the cloud deploy pat
 ## Known local-only limitations (not bugs — inherent to a single-node cluster with no public domain/DNS)
 
 - **Browser shows an untrusted-certificate warning.** The `selfSigned` ClusterIssuer can't produce a publicly-trusted cert — there's no domain to prove ownership of via ACME HTTP-01/DNS-01 locally. Click through it. Prod uses real Let's Encrypt via the same annotation.
-- **Piston (code execution) needs privileged Pods**, same as prod — `mindforge-labs` namespace already has the permissive Pod Security Admission labels for this (`k8s/base/namespace.yaml`). k3s allows privileged Pods by default, so this just works locally without extra config.
-- **No dedicated node pool for sysbox-runc Pods.** `k8s/base/runtimeclass-sysbox.yaml` tolerates a `mindforge.io/sysbox-only` taint so production can isolate untrusted nested-docker workloads onto their own node pool (defense in depth beyond sysbox's own isolation). A single-node cluster has nowhere to put that taint without also blocking postgres/redis/backend/everything-else from scheduling, so `scripts/setup-sysbox-local.sh` labels the node `mindforge.io/sysbox=true` but never taints it — nested-docker Pods share the one node with everything else locally. Not a gap to fix locally; provision a real multi-node cluster (or a separate tainted node pool) before treating this as validated for production isolation.
+- **Piston (code execution) needs privileged Pods**, same as prod — `mindforge-labs` namespace already has the permissive Pod Security Admission labels for this (`k8s/chart/mindforge/templates/namespaces.yaml`). k3s allows privileged Pods by default, so this just works locally without extra config.
+- **No dedicated node pool for sysbox-runc Pods.** `k8s/chart/mindforge/templates/runtimeclass-sysbox.yaml` tolerates a `mindforge.io/sysbox-only` taint so production can isolate untrusted nested-docker workloads onto their own node pool (defense in depth beyond sysbox's own isolation). A single-node cluster has nowhere to put that taint without also blocking postgres/redis/backend/everything-else from scheduling, so `scripts/setup-sysbox-local.sh` labels the node `mindforge.io/sysbox=true` but never taints it — nested-docker Pods share the one node with everything else locally. Not a gap to fix locally; provision a real multi-node cluster (or a separate tainted node pool) before treating this as validated for production isolation.
 
 ## Deploying to the ideapad
 
@@ -189,7 +191,7 @@ By hand, from a clean checkout on the box: `bash scripts/deploy-by-hand.sh`. Ste
 
 ## Hot-reload dev on a remote box (`make dev-k3s`)
 
-`scripts/dev-k3s.sh` port-forwards labproxy, piston and MinIO from k3s (object storage is the k3s MinIO on `127.0.0.1:19000`: in `backend/.env` set `MINIO_ENDPOINT` and `MINIO_PUBLIC_ENDPOINT` to `127.0.0.1:19000`, `MINIO_USE_SSL` and `MINIO_PUBLIC_USE_SSL` to `false`, and `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` to the `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` of the `mindforge-secrets` Secret; the backend creates the bucket on boot) and runs Air + `next dev`, all bound to `127.0.0.1` (`kubectl port-forward` also binds to localhost). Nothing is exposed to the LAN.
+`scripts/dev-k3s.sh` port-forwards labproxy, piston and object storage from k3s (service `minio`, which RustFS answers on the ideapad, on `127.0.0.1:19000`: in `backend/.env` set `MINIO_ENDPOINT` and `MINIO_PUBLIC_ENDPOINT` to `127.0.0.1:19000`, `MINIO_USE_SSL` and `MINIO_PUBLIC_USE_SSL` to `false`, and `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` to the `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` of the `mindforge-secrets` Secret; the backend creates the bucket on boot) and runs Air + `next dev`, all bound to `127.0.0.1` (`kubectl port-forward` also binds to localhost). Nothing is exposed to the LAN.
 
 Remote access from your own devices only:
 

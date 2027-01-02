@@ -220,7 +220,7 @@ notes lesson launches via its [[lab]] marker / right-rail hero.
 UploadAsset accepts a multipart/form-data upload ("file" field), stores it, and
 returns { url, storage_key }. Used by the course-creation wizard for direct uploads.
 
-## handler_ai.go
+## handler_ai.go (removed)
 
 
 ### `func writeOutlineError`

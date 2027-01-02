@@ -10,7 +10,7 @@ Update the entry when you change the code it describes.
 Three lenses on the same highlight-analytics data, consolidated under one
 sidebar entry (Highlights) with in-page tabs instead of three separate nav rows.
 
-## reason-action-button.tsx
+## ../shared/reason-action-button.tsx
 
 ### `action: (reason: string) => Promise<ActionResult>;`
 

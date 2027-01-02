@@ -4,6 +4,8 @@ _Audit date: 2026-10-08. Based on a read of the code (not docs): `backend/intern
 
 Follow-up verification pass (same day) covered the frontend lab UI, `labauthor`/`labbuild`, every image `entrypoint.sh`/`services.d`, and a test run — see §8.
 
+> A record of that date. `k8s/base/` is now the Helm chart `k8s/chart/mindforge/templates/`.
+
 ---
 
 ## 1. What runs in a container

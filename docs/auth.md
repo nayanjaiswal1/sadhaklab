@@ -25,7 +25,7 @@ All cookies: `httpOnly=true · SameSite=Lax · Secure=true (prod) · Path=/`
 | GitHub OAuth | `org_auth_config.allow_github` |
 | Microsoft OAuth | `org_auth_config.allow_microsoft` |
 | Magic link | **planned (not built)** — no endpoint exists; `org_auth_config.allow_magic_link` is an unused column |
-| OIDC / SAML (SSO) | **planned (not built)** — the columns exist, no login flow does; `require_sso` therefore cannot be satisfied by any session |
+| OIDC / SAML (SSO) | Per organization, after its email domain is verified: [sso.md](sso.md). `require_sso` can be turned on only after one successful SSO sign-in |
 | Passkey (WebAuthn) | Additive — always available once a password/OAuth account exists; enrolled from Settings → Security, never a standalone signup path |
 
 ---

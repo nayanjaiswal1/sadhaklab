@@ -17,19 +17,19 @@ knowledge is the same test as requireAccess on the notebook pages: org on and th
 
 Where /learning and /learning/revision land: the notebook with practice.use, else the Weekly recap with content.srs, else /unavailable. /learning/revision needs content.srs and appends `?open=revision` so ReopenModal opens the modal over that page (QA #794: it used to land on the notebook, which needs practice.use).
 
-## page.tsx
+## (hub)/page.tsx
 
 ### `export default async function LearningOverviewPage`
 
 Readiness, counts, per-concept mastery and what to practise next, all from /api/learning/questions/overview. Redirects to learningHome().
 
-## mistakes/page.tsx
+## (hub)/mistakes/page.tsx
 
 ### `const VIEWS`
 
 Weak spots, Improving and Mastered used to be three tabs; they are one tab with a view filter. /learning/improving and /learning/resolved redirect here (next.config).
 
-## jd/page.tsx
+## (hub)/jd/page.tsx
 
 ### `export default async function JDPrepPage`
 

@@ -6,7 +6,7 @@ Multi-tenant learning platform where organizations (colleges, bootcamps, compani
 
 Inspired by: LeetCode (coding problems + in-browser compiler) · KodeKloud (hands-on labs) · Udemy (course marketplace) · Notion (fork & modify).
 
-Stack: Go 1.26.4 + Chi v5 + pgx/v5 · Next.js 16.2.9 + React 19 + Tailwind v4 + shadcn/ui · PostgreSQL · Docker Compose.
+Stack (exact versions: `backend/go.mod`, `frontend/package.json`): Go + Chi v5 + pgx/v5 · Next.js 16 + React 19 + Tailwind v4 + shadcn/ui · PostgreSQL · Redis · Kubernetes (Helm) or Docker Compose.
 
 ---
 
@@ -92,26 +92,28 @@ Platform (MindForge)
 
 ## Features Backlog (Sourced from Competitive Research)
 
-### High Value — Not yet in MindForge
+Rows marked ✅ have shipped since the research.
+
+### High value
 
 | Feature | What it does | MindForge fit |
 |---|---|---|
 | AI-generated learning roadmaps | User describes a goal → GPT-4o generates a Phase → Milestone → Module learning path | Strong. MindForge has courses but no personalized AI-generated paths → planned as Phase 20 |
 | pgvector + RAG | Embeds course/wiki content into vectors for semantic search | Would supercharge course/wiki search — find "explain closures" across all content → planned as Phase 21 |
-| Async job queue | Background queue for AI calls, email, code execution | MindForge AI calls are sync — prevents request timeouts on heavy AI work → added to Phase 3 |
+| Async job queue | Background queue for AI calls, email, code execution | ✅ Built: `backend/internal/jobs` |
 | Per-IP rate limiting on AI endpoints | In-memory (dev) → Redis sliding window (prod) per IP | MindForge has no rate limiting on AI endpoints — needed before launch → added to Phase 3 |
 
-### From Teachyst (white-label course-selling LMS) — not yet scheduled
+### From Teachyst (white-label course-selling LMS)
 
 | Feature | What it does | MindForge fit |
 |---|---|---|
 | White-labeling + custom domains | Org hosts its course catalog under its own branded domain, no platform branding | Natural extension of the multi-org model — orgs already get their own tenant, but no white-label/custom-domain support exists yet |
-| SAML / OpenID Connect SSO **(planned, not built)** | Enterprise identity-provider login for org members | `auth.md` covers social OAuth + magic link only — SAML/OIDC is what a college or company's IT team actually asks for before rolling out org accounts |
+| SAML / OpenID Connect SSO | Enterprise identity-provider login for org members | ✅ Built: [sso.md](sso.md) |
 | DRM / video content protection | Encrypted video delivery that resists downloading of paid course video | Courses already support video lessons, no DRM — matters once paid video courses are common |
-| Purchase-power-parity pricing | Auto-adjusts a course's price by the buyer's country purchasing power | Payments (Phase 11) is Stripe/Razorpay checkout only, no regional pricing logic |
+| Purchase-power-parity pricing | Auto-adjusts a course's price by the buyer's country purchasing power | ✅ Built: [regional-pricing.md](regional-pricing.md) |
 | Built-in course SEO | Meta tags, sitemap entries, structured data per public course page | Public course pages exist (`getPublicCourses`) but have no SEO tooling beyond page `<title>`/description |
-| Zapier / webhook automation | Lets an org admin pipe platform events (new enrollment, certificate issued) into external tools | MindForge has no outbound webhook/automation layer — GitLab integration is the only external connector today |
-| Community / discussion space | Cross-course discussion forum or persistent community chat, distinct from per-course mentor chat | Wiki, batch chat, and mentor messaging exist, but there's no open community/discussion feature |
+| Zapier / webhook automation | Lets an org admin pipe platform events (new enrollment, certificate issued) into external tools | ✅ Webhooks built: [webhooks.md](webhooks.md). No Zapier app |
+| Community / discussion space | Cross-course discussion forum or persistent community chat, distinct from per-course mentor chat | Course discussions are built ([live-and-cohort-features.md](live-and-cohort-features.md)); there is no cross-course forum |
 
 ### Useful Patterns / Practices
 
@@ -132,4 +134,4 @@ Platform (MindForge)
 - **Leaderboards are scoped to the caller:** `org` and `feature` boards are always the caller's own org; `batch`, `group` and `course` boards require the id to belong to the caller's org (otherwise 403); the `global` board shows other users as anonymous "Learner" rows, unless that learner turned on "Show my name on the global leaderboard" (Settings → Privacy, off by default, `ui_prefs.leaderboard_name`), so it cannot be used as a cross-tenant directory.
 - **Admin user overview** (`GET /api/admin/rbac/users/{id}/overview`) returns only org-scoped enrollments and recent activity. The personal tabs (journal, mistakes, habits, paths) were removed because those tables have no `org_id` and an org admin could read a user's pre-existing private data.
 - **Public tests** (`/api/p/{code}`): attempts per candidate email are capped by the test's `max_attempts` (atomic under an advisory lock); the candidate token travels in the `X-Attempt-Token` header (the URL-path form is deprecated and logged), is valid until the time limit plus 24 h, and the server enforces the time limit (2 min grace); request bodies are size-capped; submit and result responses carry score, percentage and pass/fail only when the test has `show_results` on; candidate name/email/phone are nulled after `RETENTION_PUBLIC_CANDIDATES_DAYS`.
-- **Not built yet:** SAML/OIDC SSO, magic-link login, device/session list, the interview board's Yjs WebSocket relay, Google Calendar account sync, and the `/design` wiki embed are described in their docs as design only and are marked "planned (not built)" there.
+- **Not built yet:** magic-link login, the interview board's Yjs WebSocket relay, Google Calendar account sync, and the `/design` wiki embed are described in their docs as design only and are marked "planned (not built)" there.

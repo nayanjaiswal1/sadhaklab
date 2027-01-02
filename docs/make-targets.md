@@ -13,5 +13,6 @@ Full list in `Makefile` at the repo root.
 | `build-backend` / `build-frontend` / `docker-build` | Builds |
 | `code-index` | Regenerate `docs/index/` (code map: routes, pages, files, exports); CI fails when it is stale |
 | `logs` / `psql` / `redis-cli` | Dev helpers |
+| `flowmap-drift` | Check `docs/flow-map.md` against the code |
 | `prod-deploy` / `prod-update` / `prod-down` / `prod-logs` | Single-server prod |
 | `prod-backup` / `prod-backup-full` / `prod-restore` / `prod-restore-drill` / `prod-migrate` | Prod data ops ([docs/backup-dr.md](backup-dr.md)) |

@@ -1,5 +1,7 @@
 # frontend/components/learning/timeline
 
+> **Removed.** This code is no longer in the repo; the notes are history.
+
 Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
 Update the entry when you change the code it describes.
 

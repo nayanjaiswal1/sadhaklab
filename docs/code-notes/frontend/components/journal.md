@@ -142,7 +142,7 @@ Hide the box behind a small chat-launcher-style bubble; hovering the
 bubble previews the closed input via CSS (group-hover), clicking it pins
 the box back open — the hover preview alone wouldn't work on touch.
 
-## journal-topics-nav.tsx
+## journal-topics-nav.tsx (removed)
 
 ### `export function JournalTopicsNav({ entries, currentTitle }: { entries: JournalEntry[]; ...`
 
@@ -150,7 +150,7 @@ The topic tree in both shells: a sticky rail on desktop (shell of
 components/courses/course-sidebar-rail.tsx, fixed w-72) and a right-anchored
 drawer on mobile (components/courses/course-sidebar-drawer.tsx).
 
-## journal-topics-tree.tsx
+## journal-topics-tree.tsx (removed)
 
 ### `onNavigate?: () => void;`
 
@@ -163,7 +163,7 @@ Mirrors components/courses/course-sidebar.tsx's shape (collapsible
 sections, search, row-per-item) — no completion/progress here, since a
 journal entry has no "done" state to track.
 
-## journal-topics-view.tsx
+## journal-topics-view.tsx (removed)
 
 ### `export function JournalTopicsView({ entries }: { entries: JournalEntry[] }) {`
 

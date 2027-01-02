@@ -1,3 +1,5 @@
+# CPU per request, 25 December 2026
+
 Requests per endpoint: 100, one at a time. Host: 7.0.0-44-generic, 4 CPUs. Pods under 0.01 ms per request are left out.
 
 ## frontend /healthz

@@ -6,7 +6,7 @@ Project file structure, all environment variables, AI rules, payments, and secur
 
 ## Project Structure
 
-See [README.md](../README.md)'s "Project Structure" section for the current, authoritative file tree — 37 domain packages under `backend/internal/`, generated fixtures, k8s manifests, and scripts. (An older single-package layout — `internal/db/*.go`, `internal/executor/`, `internal/ws/` — used to be documented here; it no longer matches the codebase and has been removed rather than left to drift further.)
+See [README.md](../README.md#repository-layout) for the folders and [index/README.md](index/README.md) for every backend package and frontend area. (An older single-package layout — `internal/db/*.go`, `internal/executor/`, `internal/ws/` — used to be documented here; it no longer matches the codebase and has been removed rather than left to drift further.)
 
 **Next.js Proxy note:** `frontend/proxy.ts` (renamed from `middleware.ts` — Next.js 16 deprecated the `middleware` convention in favor of `proxy`) is UX-only — it redirects unauthenticated browsers to prevent a flash of protected content. It is NOT a security boundary. All role and permission enforcement happens in Go middleware (`internal/auth`, `internal/authz`).
 
@@ -14,7 +14,7 @@ See [README.md](../README.md)'s "Project Structure" section for the current, aut
 
 ## Environment Variables
 
-The full reference lives in [README.md](../README.md)'s "Environment Variables" section (database, Redis, JWT/session, OAuth, email, server, frontend) and [auth.md](auth.md)'s (auth-specific TTLs and secrets). Variables below are infra-specific and not covered there:
+The full reference is [ENV_VARS.md](../ENV_VARS.md); [auth.md](auth.md) has the auth-specific TTLs and secrets. Variables below are infra-specific and not covered there:
 
 ```env
 # LLM

@@ -59,6 +59,6 @@ Typical causes seen: dangling anonymous volumes from lab sandbox containers (63 
 
 - `mindforge`: `mindforge-db-backup.timer` runs `scripts/backup-db.sh` daily 02:30 (keeps the newest 7 in `~/mindforge-db-backups`). Every deploy script also runs it first. `mindforge-db-restore-drill.timer` runs `scripts/restore-drill-k8s.sh` Sundays 03:30 against the newest dump.
 - `fms`: CronJob `postgres-backup` (daily 03:00, PVC `postgres-backups`, keeps 7).
-- MinIO data has no scheduled backup yet.
+- Object storage: in the daily off-site copy ([backup-dr.md](../backup-dr.md), "Off-site copy").
 - Restore dry-run, fms: restore the newest `/backup/fms-*.dump` into a throwaway database (`CREATE DATABASE restore_dryrun`, `pg_restore --no-owner --exit-on-error`), compare table counts, drop it.
 - Restore dry-run, mindforge: `BACKUP_DIR=<tmp> bash scripts/backup-db.sh`, `gunzip -c <file> | psql` into a scratch `postgres:16-alpine` container, compare `information_schema.tables` counts. Errors `role "labproxy" does not exist` are expected (grants to a cluster role).

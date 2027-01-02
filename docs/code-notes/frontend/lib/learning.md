@@ -73,7 +73,7 @@ The sidebar tree: concepts matching `query`, grouped by subject (A-Z) or by stat
 
 The backend sends a missing date as null or Go's zero time ("0001-01-01..."); neither is a due date.
 
-## timeline.ts
+## timeline.ts (removed)
 
 ### `export const EVENT_STATUSES = ["scheduled", "done", "passed", "rejected", "offer"] as c...`
 

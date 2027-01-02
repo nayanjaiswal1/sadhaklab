@@ -624,7 +624,7 @@ student hasn't started yet) plus the full scene for whichever attempt
 should be shown first: the one named by `attemptId` if given and valid,
 otherwise the most recently updated one.
 
-## diary-calendar.ts
+## diary-calendar.ts (removed)
 
 ### `const MAX_DAYS_IN_MONTH = 31;`
 
@@ -1623,7 +1623,7 @@ its kind's manage permission. The backend enforces this, so a caller
 lacking access simply gets a 403, which apiGet turns into a redirect to
 /unavailable?reason=permission ("Not available for your account").
 
-## timeline.ts
+## timeline.ts (removed)
 
 ### `export interface TimelineEvent {`
 
