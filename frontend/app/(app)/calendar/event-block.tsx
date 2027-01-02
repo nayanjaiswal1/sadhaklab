@@ -50,7 +50,7 @@ export function EventBlock({
   resizeHandlers,
   onToggleComplete,
 }: EventBlockProps) {
-  const { intlLocale } = useI18n();
+  const { intlLocale, t, text } = useI18n();
   const meta = layerMetaFor(layer);
   const start = new Date(event.starts_at);
   const end = event.ends_at ? new Date(event.ends_at) : null;
@@ -58,7 +58,7 @@ export function EventBlock({
   const completed = Boolean(event.completed_at);
   const dimmed = cancelled || completed ? "opacity-60 line-through" : "";
   const priorityMeta = event.priority ? CALENDAR_PRIORITY_OPTIONS.find((p) => p.value === event.priority) : undefined;
-  const timeLabel = event.all_day ? "All day" : formatTimeLabel(start, intlLocale);
+  const timeLabel = event.all_day ? t("All day") : formatTimeLabel(start, intlLocale);
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     onClick();
@@ -70,7 +70,7 @@ export function EventBlock({
         {onToggleComplete ? (
           <label className="touch-target shrink-0 cursor-pointer" htmlFor={`done-${event.id}`}>
             <Checkbox
-              aria-label={completed ? `Mark "${event.title}" not done` : `Mark "${event.title}" done`}
+              aria-label={completed ? t("Mark “{title}” not done", { title: event.title }) : t("Mark “{title}” done", { title: event.title })}
               checked={completed}
               className="h-5 w-5"
               id={`done-${event.id}`}
@@ -94,11 +94,11 @@ export function EventBlock({
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-medium text-foreground">{event.title}</span>
-            <span className="truncate text-xs text-muted-foreground">{meta.label}</span>
+            <span className="truncate text-xs text-muted-foreground">{text(meta.label)}</span>
           </span>
           {priorityMeta && (
-            <span className={cn("h-2 w-2 shrink-0 rounded-full", priorityMeta.swatchClassName)} title={`Priority: ${priorityMeta.label}`}>
-              <span className="sr-only">Priority: {priorityMeta.label}</span>
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", priorityMeta.swatchClassName)} title={t("Priority: {level}", { level: text(priorityMeta.label) })}>
+              <span className="sr-only">{t("Priority: {level}", { level: text(priorityMeta.label) })}</span>
             </span>
           )}
         </Button>

@@ -138,7 +138,7 @@ interface CalendarGridProps {
 }
 
 export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, initialError, initialView }: CalendarGridProps) {
-  const { intlLocale, timeZone } = useI18n();
+  const { intlLocale, t, text, timeZone } = useI18n();
   const firstDay = firstWeekday(intlLocale);
   const [view, setView] = useQueryState("view", parseAsStringEnum<CalendarView>(VIEW_VALUES).withDefault(initialView));
   const [dateParam, setDateParam] = useQueryState("date", parseAsString.withDefault(initialAnchor));
@@ -171,7 +171,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     const result = await listEventsAction(toIso(from), toIso(to));
     if (!result.ok) {
       dispatch({ type: "setEvents", events: [], error: result.error });
-      toast.error(result.error ?? "Could not load events.");
+      toast.error(text(result.error ?? "Could not load events."));
       return;
     }
     dispatch({ type: "setEvents", events: result.data ?? [] });
@@ -235,14 +235,14 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     });
     dispatch({ type: "clearInteraction" });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not create event.");
+      toast.error(text(result.error ?? "Could not create event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
     const eventId = result.data.id;
     const invites = await Promise.all((guests ?? []).map((email) => inviteAction(eventId, email, "viewer")));
     const failed = (guests ?? []).filter((_, i) => !invites[i].ok);
-    if (failed.length > 0) toast.error(`Couldn't invite ${failed.join(", ")}. Open the event to try again.`);
+    if (failed.length > 0) toast.error(t("Couldn't invite {emails}. Open the event to try again.", { emails: failed.join(", ") }));
   }
 
   async function handleEventDropOnDay(eventId: string, day: Date) {
@@ -256,7 +256,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     const newEnd = new Date(newStart.getTime() + durationMs);
     const result = await updateEventAction(eventId, { starts_at: toIso(newStart), ends_at: toIso(newEnd) });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not move event.");
+      toast.error(text(result.error ?? "Could not move event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -269,7 +269,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     const newEnd = new Date(newStart.getTime() + durationMs);
     const result = await updateEventAction(eventId, { starts_at: toIso(newStart), ends_at: toIso(newEnd) });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not move event.");
+      toast.error(text(result.error ?? "Could not move event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -278,7 +278,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
   async function handleToggleComplete(eventId: string, completed: boolean) {
     const result = await setEventCompletedAction(eventId, completed);
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not update task.");
+      toast.error(text(result.error ?? "Could not update task."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -288,7 +288,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     dispatch({ type: "clearInteraction" });
     const result = await updateEventAction(eventId, { ends_at: toIso(newEnd) });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not resize event.");
+      toast.error(text(result.error ?? "Could not resize event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -318,7 +318,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     if (!result.ok || !result.data) {
       tab?.close();
       if (result.status === 409) setConfirmNewFeed(true);
-      else toast.error(result.error ?? "Could not create a feed link.");
+      else toast.error(text(result.error ?? "Could not create a feed link."));
       return;
     }
     if (tab) tab.location.href = result.data;
@@ -346,7 +346,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     <div className="flex flex-col gap-4">
       <CalendarToolbar
         activeLayers={activeLayers}
-        rangeLabel={formatRangeLabel(view, anchor, intlLocale, firstDay)}
+        rangeLabel={formatRangeLabel(view, anchor, intlLocale, firstDay, t)}
         tasksOnly={tasksOnly}
         view={view}
         onExportIcs={() => void handleExportIcs()}
@@ -408,11 +408,11 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
       )}
 
       <ConfirmDialog
-        cancelLabel="Keep the old link"
-        confirmLabel="Make a new link"
-        description="You already have a calendar link. A new one downloads your calendar again, and any app using the old link stops updating."
+        cancelLabel={t("Keep the old link")}
+        confirmLabel={t("Make a new link")}
+        description={t("You already have a calendar link. A new one downloads your calendar again, and any app using the old link stops updating.")}
         open={confirmNewFeed}
-        title="Replace your calendar link?"
+        title={t("Replace your calendar link?")}
         onConfirm={() => void handleExportIcs(true)}
         onOpenChange={setConfirmNewFeed}
       />
