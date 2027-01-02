@@ -1,6 +1,6 @@
 import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation"
+import { redirect } from "next/navigation"
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { getMyPermissions, permissionDenied } from "@/lib/server/permissions"
 import { apiGet } from "@/lib/server/api"
