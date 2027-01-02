@@ -16,7 +16,9 @@ test.describe('O5 people directory', () => {
   });
 
   test('names sort the same whatever their case', issue(794), async ({ page }) => {
-    const names = (await page.getByRole('main').getByRole('row').getByRole('link').allTextContents()).map((n) => n.trim()).filter(Boolean);
+    const links = page.getByRole('main').getByRole('row').getByRole('link');
+    await expect(links.first()).toBeVisible();
+    const names = (await links.allTextContents()).map((n) => n.trim()).filter(Boolean);
     expect(names.length).toBeGreaterThan(1);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
   });
@@ -162,7 +164,9 @@ test.describe('O12 lists and tools', () => {
 
   test('the lab usage breadcrumb leads somewhere', issue(794), async ({ app, page }) => {
     await page.goto('/admin/labs/usage');
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Labs' }).click();
-    await expect(app.notFound).toBeHidden();
+    const crumbs = page.locator('nav[aria-label="Breadcrumb"] a');
+    await expect(crumbs).not.toHaveCount(0);
+    const hrefs = await crumbs.evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+    for (const href of new Set(hrefs)) await app.expectPageAt(href);
   });
 });

@@ -31,6 +31,12 @@ when the emitting handler set one.
 Seconds from a failed response's Retry-After header (429 windows), when
 the backend sent one — lets callers show an exact countdown.
 
+### `const READ_TIMEOUT_MS = 30_000;`
+
+A page read that never answers would keep the whole refresh after a save pending (BUG-29). After 30 seconds the read
+fails as `BackendUnavailableError`, so the page shows its error state instead. Writes have no limit: they may have
+happened already, and some wait for an AI answer.
+
 ### `export async function clientIpHeaders(): Promise<Record<string, string>> {`
 
 Forwards the browser's IP to the Go API.

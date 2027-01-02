@@ -2,7 +2,7 @@ import type { TestDetails } from '@playwright/test';
 
 const ISSUES_URL = 'https://github.com/nayanjaiswal1/lms/issues';
 
-export const OPEN_ISSUES: ReadonlySet<number> = new Set([561, 562, 563, 564, 594, 661]);
+export const OPEN_ISSUES: ReadonlySet<number> = new Set([594]);
 
 export function issue(...numbers: number[]): TestDetails {
   return {

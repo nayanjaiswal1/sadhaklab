@@ -118,3 +118,10 @@ Active value; null/undefined while none is chosen or it is not known yet.
 ### `itemWidth?: string`
 
 Equal width for every item so the sliding pill (translateX(i * 100%)) lines up with the active one.
+
+## notification-channel-matrix.tsx
+
+### `<div className="table-responsive relative">`
+
+Before hydration each switch renders a hidden checkbox with `position: absolute`. Without a positioned wrapper it escapes
+the scroll container and widens the page on a phone for a moment.

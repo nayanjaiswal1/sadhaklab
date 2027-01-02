@@ -28,8 +28,9 @@ test.describe('L1 email recap dialog', () => {
 test.describe('L2 finding your way around', () => {
   test('the header navigation lists the learner areas', issue(569), async ({ app, page }) => {
     await page.goto('/dashboard');
-    for (const area of [/courses/i, /dashboard/i]) {
-      await expect(app.mainNav.getByRole('link', { name: area })).toBeVisible();
+    const menu = await app.openMenu();
+    for (const area of ['Courses', 'Paths', 'My learning']) {
+      await expect(menu.getByRole('menuitem', { name: area, exact: true })).toBeVisible();
     }
   });
 

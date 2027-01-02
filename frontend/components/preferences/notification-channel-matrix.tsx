@@ -15,7 +15,7 @@ export function NotificationChannelMatrix({ notifications, showPush, onToggle }:
   const channels = NOTIFICATION_CHANNEL_OPTIONS.filter((c) => showPush || c.value !== "push")
 
   return (
-    <div className="table-responsive">
+    <div className="table-responsive relative">
       <table className="w-full text-sm">
         <caption className="sr-only">{t("Which notifications reach you by each channel")}</caption>
         <thead>

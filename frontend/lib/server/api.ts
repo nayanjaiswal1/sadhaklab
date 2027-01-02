@@ -66,6 +66,8 @@ export class BackendUnavailableError extends Error {
   }
 }
 
+const READ_TIMEOUT_MS = 30_000;
+
 const UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
 
 export function nullIfMissing(err: unknown): null {
@@ -78,7 +80,7 @@ async function fetchData<T>(method: "GET" | "POST", path: string, payload?: unkn
   const headers = await authHeaders();
   const init: RequestInit =
     method === "GET"
-      ? { method, headers, cache: "no-store" }
+      ? { method, headers, cache: "no-store", signal: AbortSignal.timeout(READ_TIMEOUT_MS) }
       : { method, headers, body: jsonBody(payload), cache: "no-store" };
   const res = await fetch(`${baseURL()}${path}`, init).catch((err: unknown) => {
     throw new BackendUnavailableError(`${method} ${path}: ${err instanceof Error ? err.message : "network error"}`);
