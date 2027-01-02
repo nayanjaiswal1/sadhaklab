@@ -15,7 +15,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/nayanjaiswal1/kit v0.5.4
 	github.com/prometheus/client_golang v1.25.0
-	github.com/razorpay/razorpay-go v1.4.2
+	github.com/razorpay/razorpay-go v1.5.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/stretchr/testify v1.12.1
