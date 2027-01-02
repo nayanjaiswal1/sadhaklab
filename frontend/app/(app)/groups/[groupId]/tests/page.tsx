@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { ClipboardList, Plus } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -13,6 +13,7 @@ interface Props {
 }
 
 export default async function OfflineTestsPage({ params }: Props) {
+  const { formatDate } = await getI18n();
   const { groupId: id } = await params;
   const [tests, orgType] = await Promise.all([
     listOfflineTests(id).catch(() => []),

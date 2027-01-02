@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,6 +18,7 @@ interface DashboardSectionHeaderProps {
 }
 
 export function DashboardSectionHeader({ title, size = "section", link, id }: DashboardSectionHeaderProps) {
+  const { text } = useI18n();
   const links = link ? [link].flat() : [];
   return (
     <div className={cn("flex-between gap-4", size === "section" && "mb-4")}>
@@ -23,7 +27,7 @@ export function DashboardSectionHeader({ title, size = "section", link, id }: Da
         <div className="flex items-center gap-4">
           {links.map((l) => (
             <Link className="flex items-center gap-1 text-sm text-primary hover:underline" href={l.href} key={l.href}>
-              {l.label} <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+              {text(l.label)} <ArrowRight aria-hidden className="h-3.5 w-3.5" />
             </Link>
           ))}
         </div>

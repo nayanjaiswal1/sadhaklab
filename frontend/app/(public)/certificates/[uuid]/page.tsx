@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
@@ -23,6 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function CertificateVerifyPage({ params }: PageProps) {
+  const { formatDate } = await getI18n();
   const { uuid } = await params;
   let cert;
   try {
@@ -51,14 +53,14 @@ export default async function CertificateVerifyPage({ params }: PageProps) {
         <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm text-muted-foreground">
           <p className="flex items-center justify-center gap-2">
             <CalendarCheck2 aria-hidden className="h-4 w-4" />
-            Issued {new Date(cert.issued_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
+            Issued {formatDate(cert.issued_at, { year: "numeric", month: "long", day: "numeric" })}
           </p>
           {cert.status === "revoked" ? (
             <p className="flex items-center justify-center gap-2 text-destructive">
               <ShieldAlert aria-hidden className="h-4 w-4" />
               Revoked
               {cert.revoked_at
-                ? ` on ${new Date(cert.revoked_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}`
+                ? ` on ${formatDate(cert.revoked_at, { year: "numeric", month: "long", day: "numeric" })}`
                 : ""}{" "}
               (no longer valid)
             </p>

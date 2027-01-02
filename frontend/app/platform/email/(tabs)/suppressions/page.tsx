@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
@@ -7,10 +8,14 @@ import { requirePlatformStaff } from "@/lib/server/auth";
 import { SuppressionForm } from "../../suppression-form";
 import { SuppressionsTable } from "../../suppressions-table";
 
-export const metadata: Metadata = { title: "Email suppressions · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Email suppressions · Platform") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PlatformEmailSuppressionsPage({ searchParams }: { searchParams: Promise<{ search?: string }> }) {
+  const { t } = await getI18n();
   await requirePlatformStaff();
   const sp = await searchParams;
   const params = new URLSearchParams();
@@ -23,13 +28,12 @@ export default async function PlatformEmailSuppressionsPage({ searchParams }: { 
     <>
       <SuppressionForm />
       <p className="mt-3 text-sm text-muted-foreground">
-        Suppressed addresses are never mailed. Hard bounces and spam complaints are added automatically from the provider; removing one
-        sends to that address again.
+        {t("Suppressed addresses are never mailed. Hard bounces and spam complaints are added automatically from the provider; removing one sends to that address again.")}
       </p>
       <section className="mt-6">
         {page.items.length === 0 ? (
           <div className="empty-state">
-            <p className="text-muted-foreground">No suppressed addresses match.</p>
+            <p className="text-muted-foreground">{t("No suppressed addresses match.")}</p>
           </div>
         ) : (
           <SuppressionsTable page={page} query={query} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso } from "@/lib/i18n/zoned";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,10 +25,6 @@ import { scheduleDesignReviewAction } from "@/lib/workspace/phase3-actions";
 import type { Member } from "@/lib/workspace/types";
 import { FormDateField } from "@/components/shared/date-input";
 
-function localInputToIso(value: string): string {
-  return new Date(value).toISOString();
-}
-
 const Schema = z.object({
   title: z.string().min(3, "Give the review a title."),
   starts_at: z.string().min(1, "Pick a start time."),
@@ -42,6 +40,7 @@ interface ScheduleDesignReviewDialogProps {
 }
 
 export function ScheduleDesignReviewDialog({ workspaceId, itemId, itemTitle, members, reviewerIds }: ScheduleDesignReviewDialogProps) {
+  const { timeZone } = useI18n();
   const [open, setOpen] = useState(false);
   const [attendeeIds, setAttendeeIds] = useState<string[]>(reviewerIds);
   const form = useForm<FormData>({
@@ -57,7 +56,7 @@ export function ScheduleDesignReviewDialog({ workspaceId, itemId, itemTitle, mem
     const result = await scheduleDesignReviewAction(workspaceId, itemId, {
       kind: "design_review",
       title: data.title,
-      starts_at: localInputToIso(data.starts_at),
+      starts_at: inputToIso(data.starts_at, timeZone),
       attendee_ids: attendeeIds,
     });
     if (result.error) {

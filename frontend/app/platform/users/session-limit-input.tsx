@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useRef, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -14,6 +15,7 @@ interface SessionLimitInputProps {
 }
 
 export function SessionLimitInput({ userId, userName, override }: SessionLimitInputProps) {
+  const { t, text } = useI18n();
   const [isPending, startTransition] = useTransition();
   const saved = useRef(override);
 
@@ -24,7 +26,7 @@ export function SessionLimitInput({ userId, userName, override }: SessionLimitIn
     };
     if (next === undefined || input.validity.badInput) {
       reset();
-      toast.error(`Enter a whole number from ${SESSION_LIMIT_MIN} to ${SESSION_LIMIT_MAX}, or leave it blank.`);
+      toast.error(t("Enter a whole number from {SESSIONLIMITMIN} to {SESSIONLIMITMAX}, or leave it blank.", { SESSIONLIMITMIN: SESSION_LIMIT_MIN, SESSIONLIMITMAX: SESSION_LIMIT_MAX }));
       return;
     }
     if (next === saved.current) return;
@@ -32,25 +34,25 @@ export function SessionLimitInput({ userId, userName, override }: SessionLimitIn
       const result = await setUserSessionLimitAction(userId, next);
       if (result.error) {
         reset();
-        toast.error(result.error);
+        toast.error(text(result.error));
         return;
       }
       saved.current = next;
-      toast.success("Device limit updated. It applies from their next sign-in.");
+      toast.success(t("Device limit updated. It applies from their next sign-in."));
     });
   }
 
   return (
     <Input
-      aria-label={`Device limit for ${userName}`}
+      aria-label={t("Device limit for {userName}", { userName })}
       className="w-28"
       defaultValue={override ?? ""}
       inputMode="numeric"
       max={SESSION_LIMIT_MAX}
       min={SESSION_LIMIT_MIN}
       onBlur={(e) => save(e.currentTarget)}
-      placeholder="Default"
-      title="Leave blank to use the plan's device limit"
+      placeholder={t("Default")}
+      title={t("Leave blank to use the plan's device limit")}
       readOnly={isPending}
       type="number"
     />

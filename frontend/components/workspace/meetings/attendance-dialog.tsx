@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,12 +18,6 @@ import { recordAttendanceAction } from "@/lib/workspace/phase3-actions";
 import type { Meeting, Member } from "@/lib/workspace/types";
 import { DateInput } from "@/components/shared/date-input";
 
-function isoToLocalInput(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 interface AttendanceDialogProps {
   workspaceId: string;
   meeting: Meeting;
@@ -31,8 +27,9 @@ interface AttendanceDialogProps {
 }
 
 export function AttendanceDialog({ workspaceId, meeting, members, open, onOpenChange }: AttendanceDialogProps) {
+  const { timeZone } = useI18n();
   const activeMembers = members.filter((m) => m.status === "active");
-  const [occurrenceAt, setOccurrenceAt] = useState(() => isoToLocalInput(meeting.starts_at));
+  const [occurrenceAt, setOccurrenceAt] = useState(() => isoToInput(meeting.starts_at, timeZone));
   const [attended, setAttended] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState(false);
 
@@ -52,7 +49,7 @@ export function AttendanceDialog({ workspaceId, meeting, members, open, onOpenCh
     }
     setPending(true);
     const result = await recordAttendanceAction(workspaceId, meeting.calendar_event_id, {
-      occurrence_at: new Date(occurrenceAt).toISOString(),
+      occurrence_at: inputToIso(occurrenceAt, timeZone),
       attendance: activeMembers.map((m) => ({ user_id: m.user_id, attended: attended.has(m.user_id) })),
     });
     setPending(false);

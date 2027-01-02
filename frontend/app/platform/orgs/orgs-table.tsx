@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
@@ -8,7 +9,6 @@ import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import { orgStatusLabel, orgStatusVariant, type PlatformOrgSummary } from "@/lib/platform-orgs";
 import ROUTES from "@/lib/routes";
-import { formatDate } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import { loadMorePlatformOrgsAction } from "./actions";
 
@@ -18,6 +18,7 @@ interface OrgsTableProps {
 }
 
 export function OrgsTable({ page, query }: OrgsTableProps) {
+  const { t, text, formatDate } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
     loadMorePlatformOrgsAction(query, cursor),
   );
@@ -28,11 +29,11 @@ export function OrgsTable({ page, query }: OrgsTableProps) {
         <table className="w-full text-sm">
           <thead>
             <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-              <th className="pb-2 pe-6 font-medium">Organization</th>
-              <th className="pb-2 pe-6 font-medium">Plan</th>
-              <th className="pb-2 pe-6 text-end font-medium">Members</th>
-              <th className="pb-2 pe-6 font-medium">Created</th>
-              <th className="pb-2 font-medium">Status</th>
+              <th className="pb-2 pe-6 font-medium">{t("Organization")}</th>
+              <th className="pb-2 pe-6 font-medium">{t("Plan")}</th>
+              <th className="pb-2 pe-6 text-end font-medium">{t("Members")}</th>
+              <th className="pb-2 pe-6 font-medium">{t("Created")}</th>
+              <th className="pb-2 font-medium">{t("Status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -48,9 +49,9 @@ export function OrgsTable({ page, query }: OrgsTableProps) {
                 <td className="py-3 pe-6 text-end tabular-nums">{org.member_count}</td>
                 <td className="py-3 pe-6 text-muted-foreground">{formatDate(org.created_at)}</td>
                 <td className="py-3">
-                  <Badge variant={orgStatusVariant(org.status)}>{orgStatusLabel(org.status)}</Badge>
+                  <Badge variant={orgStatusVariant(org.status)}>{text(orgStatusLabel(org.status))}</Badge>
                   {org.delete_after && (
-                    <span className="ms-2 text-xs text-muted-foreground">until {formatDate(org.delete_after)}</span>
+                    <span className="ms-2 text-xs text-muted-foreground">{t("until {deleteAfter}", { deleteAfter: formatDate(org.delete_after) })}</span>
                   )}
                 </td>
               </tr>

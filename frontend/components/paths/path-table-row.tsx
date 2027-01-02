@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { useOptimistic, useState, useTransition } from "react";
@@ -61,6 +62,7 @@ export function PathTableRow({
   hideCategory,
   onSelect,
 }: PathTableRowProps) {
+  const { intlLocale } = useI18n();
   const [isPending, startTransition] = useTransition();
   const queue = useProgressQueue();
   const [editing, setEditing] = useState(false);
@@ -184,7 +186,7 @@ export function PathTableRow({
         {(typeof item.day_offset === "number" || item.cue_text) && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {typeof item.day_offset === "number" && <Badge variant="outline">Day {item.day_offset + 1}</Badge>}
-            {item.due_on && !isDone(item.status) && today && <span>{dueLabel(item.due_on, today)}</span>}
+            {item.due_on && !isDone(item.status) && today && <span>{dueLabel(item.due_on, today, intlLocale)}</span>}
             {item.cue_text && <span className="min-w-0 break-words">{item.cue_text}</span>}
           </div>
         )}

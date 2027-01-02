@@ -23,6 +23,7 @@ export interface PlatformOverview {
   };
   ops: {
     failed_jobs_24h: number;
+    failed_webhooks: number;
     last_backup_at: string | null;
     last_restore_drill_at: string | null;
     backup_stale: boolean;

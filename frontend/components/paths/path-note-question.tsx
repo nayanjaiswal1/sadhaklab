@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Check, CalendarCheck, ExternalLink, Folder, RotateCcw, Star, Circle } from "lucide-react";
 import { DifficultyBadge } from "@/components/paths/difficulty-badge";
 import { useRevisionSchedule } from "@/components/paths/revision-schedule-context";
@@ -19,6 +20,7 @@ const STATE_LABEL: Record<CheckState, string> = { todo: "Not solved", done: "Sol
 const CHIP = "inline-flex items-center gap-1.5 text-xs text-muted-foreground";
 
 export function PathNoteQuestion({ item }: { item: PathItem }) {
+  const { intlLocale } = useI18n();
   const { intervals } = useRevisionSchedule();
   const today = useToday();
   const state = checkState(item, intervals, today);
@@ -60,7 +62,7 @@ export function PathNoteQuestion({ item }: { item: PathItem }) {
         {item.solved_at && !isOpen(item.status) && (
           <span className={CHIP}>
             <CalendarCheck aria-hidden className="h-3.5 w-3.5" />
-            Solved {formatRevisionDate(new Date(item.solved_at))}
+            Solved {formatRevisionDate(new Date(item.solved_at), intlLocale)}
           </span>
         )}
         {showRevision && (

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { OrgSettingsNav } from "./org-nav";
@@ -14,6 +15,7 @@ export default async function OrgSettingsLayout({
 }: {
   children: ReactNode;
 }) {
+  const { t } = await getI18n();
   const orgId = await getCurrentOrgId();
   if (!orgId) redirect(ROUTES.ORG_SELECT);
 
@@ -24,7 +26,7 @@ export default async function OrgSettingsLayout({
     <div className="page-container min-h-dvh">
       <div className="pb-6 lg:pb-10">
         <h1 className="page-title mb-6">
-          Organization settings
+          {t("Organization settings")}
         </h1>
 
         <UsageBanner usage={usage} />

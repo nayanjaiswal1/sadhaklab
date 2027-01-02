@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -13,20 +14,21 @@ const TABS = [
 ];
 
 export function ChangeRequestTabs() {
+  const { t, text } = useI18n();
   const pathname = usePathname();
   const active = pathname.startsWith(ROUTES.PLATFORM_CHANGE_REQUESTS_HISTORY) ? 1 : 0;
   return (
-    <nav aria-label="Change request views" className="segmented mt-6">
+    <nav aria-label={t("Change request views")} className="segmented mt-6">
       <span aria-hidden className="segmented-pill" style={{ "--i": active, ...TAB_WIDTH } as React.CSSProperties} />
-      {TABS.map((t, i) => (
+      {TABS.map((tab, i) => (
         <Link
           aria-current={i === active ? "page" : undefined}
           className="segmented-item text-sm font-medium"
-          href={t.href}
-          key={t.href}
+          href={tab.href}
+          key={tab.href}
           style={TAB_WIDTH}
         >
-          {t.label}
+          {text(tab.label)}
         </Link>
       ))}
     </nav>

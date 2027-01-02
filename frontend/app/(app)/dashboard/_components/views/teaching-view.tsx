@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { Video } from "lucide-react";
 
@@ -8,9 +9,7 @@ import { MeetingLinkStatus } from "@/components/sessions/meeting-link-status";
 import { SessionOutcomeControl } from "@/components/sessions/session-outcome-control";
 import { getGradingQueue } from "@/lib/assessments/server";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
-import { formatLastActive } from "@/lib/mentoring/format";
 import ROUTES from "@/lib/routes";
-import { viewerTimeZone } from "@/lib/server/auth";
 import { getOrgCourseSummaries } from "@/lib/server/course-analytics";
 import { formatSessionRange } from "@/lib/sessions/format";
 import { AgeChip } from "../age-chip";
@@ -31,19 +30,19 @@ const CHECK_IN_ROWS = 5;
 const STUCK_ROWS = 3;
 
 export async function TeachingView({ perms, userId }: { perms: readonly string[]; userId: string }) {
+  const { formatRelative, formatDate, formatTime } = await getI18n();
   const mentors = perms.includes(PERMISSIONS.MENTORING.MANAGE_BATCHES);
   const canAnalytics = perms.includes(PERMISSIONS.COURSES.CREATE) && perms.includes(PERMISSIONS.COURSES.VIEW_ANALYTICS);
   const canResults = perms.includes(PERMISSIONS.ASSESSMENTS.VIEW_RESULTS);
   const canTickets = mentors && perms.includes(PERMISSIONS.MENTORING.VIEW_TICKETS);
   const failed: string[] = [];
-  const [sessions, tickets, grading, pulse, groups, summaries, timeZone] = await Promise.all([
+  const [sessions, tickets, grading, pulse, groups, summaries] = await Promise.all([
     loadMentorSessions(userId),
     loadMentorTickets(userId, canTickets),
     canResults ? getGradingQueue(GRADING_ROWS).catch(() => (failed.push("the grading queue"), null)) : null,
     loadGroupPulse(mentors, mentors && canResults),
     mentors ? loadMentorGroups(true) : [],
     canAnalytics ? getOrgCourseSummaries(COURSE_ROWS, true).catch(() => (failed.push("your courses"), null)) : null,
-    viewerTimeZone(),
   ]);
 
   const names = new Map(pulse.flatMap(({ analytics }) => analytics.roster.map((m) => [m.user_id, m.name] as const)));
@@ -72,7 +71,7 @@ export async function TeachingView({ perms, userId }: { perms: readonly string[]
     ...(sessions?.needsOutcome ?? []).map((s) => ({
       key: s.id,
       title: `How did “${s.title}” go?`,
-      detail: formatSessionRange(s.starts_at, s.ends_at, "medium", timeZone),
+      detail: formatSessionRange(s.starts_at, s.ends_at, { formatDate, formatTime }),
       action: <SessionOutcomeControl sessionId={s.id} startsAt={s.starts_at} status={s.status} />,
     })),
     ...(grading?.items ?? []).map((i) => ({
@@ -104,7 +103,7 @@ export async function TeachingView({ perms, userId }: { perms: readonly string[]
           <div className="min-w-0">
             <Link className="block truncate font-medium hover:underline" href={ROUTES.session(next.id)}>{next.title}</Link>
             <p className="truncate text-sm text-muted-foreground">
-              Next session · {next.student_name ?? next.group_name ?? "Student"} · {formatSessionRange(next.starts_at, next.ends_at, "medium", timeZone)}
+              Next session · {next.student_name ?? next.group_name ?? "Student"} · {formatSessionRange(next.starts_at, next.ends_at, { formatDate, formatTime })}
             </p>
             <MeetingLinkStatus canRetry session={next} />
           </div>
@@ -166,7 +165,7 @@ export async function TeachingView({ perms, userId }: { perms: readonly string[]
               items={checkIn.slice(0, CHECK_IN_ROWS).map((s) => ({
                 key: s.user_id,
                 title: s.name,
-                detail: `${s.last_active_at ? `Last active ${formatLastActive(s.last_active_at)}` : "Never active"} · ${s.group_name}`,
+                detail: `${s.last_active_at ? `Last active ${formatRelative(s.last_active_at)}` : "Never active"} · ${s.group_name}`,
                 href: `${ROUTES.groupTab(s.group_id, "progress")}?${new URLSearchParams({ q: s.email })}`,
               }))}
             />

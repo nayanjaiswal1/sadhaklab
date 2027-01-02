@@ -1,7 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatDateTime } from "@/lib/tickets/format";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -38,6 +38,7 @@ interface ContentReportsTableProps {
 }
 
 export function ContentReportsTable({ reports }: ContentReportsTableProps) {
+  const { formatDateTime } = useI18n();
   const [active, setActive] = useState<ContentReport | null>(null);
   const [draft, setDraft] = useState<{ status: string; note: string; pending: boolean }>({
     status: "",

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -43,6 +44,7 @@ interface AccessSettingsPanelProps {
 }
 
 export function AccessSettingsPanel({ initial }: AccessSettingsPanelProps) {
+  const { t, text } = useI18n();
   const [settings, setSettings] = useState<AccessSettings>(initial);
   const [saver] = useState(() => createSaver(initial, setSettings));
 
@@ -55,14 +57,14 @@ export function AccessSettingsPanel({ initial }: AccessSettingsPanelProps) {
     <div className="card-base space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="font-medium text-foreground">Sign-ups</p>
+          <p className="font-medium text-foreground">{t("Sign-ups")}</p>
           <p className="text-sm text-muted-foreground">
             {settings.mode === "closed"
-              ? "Invite only: visitors request access and you approve them. Invited and allowlisted emails can still register."
-              : "Open: anyone can create an account right away."}
+              ? t("Invite only: visitors request access and you approve them. Invited and allowlisted emails can still register.")
+              : t("Open: anyone can create an account right away.")}
           </p>
         </div>
-        <fieldset aria-label="Sign-up mode" className="segmented shrink-0">
+        <fieldset aria-label={t("Sign-up mode")} className="segmented shrink-0">
           <span
             aria-hidden
             className="segmented-pill"
@@ -78,14 +80,14 @@ export function AccessSettingsPanel({ initial }: AccessSettingsPanelProps) {
               variant="unstyled"
               onClick={() => change({ mode: m.value })}
             >
-              {m.label}
+              {text(m.label)}
             </Button>
           ))}
         </fieldset>
       </div>
       <div className="flex items-center justify-between gap-3">
         <label className="min-w-0 text-sm text-foreground" htmlFor="notify-access-requests">
-          Email me when someone requests access
+          {t("Email me when someone requests access")}
         </label>
         <Switch
           checked={settings.notify}

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { AppearancePanel } from "@/components/preferences/appearance-panel"
 import { LearningPanel } from "@/components/preferences/learning-panel"
 import { NotificationsPanel } from "@/components/preferences/notifications-panel"
+import { RegionPanel, type RegionValues } from "@/components/preferences/region-panel"
 import { SaveStatus } from "@/components/preferences/save-status"
 import { SchedulePanel } from "@/components/preferences/schedule-panel"
 import { confirmedPreferences, queuePreferences } from "@/lib/preferences/saver"
@@ -14,11 +15,13 @@ import type { PreferenceValues } from "@/lib/preferences/types"
 interface PreferencesWorkspaceProps {
   saved: PreferenceValues
   ui: UiPreferences
+  region: RegionValues
+  now: string
   timezones: readonly string[]
   pushPublicKey: string | null
 }
 
-export function PreferencesWorkspace({ saved, ui, timezones, pushPublicKey }: PreferencesWorkspaceProps) {
+export function PreferencesWorkspace({ saved, ui, region, now, timezones, pushPublicKey }: PreferencesWorkspaceProps) {
   const [edited, setEdited] = useState(saved)
   const failed = useSaveState() === "error"
   const values = failed ? { ...saved, ...confirmedPreferences() } : edited
@@ -35,7 +38,8 @@ export function PreferencesWorkspace({ saved, ui, timezones, pushPublicKey }: Pr
       </div>
       <AppearancePanel saved={ui} />
       <LearningPanel values={values} onChange={change} />
-      <SchedulePanel timezones={timezones} values={values} onChange={change} />
+      <RegionPanel now={now} saved={region} timezones={timezones} />
+      <SchedulePanel values={values} onChange={change} />
       <NotificationsPanel notifications={values.notifications} pushPublicKey={pushPublicKey} onChange={change} />
     </div>
   )

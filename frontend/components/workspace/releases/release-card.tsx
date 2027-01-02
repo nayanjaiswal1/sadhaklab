@@ -1,7 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatDate } from "@/lib/tickets/format";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { updateReleaseAction } from "@/lib/workspace/phase5-actions";
 import type { Release, ReleaseStatus } from "@/lib/workspace/types";
 
 export function ReleaseCard({ workspaceId, release, canManage }: { workspaceId: string; release: Release; canManage: boolean }) {
+  const { formatDate } = useI18n();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 

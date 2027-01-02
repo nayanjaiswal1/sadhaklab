@@ -29,6 +29,8 @@ func TestLoadCountsOpenWorkAndGatesOps(t *testing.T) {
 		"ov-old@"+testdomain.Domain)
 	exec(`INSERT INTO jobs (handler, status, updated_at) VALUES ('ov.test', 'dead', now()), ('ov.test', 'dead', now() - interval '3 days')`)
 	exec(`INSERT INTO backup_runs (kind, status) VALUES ('backup', 'failed')`)
+	exec(`INSERT INTO payment_events (provider, event_id, event_type, payload, error)
+		SELECT 'razorpay', 'ov-' || n, 'payment.captured', '{}', 'boom' FROM generate_series(1, 60) n`)
 
 	after, err := Load(ctx, pool, true, 0)
 	if err != nil {
@@ -51,6 +53,9 @@ func TestLoadCountsOpenWorkAndGatesOps(t *testing.T) {
 	}
 	if got := after.Ops.FailedJobs24h - before.Ops.FailedJobs24h; got != 1 {
 		t.Errorf("failed jobs 24h delta = %d, want 1", got)
+	}
+	if got := after.Ops.FailedWebhooks - before.Ops.FailedWebhooks; got != 60 {
+		t.Errorf("failed webhooks delta = %d, want 60 (more than one list page)", got)
 	}
 	if after.Ops.LastBackupAt != nil && before.Ops.LastBackupAt == nil {
 		t.Error("a failed backup run must not count as the last backup")

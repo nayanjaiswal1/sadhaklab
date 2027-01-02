@@ -28,7 +28,7 @@ export function LanguageSelect({ className, labelledBy }: LanguageSelectProps) {
     <Select disabled={pending} value={locale} onValueChange={change}>
       <SelectTrigger aria-label={labelledBy ? undefined : t("Language")} aria-labelledby={labelledBy} className={cn("w-auto gap-2", className)}>
         <Languages aria-hidden className="size-4 shrink-0" />
-        <SelectValue>{LANGUAGE_OPTIONS.find((o) => o.value === locale)?.label}</SelectValue>
+        <SelectValue className="flex-1 text-start">{LANGUAGE_OPTIONS.find((o) => o.value === locale)?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {LANGUAGE_OPTIONS.map((o) => (

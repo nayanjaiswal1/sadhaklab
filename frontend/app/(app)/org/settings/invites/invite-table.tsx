@@ -1,10 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { useI18n } from "@/lib/i18n/context";
+import { FilterPills } from "@/components/shared/filter-pills";
+import { RelativeTime } from "@/components/shared/relative-time";
+import { humanizeKey } from "@/lib/humanize";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Checkbox } from "@nayanjaiswal1/kit/ui/checkbox";
-import { cn } from "@/lib/utils";
+
 import ROUTES from "@/lib/routes";
 import type { Invite } from "./invite-manager";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
@@ -33,30 +36,6 @@ function resolveStatusVariant(status: string): BadgeVariant {
   return "secondary";
 }
 
-function formatRelative(date: string): string {
-  const diff = Date.now() - new Date(date).getTime();
-  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  const seconds = Math.round(diff / 1000);
-  const minutes = Math.round(seconds / 60);
-  const hours = Math.round(minutes / 60);
-  const days = Math.round(hours / 24);
-  if (Math.abs(days) >= 1) return rtf.format(-days, "day");
-  if (Math.abs(hours) >= 1) return rtf.format(-hours, "hour");
-  if (Math.abs(minutes) >= 1) return rtf.format(-minutes, "minute");
-  return rtf.format(-seconds, "second");
-}
-
-function formatExpiry(expiresAt: string, status: string): string {
-  if (status !== "pending") return "-";
-  const diff = new Date(expiresAt).getTime() - Date.now();
-  if (diff <= 0) return "expired";
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  if (days > 0) return `${days}d ${hours}h`;
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
-}
 
 interface InviteTableProps {
   invites: Invite[];
@@ -79,6 +58,7 @@ export function InviteTable({
   onBatchResend,
   onResend,
 }: InviteTableProps) {
+  const { t, text } = useI18n();
   const pendingInvites = invites.filter((i) => resolveStatus(i) === "pending");
   const allSelected =
     pendingInvites.length > 0 && pendingInvites.every((i) => selected.has(i.id));
@@ -100,57 +80,41 @@ export function InviteTable({
     onSelectionChange(next);
   }
 
-  const heading =
-    currentStatus === "all"
-      ? "All Invites"
-      : `${currentStatus.charAt(0).toUpperCase()}${currentStatus.slice(1)} Invites`;
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="section-title">{heading}</h2>
+      <h2 className="section-title">{t("Invites")}</h2>
 
-      <div aria-label="Filter invites by status" className="flex flex-wrap items-center gap-2" role="tablist">
-        {STATUS_TABS.map((tab) => (
-          <Link
-            aria-selected={currentStatus === tab.value}
-            className={cn(
-              "text-xs px-3 py-1.5 rounded border transition-colors",
-              currentStatus === tab.value
-                ? "bg-primary text-primary-foreground border-primary"
-                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
-            )}
-            href={`${ROUTES.ORG_SETTINGS_INVITES}?status=${tab.value}`}
-            key={tab.value}
-            role="tab"
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </div>
+      <FilterPills
+        label={t("Filter invites by status")}
+        pills={STATUS_TABS.map((tab) => ({
+          label: tab.label,
+          href: `${ROUTES.ORG_SETTINGS_INVITES}?status=${tab.value}`,
+          active: currentStatus === tab.value,
+        }))}
+      />
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 p-3 rounded-md bg-muted border border-border">
           <span className="text-sm text-muted-foreground shrink-0">
-            {selected.size} selected
+            {t("{size} selected", { size: selected.size })}
           </span>
           <Button size="sm" variant="destructive" onClick={onBatchRevoke}>
-            Revoke ({selected.size})
+            {t("Revoke ({size})", { size: selected.size })}
           </Button>
           <Button size="sm" variant="outline" onClick={onBatchResend}>
-            Resend ({selected.size})
+            {t("Resend ({size})", { size: selected.size })}
           </Button>
         </div>
       )}
 
       {invites.length === 0 ? (
         <div className="empty-state py-10">
-          <p className="font-medium">
-            No {currentStatus === "all" ? "" : `${currentStatus} `}invites
-          </p>
+          <p className="font-medium">{t("No invites here")}</p>
           <p className="text-sm text-muted-foreground">
             {currentStatus === "pending"
-              ? "Send invitations using the form above."
-              : "Nothing to show for this filter."}
+              ? t("Send invitations using the form above.")
+              : t("Nothing to show for this filter.")}
           </p>
         </div>
       ) : (
@@ -160,17 +124,17 @@ export function InviteTable({
               <tr className="whitespace-nowrap border-b border-border text-start text-xs text-muted-foreground">
                 <th className="pb-2 pe-3 w-8">
                   <Checkbox
-                    aria-label="Select all pending invites"
+                    aria-label={t("Select all pending invites")}
                     checked={allSelected ? true : someSelected ? "indeterminate" : false}
                     onCheckedChange={toggleSelectAll}
                   />
                 </th>
-                <th className="pb-2 pe-4 font-medium">Email</th>
-                <th className="pb-2 pe-4 font-medium hidden sm:table-cell">Role</th>
-                <th className="pb-2 pe-4 font-medium">Status</th>
-                <th className="pb-2 pe-4 font-medium hidden md:table-cell">Sent</th>
-                <th className="pb-2 pe-4 font-medium hidden md:table-cell">Expires</th>
-                <th className="pb-2 font-medium sr-only">Actions</th>
+                <th className="pb-2 pe-4 font-medium">{t("Email")}</th>
+                <th className="pb-2 pe-4 font-medium hidden sm:table-cell">{t("Role")}</th>
+                <th className="pb-2 pe-4 font-medium">{t("Status")}</th>
+                <th className="pb-2 pe-4 font-medium hidden md:table-cell">{t("Sent")}</th>
+                <th className="pb-2 pe-4 font-medium hidden md:table-cell">{t("Expires")}</th>
+                <th className="pb-2 font-medium sr-only">{t("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -184,7 +148,7 @@ export function InviteTable({
                   >
                     <td className="py-3 pe-3">
                       <Checkbox
-                        aria-label={`Select ${invite.email}`}
+                        aria-label={t("Select {email}", { email: invite.email })}
                         checked={selected.has(invite.id)}
                         disabled={!isPending}
                         onCheckedChange={() => toggleOne(invite.id)}
@@ -192,49 +156,45 @@ export function InviteTable({
                     </td>
                     <td className="py-3 pe-4 font-medium">{invite.email}</td>
                     <td className="py-3 pe-4 hidden sm:table-cell">
-                      <Badge className="capitalize" variant="outline">
-                        {invite.role}
-                      </Badge>
+                      <Badge variant="outline">{text(humanizeKey(invite.role))}</Badge>
                     </td>
                     <td className="py-3 pe-4">
-                      <Badge className="capitalize" variant={resolveStatusVariant(status)}>
-                        {status}
-                      </Badge>
+                      <Badge variant={resolveStatusVariant(status)}>{text(humanizeKey(status))}</Badge>
                       {isPending && invite.email_status === "failed" && (
                         <Badge
                           className="ms-2"
-                          title={invite.email_error ?? undefined}
+                          title={text(invite.email_error) ?? undefined}
                           variant="destructive"
                         >
-                          Email failed
+                          {t("Email failed")}
                         </Badge>
                       )}
                     </td>
                     <td className="py-3 pe-4 text-muted-foreground hidden md:table-cell">
-                      {formatRelative(invite.created_at)}
+                      <RelativeTime iso={invite.created_at} />
                     </td>
                     <td className="py-3 pe-4 text-muted-foreground hidden md:table-cell">
-                      {formatExpiry(invite.expires_at, status)}
+                      {isPending ? <RelativeTime iso={invite.expires_at} /> : "-"}
                     </td>
                     <td className="py-3 text-end">
                       {isPending && invite.email_status === "failed" && (
                         <Button
-                          className="h-7 px-2"
                           size="sm"
                           variant="ghost"
                           onClick={() => onResend(invite.id)}
                         >
-                          Failed. Resend
+                          {t("Resend")}
                         </Button>
                       )}
                       {isPending && (
                         <Button
-                          className="h-7 px-2 text-destructive hover:text-destructive"
+                          aria-label={t("Revoke invite for {email}", { email: invite.email })}
+                          className="text-destructive hover:text-destructive"
                           size="sm"
                           variant="ghost"
                           onClick={() => onRevoke(invite.id)}
                         >
-                          Revoke
+                          {t("Revoke")}
                         </Button>
                       )}
                     </td>

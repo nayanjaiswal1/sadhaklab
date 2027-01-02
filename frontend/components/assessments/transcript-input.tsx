@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import * as React from "react";
 import { Mic, MicOff, CheckCircle2 } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -105,6 +106,7 @@ function useTranscriptInput(
 }
 
 export function TranscriptInput({ prompt, value, onChange, onSave }: TranscriptInputProps) {
+  const { formatNumber } = useI18n();
   const { ui, hasSpeech, handleChange, toggleMic } = useTranscriptInput(value, onChange, onSave);
   const remaining = MAX_CHARS - value.length;
   const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
@@ -164,7 +166,7 @@ export function TranscriptInput({ prompt, value, onChange, onSave }: TranscriptI
           </div>
 
           <span className={cn("shrink-0 text-xs text-muted-foreground", remaining < 500 && "text-destructive")}>
-            {wordCount} word{wordCount !== 1 ? "s" : ""} · {remaining.toLocaleString()} left
+            {wordCount} word{wordCount !== 1 ? "s" : ""} · {formatNumber(remaining)} left
           </span>
         </div>
       </div>

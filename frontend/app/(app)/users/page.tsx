@@ -1,3 +1,5 @@
+import { getI18n } from "@/lib/server/i18n";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation"
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { getMyPermissions } from "@/lib/server/permissions"
@@ -62,13 +64,17 @@ function mergeUsers(members: Member[], users: UserSummary[]): MergedUser[] {
   return [...fromUsers, ...fromMembersOnly]
 }
 
-export const metadata = { title: "Users" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Users") };
+}
 
 export default async function UsersPage({
   searchParams,
 }: {
   searchParams: Promise<{ search?: string; page?: string; status?: string; role?: string; sort?: string }>
 }) {
+  const { t } = await getI18n();
   const myPerms = await getMyPermissions()
   const canViewMembers = myPerms.includes(PERMISSIONS.ADMIN.VIEW_MEMBERS)
   const canManageMembers = myPerms.includes(PERMISSIONS.ADMIN.MANAGE_MEMBERS)
@@ -118,14 +124,14 @@ export default async function UsersPage({
 
   return (
     <div className="page-container">
-      <PageHeader title="Users" description="Everyone in your organization and the roles they have.">
+      <PageHeader title={t("Users")} description={t("Everyone in your organization and the roles they have.")}>
         {canManageMembers && <AddPeoplePanel orgId={orgId} />}
       </PageHeader>
 
       {canManageMembers && pendingCount > 0 && (
-        <section className="mt-6 card-base">
+        <section className="my-6 card-base">
           <div className="flex items-center gap-2 mb-4">
-            <h2 className="subsection-title text-foreground">Pending invites</h2>
+            <h2 className="subsection-title text-foreground">{t("Pending invites")}</h2>
             <Badge variant="secondary">{pendingCount}</Badge>
           </div>
           <InviteList invites={invitePage?.invites ?? []} orgId={orgId} />
@@ -135,31 +141,31 @@ export default async function UsersPage({
       {(canViewMembers || canManageMembers) && (
         <div>
           <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap [&>:first-child]:col-span-2">
-            <ListSearch label="Search by name or email" param="search" />
+            <ListSearch label={t("Search by name or email")} param="search" />
             <UserFilters roleOptions={roles} />
           </div>
 
           <section className="mt-6">
             {mergedUsers.length === 0 ? (
               <div className="empty-state">
-                <p className="text-muted-foreground">No users found.</p>
+                <p className="text-muted-foreground">{t("No users found.")}</p>
               </div>
             ) : (
               <UserTable grantableOrgRoles={grantableOrgRoles} orgId={orgId} total={total || mergedUsers.length} users={mergedUsers} />
             )}
             {pageCount > 1 && (
-              <nav aria-label="Pages" className="flex items-center justify-center gap-3 pt-4">
+              <nav aria-label={t("Pages")} className="flex items-center justify-center gap-3 pt-4">
                 {pageNumber > 1 && (
                   <Button asChild variant="outline">
-                    <Link href={pageHref(pageNumber - 1)}>Previous</Link>
+                    <Link href={pageHref(pageNumber - 1)}>{t("Previous")}</Link>
                   </Button>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  Page {pageNumber} of {pageCount} · {total} users
+                  {t("Page {pageNumber} of {pageCount} · {total} users", { pageNumber, pageCount, total })}
                 </p>
                 {pageNumber < pageCount && (
                   <Button asChild variant="outline">
-                    <Link href={pageHref(pageNumber + 1)}>Next</Link>
+                    <Link href={pageHref(pageNumber + 1)}>{t("Next")}</Link>
                   </Button>
                 )}
               </nav>

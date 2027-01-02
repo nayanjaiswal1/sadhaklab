@@ -88,7 +88,7 @@ export async function LearningView({ coursesOnly }: LearningViewProps) {
     coursesOnly ? [] : getMyGroups(),
     getI18n(),
   ]);
-  const { t, intlLocale } = i18n;
+  const { t, formatDate } = i18n;
   const group = groups[0];
   const me = group ? (await getLeaderboard("group", group.id, undefined, 1, 0))?.me : undefined;
   const rank = me && me.xp > 0 ? me.rank : undefined;
@@ -109,14 +109,14 @@ export async function LearningView({ coursesOnly }: LearningViewProps) {
     tracks: (tracks?.rows ?? []).map((r) => ({ key: r.key, kind: r.kind, title: r.title, next: r.next, href: r.continueHref })),
   }, i18n);
 
-  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale, { month: "short", day: "numeric" });
+  const date = (iso: string) => formatDate(iso, { month: "short", day: "numeric" });
   const due: AttentionItem[] = [
     ...assignments
       .filter((a) => a.state !== "completed")
       .map((a) => ({
         key: a.assignment_id,
         title: a.title,
-        detail: a.overdue ? t("Overdue · {date}", { date: formatDue(a.due_at, intlLocale) }) : a.due_at ? t("Due {date}", { date: formatDue(a.due_at, intlLocale) }) : "",
+        detail: a.overdue ? t("Overdue · {date}", { date: formatDue(a.due_at, i18n) }) : a.due_at ? t("Due {date}", { date: formatDue(a.due_at, i18n) }) : "",
         href: a.content_type === "course" ? ROUTES.course(a.slug) : ROUTES.learningPath(a.slug),
         urgent: a.overdue,
       })),

@@ -332,13 +332,13 @@ describe("org settings nav", () => {
   const visible = (role: Role) => visibleOrgSettingsNav(new Set(ROLES[role])).map((i) => i.label);
 
   it("tenant_admin does not see the owner-only security entries", () => {
-    expect(visible("tenant_admin")).toEqual(["Overview", "Members", "Invites", "Revenue", "Labs", "Usage", "Content approval", "Audit log", "Jobs"]);
+    expect(visible("tenant_admin")).toEqual(["Overview", "Users", "Invites", "Revenue", "Labs", "Usage", "Content approval", "Audit log", "Jobs"]);
   });
 
   it("an owner (tenant_admin + org_owner) sees every entry", () => {
     const owner = new Set<string>([...ROLES.tenant_admin, ...ROLES.org_owner]);
     expect(visibleOrgSettingsNav(owner).map((i) => i.label)).toEqual([
-      "Overview", "Members", "Invites", "Domains", "Authentication", "Integrations", "Webhooks", "AI keys", "Revenue", "Data & retention", "Labs", "Usage", "Content approval", "Audit log", "Jobs",
+      "Overview", "Users", "Invites", "Domains", "Authentication", "Integrations", "Webhooks", "AI keys", "Revenue", "Data & retention", "Labs", "Usage", "Content approval", "Audit log", "Jobs",
     ]);
   });
 

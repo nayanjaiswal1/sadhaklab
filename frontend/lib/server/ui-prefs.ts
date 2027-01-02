@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { apiGet } from "@/lib/server/api";
+import { AUTO_REGION, HOUR_CYCLE_OPTIONS, validTimeZone, WEEK_START_OPTIONS, type RegionPrefs } from "@/lib/i18n/region";
 import { ACCENT_HEX } from "@/lib/ui-accent";
 import {
   DEFAULT_UI_PREFERENCES,
@@ -26,23 +27,30 @@ interface SavedUiPrefs {
   nav?: string;
   knowledge_checks?: string;
   locale?: string;
+  region?: string;
+  hour_cycle?: string;
+  week_start?: string;
   leaderboard_name?: string;
   dashboard_view?: string;
 }
 
 interface ProfileResponse {
-  profile: { ui_prefs: SavedUiPrefs | null };
+  profile: { ui_prefs: SavedUiPrefs | null; timezone: string | null };
 }
 
-const fetchSavedUiPrefs = cache(async (): Promise<SavedUiPrefs | null> => {
+const fetchSavedProfile = cache(async (): Promise<ProfileResponse["profile"] | null> => {
   if (!(await cookies()).get("access_token")?.value) return null;
   try {
-    const { profile } = await apiGet<ProfileResponse>("/api/user/onboarding");
-    return profile.ui_prefs ?? {};
+    return (await apiGet<ProfileResponse>("/api/user/onboarding")).profile;
   } catch {
     return null;
   }
 });
+
+async function fetchSavedUiPrefs(): Promise<SavedUiPrefs | null> {
+  const profile = await fetchSavedProfile();
+  return profile && (profile.ui_prefs ?? {});
+}
 
 export async function getAccountLocale(): Promise<string | null> {
   return (await fetchSavedUiPrefs())?.locale ?? null;
@@ -62,6 +70,17 @@ export async function getLeaderboardNameShown(): Promise<boolean> {
 
 const pick = <T extends { value: string }>(options: readonly T[], value: string | undefined, fallback: T["value"]): T["value"] =>
   options.find((o) => o.value === value)?.value ?? fallback;
+
+export async function getRegionPreferences(): Promise<Required<RegionPrefs>> {
+  const profile = await fetchSavedProfile();
+  const p = profile?.ui_prefs;
+  return {
+    region: p?.region ?? AUTO_REGION,
+    hourCycle: pick(HOUR_CYCLE_OPTIONS, p?.hour_cycle, "auto"),
+    weekStart: pick(WEEK_START_OPTIONS, p?.week_start, "auto"),
+    timeZone: validTimeZone(profile?.timezone) ?? null,
+  };
+}
 
 export async function getUiPreferences(): Promise<UiPreferences> {
   const p = await fetchSavedUiPrefs();

@@ -1,10 +1,10 @@
+import { getI18n } from "@/lib/server/i18n";
 import { notFound } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { nullIfMissing } from "@/lib/server/api";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getDiscussion, getDiscussionReplies } from "@/lib/discussions/server";
-import { formatDateTime } from "@/lib/tickets/format";
 import ROUTES from "@/lib/routes";
 import { ReplyForm } from "./reply-form";
 import { ReplyList } from "./reply-list";
@@ -18,6 +18,7 @@ interface Props {
 export const metadata = { title: "Discussion" };
 
 export default async function DiscussionPage({ params }: Props) {
+  const { formatDateTime } = await getI18n();
   const { slug, threadId } = await params;
   const detail = await getDiscussion(threadId).catch(nullIfMissing);
   if (!detail) notFound();

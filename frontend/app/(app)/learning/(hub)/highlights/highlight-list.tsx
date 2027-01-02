@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link"
 import { BookmarkCheck, ExternalLink, FileX, Sparkles } from "lucide-react"
 import { Badge } from "@nayanjaiswal1/kit/ui/badge"
@@ -59,6 +60,7 @@ function ContextBlock({ highlight }: { highlight: Highlight }) {
 }
 
 function HighlightCard({ highlight }: { highlight: Highlight }) {
+  const { formatDate } = useI18n();
   const sourceLabel = SOURCE_LABEL[highlight.source_type] ?? highlight.source_type
 
   return (
@@ -98,7 +100,7 @@ function HighlightCard({ highlight }: { highlight: Highlight }) {
             className="text-xs text-muted-foreground"
             dateTime={highlight.created_at}
           >
-            {new Date(highlight.created_at).toLocaleDateString("en-US", {
+            {formatDate(highlight.created_at, {
               month: "short",
               day: "numeric",
               year: "numeric",

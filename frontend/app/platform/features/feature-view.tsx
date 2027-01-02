@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export async function FeatureView({ orgId, search }: Props) {
+  const { t, plural } = await getI18n();
   const searchTerm = search?.trim() ?? "";
   const qs = searchTerm ? `?${new URLSearchParams({ search: searchTerm })}` : "";
   const [page, { items: groups, available_features }, tiers, byId] = await Promise.all([
@@ -46,26 +48,26 @@ export async function FeatureView({ orgId, search }: Props) {
   return (
     <div className="page-container">
       <PageHeader
-        title="Features"
-        description="Switch features on or off for an organization, or limit one to a preview group."
+        title={t("Features")}
+        description={t("Switch features on or off for an organization, or limit one to a preview group.")}
       />
 
       {!org || !flagList ? (
         <div className="empty-state mt-6">
-          <p className="text-muted-foreground">No organizations found.</p>
+          <p className="text-muted-foreground">{t("No organizations found.")}</p>
         </div>
       ) : (
         <>
           <section className="mt-6 card-base flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <details className="min-w-0 flex-1" key={org.id}>
               <summary className="cursor-pointer text-sm font-medium text-foreground">
-                Organization: {org.name} (change)
+                {t("Organization: {name} (change)", { name: org.name })}
               </summary>
               <div className="my-4">
                 <OrgSearch />
               </div>
               {page.items.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No organizations match that search.</p>
+                <p className="text-sm text-muted-foreground">{t("No organizations match that search.")}</p>
               ) : (
                 <OrgFeatureTable key={searchTerm} page={page} search={searchTerm} />
               )}
@@ -74,14 +76,14 @@ export async function FeatureView({ orgId, search }: Props) {
           </section>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <span className="text-muted-foreground">Preview groups:</span>
+            <span className="text-muted-foreground">{t("Preview groups:")}</span>
             {groups.map((g) => (
               <Link className="font-medium hover:underline" href={ROUTES.platformFeatureGroup(g.slug)} key={g.slug}>
-                {g.name} ({g.member_count} {g.member_count === 1 ? "member" : "members"})
+                {g.name} ({plural({ one: "{count} member", other: "{count} members" }, g.member_count)})
               </Link>
             ))}
             <details className="w-full">
-              <summary className="cursor-pointer text-muted-foreground">New group</summary>
+              <summary className="cursor-pointer text-muted-foreground">{t("New group")}</summary>
               <div className="mt-4">
                 <CreateGroupForm />
               </div>

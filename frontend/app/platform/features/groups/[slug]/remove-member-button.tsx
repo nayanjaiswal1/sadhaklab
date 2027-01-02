@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -15,14 +16,15 @@ interface RemoveMemberButtonProps {
 }
 
 export function RemoveMemberButton({ slug, userId, name }: RemoveMemberButtonProps) {
+  const { t, text } = useI18n();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useActionTransition();
 
   function remove() {
     startTransition(async () => {
       const result = await removeGroupMemberAction(slug, userId);
-      if (result.ok) toast.success(`${name} left the group.`);
-      else toast.error(result.error ?? "Couldn't remove this person.");
+      if (result.ok) toast.success(t("{name} left the group.", { name }));
+      else toast.error(text(result.error ?? "Couldn't remove this person."));
       setOpen(false);
     });
   }
@@ -30,15 +32,15 @@ export function RemoveMemberButton({ slug, userId, name }: RemoveMemberButtonPro
   return (
     <>
       <Button className="shrink-0" size="sm" variant="ghost" onClick={() => setOpen(true)}>
-        Remove
+        {t("Remove")}
       </Button>
       <ConfirmDialog
         destructive
-        confirmLabel="Remove"
-        description="They lose access to the features in this group's preview. Their data is kept."
+        confirmLabel={t("Remove")}
+        description={t("They lose access to the features in this group's preview. Their data is kept.")}
         open={open}
         pending={isPending}
-        title={`Remove ${name} from the group?`}
+        title={t("Remove {name} from the group?", { name })}
         onConfirm={remove}
         onOpenChange={setOpen}
       />

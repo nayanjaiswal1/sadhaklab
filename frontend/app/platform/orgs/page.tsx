@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
@@ -9,7 +10,10 @@ import { getPublicPricingTiers } from "@/lib/server/pricing";
 import { OrgFilters } from "./org-filters";
 import { OrgsTable } from "./orgs-table";
 
-export const metadata: Metadata = { title: "Organizations · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Organizations · Platform") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PlatformOrgsPage({
@@ -17,6 +21,7 @@ export default async function PlatformOrgsPage({
 }: {
   searchParams: Promise<{ search?: string; status?: string; tier?: string }>;
 }) {
+  const { t } = await getI18n();
   await requirePlatformOwner();
   const sp = await searchParams;
   const params = new URLSearchParams();
@@ -34,8 +39,8 @@ export default async function PlatformOrgsPage({
   return (
     <div className="page-container">
       <PageHeader
-        description="Every organization on the platform. Open one to suspend it, change its owner or delete it."
-        title="Organizations"
+        description={t("Every organization on the platform. Open one to suspend it, change its owner or delete it.")}
+        title={t("Organizations")}
       />
       <div className="mt-6">
         <OrgFilters tiers={tiers.map((t) => ({ value: t.id, label: t.name }))} />
@@ -43,7 +48,7 @@ export default async function PlatformOrgsPage({
       <section className="mt-6">
         {page.items.length === 0 ? (
           <div className="empty-state">
-            <p className="text-muted-foreground">No organizations match.</p>
+            <p className="text-muted-foreground">{t("No organizations match.")}</p>
           </div>
         ) : (
           <OrgsTable page={page} query={query} />

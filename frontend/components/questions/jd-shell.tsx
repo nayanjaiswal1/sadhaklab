@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { NewJDDialog } from "@/components/questions/jd-form";
 import type { Analysis } from "@/lib/questions/types";
@@ -6,6 +8,7 @@ import ROUTES from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 export function JDShell({ analyses, active, ai, children }: { analyses: Analysis[]; active?: string; ai: boolean; children: React.ReactNode }) {
+  const { formatDate } = useI18n();
   return (
     <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
       <nav aria-label="My JD analyses" className="flex flex-col gap-3">

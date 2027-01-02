@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import type { ActivityEntry, UserOverview } from "@/app/(app)/users/[id]/types";
 
 interface Props {
@@ -16,6 +18,7 @@ function StatTile({ label, value }: { label: string; value: number | string }) {
 }
 
 function ActivityRow({ entry }: { entry: ActivityEntry }) {
+  const { formatDate } = useI18n();
   return (
     <div className="flex items-start gap-3 py-3 border-b border-border last:border-0">
       <div className="min-w-0 flex-1">
@@ -33,17 +36,18 @@ function ActivityRow({ entry }: { entry: ActivityEntry }) {
 }
 
 export function OverviewTab({ overview, roleCount }: Props) {
+  const { t } = useI18n();
   return (
     <div className="space-y-6">
       <div className="grid-stats">
-        <StatTile label="Courses enrolled" value={overview.enrollments.length} />
-        <StatTile label="RBAC roles" value={roleCount} />
+        <StatTile label={t("Courses enrolled")} value={overview.enrollments.length} />
+        <StatTile label={t("Roles")} value={roleCount} />
       </div>
 
       <div className="card-base">
-        <h3 className="subsection-title text-foreground mb-2">Recent activity</h3>
+        <h3 className="subsection-title text-foreground mb-2">{t("Recent activity")}</h3>
         {overview.recent_activity.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No recorded activity yet.</p>
+          <p className="text-sm text-muted-foreground">{t("No recorded activity yet.")}</p>
         ) : (
           <div>
             {overview.recent_activity.map((entry) => (

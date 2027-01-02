@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
@@ -7,10 +8,10 @@ import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import { loadMoreDraftsAction } from "@/lib/ai-drafts/actions";
 import { KIND_LABELS, type AIDraft } from "@/lib/ai-drafts/types";
 import ROUTES from "@/lib/routes";
-import { formatDateTime } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 
 export function DraftList({ page }: { page: Page<AIDraft> }) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreDraftsAction);
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Your drafts will show up here.</p>;
   return (

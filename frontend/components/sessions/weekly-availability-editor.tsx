@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -71,9 +72,9 @@ const TIMEZONE_OPTIONS = (
     : [Intl.DateTimeFormat().resolvedOptions().timeZone]
 ).map((tz) => ({ label: tz, value: tz }));
 
-function buildDefaultValues(rules: AvailabilityRule[]): AvailabilityFormData {
+function buildDefaultValues(rules: AvailabilityRule[], timeZone: string | undefined): AvailabilityFormData {
   const byWeekday = new Map(rules.map((r) => [r.weekday, r]));
-  const timezone = rules[0]?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = rules[0]?.timezone ?? timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   return {
     timezone,
     rules: WEEKDAY_OPTIONS.map(({ value: weekday }) => {
@@ -94,9 +95,10 @@ interface WeeklyAvailabilityEditorProps {
 }
 
 export function WeeklyAvailabilityEditor({ rules }: WeeklyAvailabilityEditorProps) {
+  const { timeZone } = useI18n();
   const form = useForm<AvailabilityFormData>({
     resolver: zodResolver(AvailabilityFormSchema),
-    defaultValues: buildDefaultValues(rules),
+    defaultValues: buildDefaultValues(rules, timeZone),
   });
 
   const onSubmit = async (data: AvailabilityFormData) => {

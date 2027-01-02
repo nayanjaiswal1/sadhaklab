@@ -3,7 +3,6 @@ import { SettingsSection } from "@/components/profile/settings-section"
 import { cn } from "@/lib/utils"
 import type { Stats } from "@/lib/profile/types"
 import { XPProgressBar } from "@/components/rewards/xp-progress-bar"
-import { formatDate } from "@/lib/tickets/format"
 import type { UserAchievement, UserRewardProfile } from "@/lib/server/rewards"
 import { getI18n } from "@/lib/server/i18n"
 
@@ -30,7 +29,7 @@ function xpReasonLabel(reason: string): string {
 }
 
 async function XpSummary({ reward }: { reward: UserRewardProfile }) {
-  const { t, text, intlLocale } = await getI18n()
+  const { t, text, formatDate } = await getI18n()
   const recent = reward.recent_xp.slice(0, 5)
   return (
     <div className="mb-5 flex flex-col gap-3">
@@ -41,7 +40,7 @@ async function XpSummary({ reward }: { reward: UserRewardProfile }) {
             <li className="flex items-center justify-between gap-3 px-3 py-2 text-sm" key={e.id}>
               <span className="min-w-0 truncate">{text(xpReasonLabel(e.reason))}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                +{e.xp_amount} XP · {formatDate(e.created_at, intlLocale)}
+                +{e.xp_amount} XP · {formatDate(e.created_at)}
               </span>
             </li>
           ))}

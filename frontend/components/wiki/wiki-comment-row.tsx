@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Textarea } from "@nayanjaiswal1/kit/ui/textarea";
 import type { WikiComment } from "@/lib/server/wiki";
@@ -24,6 +24,7 @@ export function WikiCommentRow({
   comment, isReply, currentUserId, canModerate, activeAction, pending, onSetActiveAction,
   onSubmitReply, onSubmitEdit, onDelete,
 }: WikiCommentRowProps) {
+  const { formatDateTime } = useI18n();
   const isOwn = comment.author_id === currentUserId;
   const canEdit = isOwn && !comment.deleted;
   const canDelete = (isOwn || canModerate) && !comment.deleted;

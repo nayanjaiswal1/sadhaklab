@@ -1,11 +1,10 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { Plus, Trophy } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
 import { ContestPhaseBadge } from "@/components/contests/contest-phase-badge";
 import { ACCESS, PERMISSIONS } from "@/lib/auth/permission-codes";
-import { formatContestTime } from "@/lib/contests/types";
-import { getCurrentUser } from "@/lib/server/auth";
 import { getContests } from "@/lib/server/contests";
 import { getMyPermissions, requireAnyPermission } from "@/lib/server/permissions";
 import ROUTES from "@/lib/routes";
@@ -17,11 +16,11 @@ interface ContestsPageProps {
 export const metadata = { title: "Contests" };
 
 export default async function ContestsPage({ searchParams }: ContestsPageProps) {
+  const { formatDateTime } = await getI18n();
   await requireAnyPermission(ACCESS.CONTESTS);
   const { cursor } = await searchParams;
-  const [page, perms, user] = await Promise.all([getContests(cursor), getMyPermissions(), getCurrentUser()]);
+  const [page, perms] = await Promise.all([getContests(cursor), getMyPermissions()]);
   const canManage = perms.includes(PERMISSIONS.CONTESTS.MANAGE);
-  const tz = user?.timezone ?? null;
 
   return (
     <div className="page-container space-y-6">
@@ -51,7 +50,7 @@ export default async function ContestsPage({ searchParams }: ContestsPageProps) 
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{c.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatContestTime(c.starts_at, tz)} – {formatContestTime(c.ends_at, tz)} · {c.problems.length} problems · {c.participants} registered
+                    {formatDateTime(c.starts_at)} – {formatDateTime(c.ends_at)} · {c.problems.length} problems · {c.participants} registered
                   </p>
                 </div>
                 {c.registered && <span className="text-xs text-muted-foreground">Registered</span>}

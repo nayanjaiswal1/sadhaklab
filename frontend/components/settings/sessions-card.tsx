@@ -35,7 +35,7 @@ interface SessionsCardProps {
 }
 
 export function SessionsCard({ sessions }: SessionsCardProps) {
-  const { t, text, intlLocale } = useI18n();
+  const { t, text, formatDate } = useI18n();
   const [target, setTarget] = useState<DeviceSession | null>(null);
 
   async function handleRevoke() {
@@ -71,7 +71,7 @@ export function SessionsCard({ sessions }: SessionsCardProps) {
                   {s.current && <Badge className="ms-2" variant="secondary">{t("This device")}</Badge>}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {s.ip ? `${ipNetwork(s.ip)} · ` : ""}{t("Signed in {started} · Active {active}", { started: formatOptionalDate(s.started_at, { t, intlLocale }), active: formatOptionalDate(s.last_active_at, { t, intlLocale }) })}
+                  {s.ip ? `${ipNetwork(s.ip)} · ` : ""}{t("Signed in {started} · Active {active}", { started: formatOptionalDate(s.started_at, { t, formatDate }), active: formatOptionalDate(s.last_active_at, { t, formatDate }) })}
                 </p>
               </div>
             </div>

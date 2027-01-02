@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function UserLink({ userId, className, children }: Props) {
+  const { t } = useI18n();
   const canView = useHasAnyPermission([PERMISSIONS.ADMIN.VIEW_MEMBERS, PERMISSIONS.ADMIN.MANAGE_MEMBERS]);
   const [preview, setPreview] = useState<UserPreview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,9 +74,9 @@ export function UserLink({ userId, className, children }: Props) {
               {preview.role_names.map((name) => (
                 <Badge key={name} variant="secondary">{name}</Badge>
               ))}
-              {preview.status !== "active" && <Badge variant="destructive">org: {preview.status}</Badge>}
+              {preview.status !== "active" && <Badge variant="destructive">{t("org: {status}", { status: preview.status })}</Badge>}
               {preview.account_status !== "active" && (
-                <Badge variant="destructive">account: {preview.account_status}</Badge>
+                <Badge variant="destructive">{t("account: {accountStatus}", { accountStatus: preview.account_status })}</Badge>
               )}
             </div>
           </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { fromWall, toWall } from "@/lib/i18n/zoned";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -40,8 +42,9 @@ interface EditEventFormProps {
 }
 
 export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) {
-  const start = new Date(event.starts_at);
-  const end = new Date(event.ends_at ?? event.starts_at);
+  const { timeZone } = useI18n();
+  const start = toWall(event.starts_at, timeZone);
+  const end = toWall(event.ends_at ?? event.starts_at, timeZone);
   const form = useForm<EditEventFormData>({
     resolver: zodResolver(EditEventSchema),
     defaultValues: {
@@ -65,8 +68,8 @@ export function EditEventForm({ event, onSaved, onCancel }: EditEventFormProps) 
       event.id,
       {
         title: data.title,
-        starts_at: newStart.toISOString(),
-        ends_at: newEnd.toISOString(),
+        starts_at: fromWall(newStart, timeZone).toISOString(),
+        ends_at: fromWall(newEnd, timeZone).toISOString(),
         ...(isTask ? { priority: data.priority } : {}),
       },
       scope,

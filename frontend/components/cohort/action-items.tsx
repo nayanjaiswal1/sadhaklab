@@ -1,10 +1,12 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { ActionButton } from "@/components/cohort/action-button";
 import { setActionItemStatusAction } from "@/lib/cohort/actions";
 import type { ActionItem } from "@/lib/cohort/types";
 import ROUTES from "@/lib/routes";
-import { formatDate } from "@/lib/tickets/format";
 import { cn } from "@/lib/utils";
 
 interface ActionItemsProps {
@@ -15,6 +17,7 @@ interface ActionItemsProps {
 }
 
 export function ActionItems({ items, viewerId, viewerIsMentor, linkToSession = false }: ActionItemsProps) {
+  const { formatDate } = useI18n();
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
       {items.map((i) => (

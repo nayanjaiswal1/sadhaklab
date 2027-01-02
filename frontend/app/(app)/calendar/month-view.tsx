@@ -1,5 +1,7 @@
 "use client";
 
+import { firstWeekday } from "@/lib/i18n/region";
+import { useI18n } from "@/lib/i18n/context";
 import { getMonthGridDays, isSameDay } from "@/app/(app)/calendar/calendar-math";
 import { AgendaDayGroup } from "@/app/(app)/calendar/agenda-day-group";
 import { EventBlock, layerMetaFor, primaryLayerFor } from "@/app/(app)/calendar/event-block";
@@ -9,7 +11,6 @@ import { Popover, PopoverAnchor } from "@nayanjaiswal1/kit/ui/popover";
 import type { CalendarEvent, CalendarEventPriority } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_CHIPS = 3;
 
 interface MonthViewProps {
@@ -43,8 +44,11 @@ export function MonthView({
   onCreateSubmit,
   onCreateCancel,
 }: MonthViewProps) {
+  const { formatDate, intlLocale } = useI18n();
   const now = useNow();
-  const days = getMonthGridDays(anchor).map((day) => ({
+  const gridDays = getMonthGridDays(anchor, firstWeekday(intlLocale));
+  const weekdays = gridDays.slice(0, 7).map((d) => formatDate(d, { weekday: "short", timeZone: undefined }));
+  const days = gridDays.map((day) => ({
     day,
     inMonth: day.getMonth() === anchor.getMonth(),
     isToday: Boolean(now && isSameDay(day, now)),
@@ -58,7 +62,7 @@ export function MonthView({
     <div className="flex flex-col gap-6">
       <div className="overflow-hidden rounded-lg border border-border bg-border">
         <div className="grid grid-cols-7 gap-px">
-          {WEEKDAY_LABELS.map((label) => (
+          {weekdays.map((label) => (
             <div className="bg-muted py-2 text-center text-xs font-medium text-muted-foreground" key={label}>
               <abbr className="no-underline" title={label}>
                 <span className="sm:hidden">{label.charAt(0)}</span>
@@ -74,7 +78,7 @@ export function MonthView({
                 <PopoverAnchor asChild>
                   {/* eslint-disable jsx-a11y/prefer-tag-over-role -- the day cell hosts nested interactive EventBlocks and dnd handlers; a native <button> cannot contain interactive elements */}
                   <div
-                    aria-label={`${day.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, ${
+                    aria-label={`${formatDate(day, { weekday: "long", month: "long", day: "numeric", timeZone: undefined })}, ${
                       dayEvents.length === 1 ? "1 event" : `${dayEvents.length} events`
                     }. Press Enter to add an event.`}
                     className={cn(

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -9,15 +10,16 @@ import { AI_BUDGET_MAX_USD } from "@/lib/platform-ai-usage";
 import { setAiBudgetAction } from "./actions";
 
 export function BudgetForm({ orgId, orgName, budgetUsd }: { orgId: string; orgName: string; budgetUsd: number | null }) {
+  const { t, text } = useI18n();
   const [value, setValue] = useState(budgetUsd === null ? "" : String(budgetUsd));
   const [pending, startTransition] = useTransition();
 
   const save = (next: number | null) =>
     startTransition(async () => {
       const result = await setAiBudgetAction(orgId, next);
-      if (result.error) toast.error(result.error);
+      if (result.error) toast.error(text(result.error));
       else {
-        toast.success(next === null ? "Budget removed." : "Budget saved.");
+        toast.success(next === null ? t("Budget removed.") : t("Budget saved."));
         if (next === null) setValue("");
       }
     });
@@ -34,15 +36,15 @@ export function BudgetForm({ orgId, orgName, budgetUsd }: { orgId: string; orgNa
       }}
     >
       <Input
-        aria-label={`Monthly budget in USD for ${orgName}`}
+        aria-label={t("Monthly budget in USD for {orgName}", { orgName })}
         className="w-28"
         inputMode="decimal"
         onChange={(e) => setValue(e.target.value)}
-        placeholder="No limit"
+        placeholder={t("No limit")}
         value={value}
       />
       <Button disabled={pending || invalid} size="sm" type="submit">
-        {pending ? "Saving…" : "Save"}
+        {pending ? t("Saving…") : t("Save")}
       </Button>
     </form>
   );

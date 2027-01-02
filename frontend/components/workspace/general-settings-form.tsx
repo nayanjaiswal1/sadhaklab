@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,13 +15,6 @@ import { TagInput } from "@nayanjaiswal1/kit/ui/tag-input";
 import { updateWorkspaceAction } from "@/lib/workspace/actions";
 import type { ProjectDetail } from "@/lib/workspace/types";
 import { DateInput } from "@/components/shared/date-input";
-
-function isoToLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 const GeneralSchema = z
   .object({
@@ -45,6 +40,7 @@ interface GeneralSettingsFormProps {
 }
 
 export function GeneralSettingsForm({ workspaceId, project }: GeneralSettingsFormProps) {
+  const { timeZone } = useI18n();
   const keyPrefixLocked = project.item_seq > 0;
   const form = useForm<GeneralFormData>({
     resolver: zodResolver(GeneralSchema),
@@ -53,7 +49,7 @@ export function GeneralSettingsForm({ workspaceId, project }: GeneralSettingsFor
       skills: project.skills,
       team_size_min: String(project.team_size_min),
       team_size_max: String(project.team_size_max),
-      interest_deadline: isoToLocalInput(project.interest_deadline),
+      interest_deadline: (project.interest_deadline ? isoToInput(project.interest_deadline, timeZone) : ""),
       key_prefix: project.key_prefix,
       accepting_interests: project.accepting_interests,
       gitlab_enabled: project.gitlab_enabled,
@@ -67,7 +63,7 @@ export function GeneralSettingsForm({ workspaceId, project }: GeneralSettingsFor
       skills: data.skills,
       team_size_min: Number(data.team_size_min),
       team_size_max: Number(data.team_size_max),
-      interest_deadline: data.interest_deadline ? new Date(data.interest_deadline).toISOString() : null,
+      interest_deadline: data.interest_deadline ? inputToIso(data.interest_deadline, timeZone) : null,
       clear_interest_deadline: !data.interest_deadline,
       key_prefix: keyPrefixLocked ? undefined : data.key_prefix,
       accepting_interests: data.accepting_interests,

@@ -20,7 +20,7 @@ function hour(v: unknown): number | null {
 }
 
 export function QuietHoursRow({ start, end, onChange }: QuietHoursRowProps) {
-  const { t } = useI18n()
+  const { t, formatTime } = useI18n()
   const from = hour(start)
   const to = hour(end)
   const on = from !== null && to !== null && from !== to
@@ -49,7 +49,7 @@ export function QuietHoursRow({ start, end, onChange }: QuietHoursRowProps) {
               <SelectContent>
                 <SelectItem value={OFF}>{t("Off")}</SelectItem>
                 {QUIET_HOUR_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                  <SelectItem key={o.value} value={o.value}>{formatTime(new Date(2000, 0, 1, Number(o.value)), { hour: "numeric", minute: "2-digit", timeZone: undefined })}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

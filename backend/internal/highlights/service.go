@@ -18,6 +18,7 @@ import (
 var (
 	ErrAIUnavailable = errors.New("highlights: AI provider not available")
 	ErrInvalidSource = errors.New("highlights: invalid source type")
+	ErrInvalidGroup  = errors.New("highlights: invalid analytics group")
 	ErrTextTooShort  = errors.New("highlights: selected text must be at least 3 characters")
 	ErrTextTooLong   = errors.New("highlights: selected text exceeds 2000 characters")
 	ErrNoteTooLong   = errors.New("highlights: note exceeds 1000 characters")
@@ -150,10 +151,17 @@ func (s *Service) List(ctx context.Context, userID string, f ListFilter, p pagin
 }
 
 func (s *Service) TopExplanations(ctx context.Context, limit int) ([]AnalyticsEntry, error) {
-	if limit <= 0 || limit > 100 {
+	if limit <= 0 {
 		limit = 50
 	}
-	return s.repo.TopExplanations(ctx, limit)
+	return s.repo.TopExplanations(ctx, min(limit, 100))
+}
+
+func (s *Service) ExplanationGroups(ctx context.Context, by string) ([]AnalyticsGroup, error) {
+	if by != "source_type" && by != "model_used" {
+		return nil, ErrInvalidGroup
+	}
+	return s.repo.ExplanationGroups(ctx, by)
 }
 
 func computeHash(text, sourceType, sourceID string) string {

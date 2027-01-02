@@ -1,6 +1,6 @@
 import "server-only";
 
-import { apiGet, apiAction } from "@/lib/server/api";
+import { apiGet, apiAction, type ActionResult } from "@/lib/server/api";
 import type { Job, JobRun, OrgJobStats } from "@/lib/jobs/types";
 
 export interface JobsFilter {
@@ -48,21 +48,18 @@ export async function fetchOrgJobStats(orgID: string): Promise<OrgJobStats> {
   return apiGet<OrgJobStats>(`/api/orgs/${orgID}/jobs/stats`);
 }
 
-export async function cancelJob(orgID: string, jobID: string): Promise<void> {
-  const result = await apiAction("POST", `/api/orgs/${orgID}/jobs/${jobID}/cancel`);
-  if (!result.ok) throw new Error(result.error ?? "Failed to cancel job.");
+export async function cancelJob(orgID: string, jobID: string): Promise<ActionResult> {
+  return apiAction("POST", `/api/orgs/${orgID}/jobs/${jobID}/cancel`);
 }
 
-export async function retryJob(orgID: string, jobID: string): Promise<void> {
-  const result = await apiAction("POST", `/api/orgs/${orgID}/jobs/${jobID}/retry`);
-  if (!result.ok) throw new Error(result.error ?? "Failed to retry job.");
+export async function retryJob(orgID: string, jobID: string): Promise<ActionResult> {
+  return apiAction("POST", `/api/orgs/${orgID}/jobs/${jobID}/retry`);
 }
 
 export async function pauseJob(
   orgID: string,
   jobID: string,
   paused: boolean,
-): Promise<void> {
-  const result = await apiAction("PATCH", `/api/orgs/${orgID}/jobs/${jobID}`, { paused });
-  if (!result.ok) throw new Error(result.error ?? "Failed to update job.");
+): Promise<ActionResult> {
+  return apiAction("PATCH", `/api/orgs/${orgID}/jobs/${jobID}`, { paused });
 }

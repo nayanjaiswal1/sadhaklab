@@ -19,3 +19,7 @@ the backend fields are explicitly paise
 ### `export default async function PlatformOverviewPage() {`
 
 The layout already guards the console (requirePlatformStaff); the API re-checks the role.
+
+### Failed payment webhooks
+
+The tile uses `ops.failed_webhooks`, a count over every event. Counting one page of the list capped it at the page size (50 shown for 73).

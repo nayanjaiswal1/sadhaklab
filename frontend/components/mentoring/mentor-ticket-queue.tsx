@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -15,12 +16,13 @@ import { ChangeRequestReviewControls } from "@/components/mentoring/change-reque
 import { getTicketQueue } from "@/lib/server/tickets";
 import { getMentors, getMentorChangeRequests } from "@/lib/server/mentoring";
 import { getCurrentUser } from "@/lib/server/auth";
-import { ESCALATION_LABEL, formatDate } from "@/lib/tickets/format";
+import { ESCALATION_LABEL } from "@/lib/tickets/format";
 import { TICKET_KIND } from "@/lib/constants";
 import ROUTES from "@/lib/routes";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 
 async function TicketQueueContent() {
+  const { formatDate } = await getI18n();
   const [tickets, mentors, currentUser] = await Promise.all([
     getTicketQueue(TICKET_KIND.MENTORSHIP),
     getMentors(),
@@ -127,6 +129,7 @@ async function TicketQueueContent() {
 }
 
 async function ChangeRequestsContent() {
+  const { formatDate } = await getI18n();
   const requests = await getMentorChangeRequests("pending");
 
   if (requests.length === 0) return null;

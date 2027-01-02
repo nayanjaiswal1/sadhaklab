@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { getGroupCourses } from "@/lib/server/groups";
@@ -13,6 +13,7 @@ interface Props {
 }
 
 export default async function GroupCoursesPage({ params }: Props) {
+  const { formatDate } = await getI18n();
   const { groupId: id } = await params;
   const [courses, allCourses] = await Promise.all([
     getGroupCourses(id).catch(() => []),

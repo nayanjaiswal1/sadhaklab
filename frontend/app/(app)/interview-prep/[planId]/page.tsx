@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import { nullIfMissing } from "@/lib/server/api";
 import { notFound } from "next/navigation";
 import { getPrepPlan } from "@/lib/server/interview-prep";
@@ -18,6 +18,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function InterviewPrepPlanPage({ params }: Props) {
+  const { formatDate } = await getI18n();
   const { planId } = await params;
   const plan = await getPrepPlan(planId).catch(nullIfMissing);
   if (!plan) notFound();

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/geo"
 	"github.com/mindforge/backend/internal/profile"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -243,6 +244,12 @@ var uiPrefSpecs = map[string]struct {
 	"knowledge_checks": {oneOf("on", "off"), "on, off"},
 
 	"locale": {oneOf("en", "hi"), "en, hi"},
+	"region": {func(v any) bool {
+		s, ok := v.(string)
+		return ok && (s == "auto" || geo.Valid(s))
+	}, "auto or a two-letter country code"},
+	"hour_cycle": {oneOf("auto", "h12", "h23"), "auto, h12, h23"},
+	"week_start": {oneOf("auto", "mon", "sun", "sat"), "auto, mon, sun, sat"},
 
 	"leaderboard_name": {oneOf("on", "off"), "on, off"},
 

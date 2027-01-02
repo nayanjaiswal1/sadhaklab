@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -29,51 +31,52 @@ interface PlanPricesProps {
 }
 
 export function PlanPrices({ gateways, plans, prices }: PlanPricesProps) {
+  const { t, text } = useI18n();
   const form = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: withLocalizedErrors(zodResolver(schema), text),
     defaultValues: { tier_id: "", provider: gateways[0] ?? "", provider_price_ref: "" },
   });
   const onSubmit = form.handleSubmit(async (values) => {
     const { error, fieldErrors } = await addPlanPriceAction(values);
     if (error || fieldErrors) {
       for (const [name, message] of Object.entries(fieldErrors ?? {})) form.setError(name as keyof FormData, { message });
-      if (!fieldErrors) toast.error(error);
+      if (!fieldErrors) toast.error(text(error));
       return;
     }
     form.reset({ ...values, provider_price_ref: "" });
-    toast.success("Price added.");
+    toast.success(t("Price added."));
   });
   return (
     <>
       {gateways.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No payment gateway is configured on the server.</p>
+        <p className="text-sm text-muted-foreground">{t("No payment gateway is configured on the server.")}</p>
       ) : (
         <Form {...form}>
           <form noValidate className="grid items-start gap-4 sm:grid-cols-3" onSubmit={onSubmit}>
-            <FormSelectField control={form.control} label="Plan" name="tier_id" options={plans.map((p) => ({ value: p.tier_id, label: p.name }))} placeholder="Choose a plan" />
-            <FormSelectField control={form.control} label="Gateway" name="provider" options={gateways.map((g) => ({ value: g, label: g }))} placeholder="Choose a gateway" />
-            <FormInputField autoComplete="off" control={form.control} description="Stripe price id (price_…) or Razorpay plan id (plan_…)" label="Price id" name="provider_price_ref" />
+            <FormSelectField control={form.control} label={t("Plan")} name="tier_id" options={plans.map((p) => ({ value: p.tier_id, label: p.name }))} placeholder={t("Choose a plan")} />
+            <FormSelectField control={form.control} label={t("Gateway")} name="provider" options={gateways.map((g) => ({ value: g, label: g }))} placeholder={t("Choose a gateway")} />
+            <FormInputField autoComplete="off" control={form.control} description={t("Stripe price id (price_…) or Razorpay plan id (plan_…)")} label={t("Price id")} name="provider_price_ref" />
             <Button className="justify-self-start" disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Checking…" : "Add price"}
+              {form.formState.isSubmitting ? t("Checking…") : t("Add price")}
             </Button>
           </form>
         </Form>
       )}
       {prices.length === 0 ? (
         <div className="empty-state">
-          <p className="text-muted-foreground">No plan prices yet, so no plan can be bought.</p>
+          <p className="text-muted-foreground">{t("No plan prices yet, so no plan can be bought.")}</p>
         </div>
       ) : (
         <ResponsiveTable>
           <table className="w-full text-sm">
             <thead>
               <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-                <th className="pb-2 pe-6 font-medium">Plan</th>
-                <th className="pb-2 pe-6 font-medium">Price</th>
-                <th className="pb-2 pe-6 font-medium">Gateway</th>
-                <th className="pb-2 pe-6 font-medium">Price id</th>
-                <th className="pb-2 pe-6 text-end font-medium">Subscriptions</th>
-                <th className="pb-2 font-medium">Actions</th>
+                <th className="pb-2 pe-6 font-medium">{t("Plan")}</th>
+                <th className="pb-2 pe-6 font-medium">{t("Price")}</th>
+                <th className="pb-2 pe-6 font-medium">{t("Gateway")}</th>
+                <th className="pb-2 pe-6 font-medium">{t("Price id")}</th>
+                <th className="pb-2 pe-6 text-end font-medium">{t("Subscriptions")}</th>
+                <th className="pb-2 font-medium">{t("Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -87,11 +90,11 @@ export function PlanPrices({ gateways, plans, prices }: PlanPricesProps) {
                   <td className="py-3">
                     <ReasonActionButton
                       action={() => removePlanPriceAction(p.id)}
-                      description="New customers can no longer buy this price. Current subscriptions keep running."
+                      description={t("New customers can no longer buy this price. Current subscriptions keep running.")}
                       destructive
-                      label="Remove"
-                      successMessage="Price removed."
-                      title={`Stop selling ${p.tier_name} at this price?`}
+                      label={t("Remove")}
+                      successMessage={t("Price removed.")}
+                      title={t("Stop selling {tier} at this price?", { tier: p.tier_name })}
                     />
                   </td>
                 </tr>

@@ -37,6 +37,7 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `DELETE /api/admin/features/orgs/{id}/{key}` → `rt.handler` · `backend/internal/features/routes.go`
 - `PATCH /api/admin/features/orgs/{id}/{key}` → `rt.handler` · `backend/internal/features/routes.go`
 - `GET /api/admin/highlights/analytics` → `rt.handler` · `backend/internal/highlights/routes.go`
+- `GET /api/admin/highlights/analytics/groups` → `rt.handler` · `backend/internal/highlights/routes.go`
 - `GET /api/admin/jobs` → `h.handleAdminListJobs` · `backend/internal/jobs/handler_http.go`
 - `GET /api/admin/jobs/stats` → `h.handleAdminStats` · `backend/internal/jobs/handler_http.go`
 - `GET /api/admin/jobs/workers` → `h.handleAdminListWorkers` · `backend/internal/jobs/handler_http.go`
@@ -1729,11 +1730,11 @@ Tables: completions, habits
 
 Tables: highlight_explanations, learning_annotations, srs_items
 
-- `handler.go`: Handler, Create, Explain, ToggleRevision, List, Analytics
-- `models.go`: SourceType, ListFilter, Highlight, Explanation, CreateRequest, ExplainRequest, ExplainResponse, ToggleRevisionRequest, AnalyticsEntry
-- `repo.go`: Repo, NewRepo, Create, GetExplanationByHash, IncrementServeCount, InsertExplanation, ToggleRevision, List, TopExplanations
+- `handler.go`: Handler, Create, Explain, ToggleRevision, List, Analytics, AnalyticsGroups
+- `models.go`: SourceType, ListFilter, Highlight, Explanation, CreateRequest, ExplainRequest, ExplainResponse, ToggleRevisionRequest, AnalyticsEntry, AnalyticsGroup
+- `repo.go`: Repo, NewRepo, Create, GetExplanationByHash, IncrementServeCount, InsertExplanation, ToggleRevision, List, TopExplanations, ExplanationGroups
 - `routes.go`: Router, New, RegisterRoutes
-- `service.go`: Service, NewService, Create, Explain, ToggleRevision, List, TopExplanations
+- `service.go`: Service, NewService, Create, Explain, ToggleRevision, List, TopExplanations, ExplanationGroups
 
 ### impersonation
 
@@ -2224,7 +2225,7 @@ Tables: audit_logs, jobs, org_auth_config, org_change_requests, org_domains, org
 - `repo.go`: Repo, AIConnectorSettings, JobsSettings, GitlabSettings, LabsSettings, SessionBookingSettings, NewRepo, BackfillOIDCSecrets, GetAIConnectorSettings, GetJobsSettings, UpsertJobsSettings, GetGitlabSettings, UpsertGitlabSettings, GetLabsSettings, UpsertLabsSettings, GetSessionBookingSettings, UpsertSessionBookingSettings, GetContentApproval, UpsertContentApproval
 - `service.go`: OrgService, NewOrgService, Create, Bootstrap, GetByID, GetMyOrgs, ListAllOrgs, Update, Activate, SwitchOrg, SaveActiveOrg
 - `sso.go`
-- `types.go`: Org, OrgSummary, AdminOrgSummary, Member, MemberBrief, MemberBriefPage, MemberPage, Invite, InvitePage, BatchCreateResult, SkippedInvite, BatchResendItem, Domain, OrgAuthConfig, OnboardingState, CreateOrgRequest, UpdateOrgRequest, CreateInviteRequest, JoinOrgRequest, UpdateMemberRequest, AddDomainRequest, VerifyDomainRequest, SaveOnboardingRequest, IsValidOrgType, CanGrantRole, IsReservedSlug, IsPublicEmailDomain
+- `types.go`: Org, OrgSummary, AdminOrgSummary, Member, MemberBrief, MemberBriefPage, MemberPage, Invite, InvitePage, BatchCreateResult, SkippedInvite, BatchResendItem, Domain, OrgAuthConfig, OnboardingState, CreateOrgRequest, UpdateOrgRequest, CreateInviteRequest, JoinOrgRequest, UpdateMemberRequest, AddDomainRequest, VerifyDomainRequest, SaveOnboardingRequest, IsValidOrgType, IsInvitableRole, CanGrantRole, IsReservedSlug, IsPublicEmailDomain
 
 ### orgstorage
 
@@ -2318,7 +2319,7 @@ Tables: access_requests, content_reports, conversations, jobs, org_change_reques
 Tables: courses, invoices, organizations, payment_events, purchases, session_credit_packs, users
 
 - `routes.go`: Router, NewRouter, RegisterPlatformRoutes
-- `service.go`: Refunder, RefundFunc, Replayer, Service, PurchaseFilter, Purchase, Event, PurchaseDetail, RefundResult, ReplayResult, RevenuePoint, Refund, New, ListPurchases, GetPurchase, ListEvents, Replay, Revenue
+- `service.go`: Refunder, RefundFunc, Replayer, Service, PurchaseFilter, Purchase, Event, PurchaseDetail, RefundResult, ReplayResult, RevenuePoint, Refund, New, ListPurchases, GetPurchase, CountFailedEvents, ListEvents, Replay, Revenue
 
 ### platformsettings
 

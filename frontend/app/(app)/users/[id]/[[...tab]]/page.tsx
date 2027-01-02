@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
+import { LocalTime } from "@/components/shared/local-time";
+import { humanizeKey } from "@/lib/humanize";
 import { notFound, redirect } from "next/navigation"
 import { Badge } from "@nayanjaiswal1/kit/ui/badge"
 import { Breadcrumb } from "@/components/shared/breadcrumb"
@@ -9,7 +11,8 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes"
 import ROUTES from "@/lib/routes"
 import { RoleBadges } from "@/app/(app)/users/role-badges"
 import { UserRowControls } from "@/app/(app)/users/user-row-controls"
-import { UserDetailTabs, TAB_VALUES, type TabValue } from "@/app/(app)/users/[id]/user-detail-tabs"
+import { UserDetailTabs } from "@/app/(app)/users/[id]/user-detail-tabs"
+import { TAB_VALUES, type TabValue } from "@/app/(app)/users/[id]/types"
 import { OverviewTab } from "@/app/(app)/users/[id]/overview-tab"
 import { CoursesTab } from "@/app/(app)/users/[id]/courses-tab"
 import { AccessTab } from "@/app/(app)/users/[id]/access-tab"
@@ -33,13 +36,6 @@ interface UserDetail {
   grantable_org_roles?: OrgRole[]
 }
 
-function orgRoleBadgeClass(role: string): string {
-  switch (role) {
-    case "owner": return "bg-primary text-primary-foreground"
-    case "admin": return "bg-muted text-foreground"
-    default:      return "bg-muted text-muted-foreground"
-  }
-}
 
 interface PageProps {
   params: Promise<{ id: string; tab?: string[] }>
@@ -48,10 +44,11 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params
   const user = await apiGet<UserDetail>(`/api/admin/rbac/users/${id}`).catch(() => null)
-  return { title: user?.name ?? "User" }
+  return { title: user?.name ?? (await getI18n()).t("User") }
 }
 
 export default async function UserDetailPage({ params }: PageProps) {
+  const { rich, t, text } = await getI18n();
   const { id, tab: segments = [] } = await params
   if (segments.length > 1 || (segments[0] && !TAB_VALUES.includes(segments[0] as TabValue))) notFound()
   if (segments[0] === "overview") redirect(ROUTES.userDetail(id))
@@ -83,11 +80,11 @@ export default async function UserDetailPage({ params }: PageProps) {
   const roles = rolesData.roles ?? []
 
   const tabs = [
-    { value: "overview" as const, label: "Overview", content: <OverviewTab overview={overview} roleCount={roles.length} /> },
-    { value: "courses" as const, label: "Courses", content: <CoursesTab enrollments={overview.enrollments} /> },
+    { value: "overview" as const, label: t("Overview"), content: <OverviewTab overview={overview} roleCount={roles.length} /> },
+    { value: "courses" as const, label: t("Courses"), content: <CoursesTab enrollments={overview.enrollments} /> },
     {
       value: "access" as const,
-      label: "Access",
+      label: t("Access"),
       content: (
         <AccessTab
           effectivePermissions={permsData.permissions ?? []}
@@ -98,13 +95,13 @@ export default async function UserDetailPage({ params }: PageProps) {
       ),
     },
     ...(canViewAudit
-      ? [{ value: "audit" as const, label: "Audit log", content: <AuditTab entries={auditData.entries ?? []} userId={user.id} securityEvents={securityData.events ?? []} /> }]
+      ? [{ value: "audit" as const, label: t("Audit log"), content: <AuditTab entries={auditData.entries ?? []} userId={user.id} securityEvents={securityData.events ?? []} /> }]
       : []),
   ]
 
   return (
     <div className="page-container">
-      <Breadcrumb items={[{ label: "Users", href: ROUTES.USERS }, { label: user.name }]} />
+      <Breadcrumb items={[{ label: t("Users"), href: ROUTES.USERS }, { label: user.name }]} />
 
       <div className="page-header">
         <div className="flex items-center gap-4 min-w-0">
@@ -142,22 +139,23 @@ export default async function UserDetailPage({ params }: PageProps) {
 
       <div className="mt-8 card-base">
         <div className="flex flex-wrap items-center gap-3">
-          <Badge className={orgRoleBadgeClass(user.org_role)} variant="outline">
-            {user.org_role}
-          </Badge>
-          <RoleBadges roleNames={user.role_names} />
+          {user.role_names.length > 0 ? (
+            <RoleBadges roleNames={user.role_names} />
+          ) : (
+            <Badge variant="outline">{text(humanizeKey(user.org_role))}</Badge>
+          )}
 
           {user.status !== "active" && (
             <Badge variant={user.status === "suspended" ? "destructive" : "secondary"}>
-              org: {user.status}
+              {t("Membership: {status}", { status: text(humanizeKey(user.status)) })}
             </Badge>
           )}
           {user.account_status !== "active" && (
-            <Badge variant="destructive">account: {user.account_status}</Badge>
+            <Badge variant="destructive">{t("Account: {accountStatus}", { accountStatus: text(humanizeKey(user.account_status)) })}</Badge>
           )}
 
           <span className="ms-auto text-sm text-muted-foreground">
-            Joined {formatDate(user.joined_at)}
+            {rich("Joined {joined}", { joined: <LocalTime key="joined" dateOnly iso={user.joined_at} /> })}
           </span>
         </div>
       </div>

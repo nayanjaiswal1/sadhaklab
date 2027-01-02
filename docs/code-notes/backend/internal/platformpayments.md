@@ -92,6 +92,10 @@ event is not linked yet).
 
 Event list filters.
 
+### `const failedEventCond`
+
+What counts as a failed webhook. Shared by the list filter and `CountFailedEvents`.
+
 ### `const inFlight`
 
 inFlight is how long a fresh, still-unprocessed delivery is left alone

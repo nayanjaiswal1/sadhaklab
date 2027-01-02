@@ -32,7 +32,8 @@ const INTEGRATIONS = ROUTES.SETTINGS_INTEGRATIONS;
 export const SEARCH_ENTRIES: SearchEntry[] = [
   { label: "Appearance", href: `${PREFS}#appearance`, parent: PREFS, description: "Theme, dark mode, light mode, font, text size, accent colour" },
   { label: "Learning preferences", href: `${PREFS}#learning`, parent: PREFS, description: "Experience level, goals and topics" },
-  { label: "Schedule & region", href: `${PREFS}#schedule`, parent: PREFS, description: "Time zone, language, weekly target, starting page" },
+  { label: "Schedule", href: `${PREFS}#schedule`, parent: PREFS, description: "Weekly target, starting page" },
+  { label: "Language and region", href: `${PREFS}#region`, parent: PREFS, description: "Time zone, language, date format, 12 or 24 hour clock, first day of the week" },
   { label: "Notifications", href: `${PREFS}#notifications`, parent: PREFS, description: "Email and push notices" },
   { label: "Basic information", href: `${PROFILE_EDIT}#basic-info`, parent: PROFILE, description: "Name, bio and avatar" },
   { label: "Social links", href: `${PROFILE_EDIT}#social-links`, parent: PROFILE, description: "LinkedIn, GitHub, portfolio" },

@@ -1,7 +1,6 @@
 import { Quote } from "lucide-react";
 import { StarRating } from "@nayanjaiswal1/kit/ui/star-rating";
 import type { PublicReview } from "@/lib/server/feedback";
-import { formatDate } from "@/lib/tickets/format";
 import { getI18n } from "@/lib/server/i18n";
 
 interface CourseReviewsListProps {
@@ -11,7 +10,7 @@ interface CourseReviewsListProps {
 }
 
 export async function CourseReviewsList({ reviews, avgRating, reviewCount }: CourseReviewsListProps) {
-  const { t, plural, intlLocale } = await getI18n();
+  const { t, plural, formatDate } = await getI18n();
   if (reviews.length === 0) {
     return (
       <div className="empty-state py-10">
@@ -37,7 +36,7 @@ export async function CourseReviewsList({ reviews, avgRating, reviewCount }: Cou
               <StarRating size="sm" value={review.rating} />
               <span className="sr-only">{t("{rating} out of 5", { rating: review.rating })}</span>
               <time className="text-xs text-muted-foreground" dateTime={review.created_at}>
-                {formatDate(review.created_at, intlLocale)}
+                {formatDate(review.created_at)}
               </time>
             </div>
             <blockquote className="flex gap-2 text-sm text-foreground">

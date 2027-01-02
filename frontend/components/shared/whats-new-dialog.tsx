@@ -48,12 +48,8 @@ function getListSnapshot(): ListState {
   return sharedList;
 }
 
-function formatDate(iso: string, locale: string | undefined): string {
-  return new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
-}
-
 export function WhatsNewDialog() {
-  const { t, intlLocale } = useI18n();
+  const { t, formatDate } = useI18n();
   const list = React.useSyncExternalStore(subscribeList, getListSnapshot, () => sharedList);
   const [selectedId, setSelectedId] = React.useState<string>();
   const latestId = list.entries[0]?.id;
@@ -100,7 +96,7 @@ export function WhatsNewDialog() {
                     <span className="block whitespace-nowrap text-sm font-medium sm:whitespace-normal">
                       {entry.title}
                     </span>
-                    <span className="block text-xs text-muted-foreground">{formatDate(entry.published_at, intlLocale)}</span>
+                    <span className="block text-xs text-muted-foreground">{formatDate(entry.published_at)}</span>
                   </Button>
                 ))}
               </div>

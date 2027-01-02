@@ -32,6 +32,7 @@ var (
 	ErrSlugTaken            = errors.New("slug_taken")
 	ErrNotFound             = errors.New("not_found")
 	ErrForbidden            = errors.New("forbidden")
+	ErrInvalidRole          = errors.New("invalid_role")
 	ErrLastOwner            = errors.New("last_owner")
 	ErrAlreadyMember        = errors.New("already_member")
 	ErrInvitePending        = errors.New("invite_pending")

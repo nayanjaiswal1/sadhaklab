@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
@@ -11,10 +12,8 @@ import { AddStudentDialog } from "@/components/tutor/add-student-dialog";
 import { CopyLinkButton } from "@/components/tutor/copy-link-button";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
-import { viewerTimeZone } from "@/lib/server/auth";
 import { getMyPermissions, requireAnyPermission } from "@/lib/server/permissions";
 import { getBookingConfig, listPacks } from "@/lib/server/sessions";
-import { formatDate, formatDateTime } from "@/lib/tickets/format";
 import { getTutorClass, getTutorStudents, requireTutorOrg } from "@/lib/tutor/server";
 
 export const metadata: Metadata = { title: "Students" };
@@ -24,16 +23,16 @@ interface Props {
 }
 
 export default async function StudentsPage({ searchParams }: Props) {
+  const { formatDate, formatDateTime } = await getI18n();
   await requireTutorOrg();
   await requireAnyPermission([PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING]);
   const { q = "", page: rawPage } = await searchParams;
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
-  const [{ items, total, page_size }, { teachers }, { config }, packs, timeZone, perms] = await Promise.all([
+  const [{ items, total, page_size }, { teachers }, { config }, packs, perms] = await Promise.all([
     getTutorStudents(q, page),
     getTutorClass(),
     getBookingConfig(),
     listPacks(),
-    viewerTimeZone(),
     getMyPermissions(),
   ]);
   const pages = Math.max(1, Math.ceil(total / page_size));
@@ -92,8 +91,8 @@ export default async function StudentsPage({ searchParams }: Props) {
                     <p className="text-xs text-muted-foreground">{s.email}</p>
                   </td>
                   <td className="py-3 pe-6 tabular-nums">{s.classes_done}</td>
-                  <td className="whitespace-nowrap py-3 pe-6">{s.last_class_at ? formatDate(s.last_class_at, undefined, timeZone) : "-"}</td>
-                  <td className="whitespace-nowrap py-3 pe-6">{s.next_class_at ? formatDateTime(s.next_class_at, undefined, timeZone) : "-"}</td>
+                  <td className="whitespace-nowrap py-3 pe-6">{s.last_class_at ? formatDate(s.last_class_at) : "-"}</td>
+                  <td className="whitespace-nowrap py-3 pe-6">{s.next_class_at ? formatDateTime(s.next_class_at) : "-"}</td>
                   <td className="py-3 pe-6 tabular-nums">{s.credits}</td>
                   <td className="py-3 pe-6">
                     <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">

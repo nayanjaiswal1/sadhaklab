@@ -602,6 +602,8 @@ func (h *Handler) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteError(w, http.StatusConflict, "already_member")
 		case errors.Is(err, ErrInvitePending):
 			httputil.WriteError(w, http.StatusConflict, "invite_pending")
+		case errors.Is(err, ErrInvalidRole):
+			httputil.WriteError(w, http.StatusUnprocessableEntity, "Choose a valid role.")
 		case err.Error() == "invalid_email":
 			httputil.WriteError(w, http.StatusUnprocessableEntity, "Invalid email address.")
 		default:
@@ -723,8 +725,12 @@ func (h *Handler) handleBatchCreateInvites(w http.ResponseWriter, r *http.Reques
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	if req.Role == "" {
-		httputil.WriteError(w, http.StatusUnprocessableEntity, "role is required.")
+	if !IsInvitableRole(req.Role) {
+		httputil.WriteError(w, http.StatusUnprocessableEntity, "Choose a valid role.")
+		return
+	}
+	if !CanGrantRole(orgCtx.CallerRole, req.Role) {
+		httputil.WriteError(w, http.StatusForbidden, "You cannot invite someone with an equal or higher role.")
 		return
 	}
 	if len(req.Emails) == 0 {

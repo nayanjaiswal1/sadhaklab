@@ -31,8 +31,8 @@ function addMonths(date: Date, months: number): Date {
   return d;
 }
 
-function startOfWeek(date: Date): Date {
-  return addDays(startOfDay(date), -date.getDay());
+function startOfWeek(date: Date, firstDay: number): Date {
+  return addDays(startOfDay(date), -((date.getDay() - firstDay + 7) % 7));
 }
 
 function startOfMonth(date: Date): Date {
@@ -40,54 +40,49 @@ function startOfMonth(date: Date): Date {
   return startOfDay(d);
 }
 
-export function getMonthGridDays(anchor: Date): Date[] {
-  const gridStart = startOfWeek(startOfMonth(anchor));
+export function getMonthGridDays(anchor: Date, firstDay = 0): Date[] {
+  const gridStart = startOfWeek(startOfMonth(anchor), firstDay);
   return Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
 }
 
-export function getWeekDays(anchor: Date): Date[] {
-  const weekStart = startOfWeek(anchor);
+export function getWeekDays(anchor: Date, firstDay = 0): Date[] {
+  const weekStart = startOfWeek(anchor, firstDay);
   return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 }
 
-export function rangeForView(view: CalendarView, anchor: Date): { from: Date; to: Date } {
+export function rangeForView(view: CalendarView, anchor: Date, firstDay: number): { from: Date; to: Date } {
   switch (view) {
     case "day":
       return { from: startOfDay(anchor), to: endOfDay(anchor) };
     case "week": {
-      const days = getWeekDays(anchor);
+      const days = getWeekDays(anchor, firstDay);
       return { from: startOfDay(days[0]), to: endOfDay(days[6]) };
     }
     case "agenda":
       return { from: startOfDay(anchor), to: endOfDay(addDays(anchor, 30)) };
     case "month":
     default: {
-      const days = getMonthGridDays(anchor);
+      const days = getMonthGridDays(anchor, firstDay);
       return { from: startOfDay(days[0]), to: endOfDay(days[41]) };
     }
   }
 }
 
-export function formatRangeLabel(view: CalendarView, anchor: Date): string {
+export function formatRangeLabel(view: CalendarView, anchor: Date, intlLocale: string | undefined, firstDay: number): string {
   switch (view) {
     case "day":
-      return anchor.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      return anchor.toLocaleDateString(intlLocale, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
     case "week": {
-      const days = getWeekDays(anchor);
+      const days = getWeekDays(anchor, firstDay);
       const start = days[0];
       const end = days[6];
-      const sameMonth = start.getMonth() === end.getMonth();
-      const startLabel = start.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      const endLabel = sameMonth
-        ? `${end.getDate()}, ${end.getFullYear()}`
-        : end.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-      return `${startLabel} – ${endLabel}`;
+      return new Intl.DateTimeFormat(intlLocale, { month: "short", day: "numeric", year: "numeric" }).formatRange(start, end);
     }
     case "agenda":
-      return `Next 30 days from ${anchor.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+      return `Next 30 days from ${anchor.toLocaleDateString(intlLocale, { month: "short", day: "numeric" })}`;
     case "month":
     default:
-      return anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      return anchor.toLocaleDateString(intlLocale, { month: "long", year: "numeric" });
   }
 }
 
@@ -130,8 +125,8 @@ export function withTimeOfDay(base: Date, timeValue: string): Date {
   return next;
 }
 
-export function formatTimeLabel(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+export function formatTimeLabel(date: Date, intlLocale: string | undefined): string {
+  return date.toLocaleTimeString(intlLocale, { hour: "numeric", minute: "2-digit" });
 }
 
 export function isoDateParam(date: Date): string {

@@ -1,23 +1,26 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { FlaskConical } from "lucide-react";
-import { SectionHeader } from "@nayanjaiswal1/kit/ui/section-header";
+import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
 import { isPlatformAdmin } from "@/lib/labs/builder/server";
 import { ImportLabsetButton } from "./import-labset-button";
 
-export const metadata: Metadata = { title: "Platform labs" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Platform labs") };
+}
 
 export default async function PlatformLabsPage() {
+  const { t } = await getI18n();
   if (!(await isPlatformAdmin())) notFound();
 
   return (
     <div className="page-container">
-      <div className="card-base flex flex-col gap-4">
-        <SectionHeader
-          description="Publish the CI-verified debug labs into this environment. Use it when students see “Lab not available yet.” CI must have published a labset for this environment's lab runtime first."
-          icon={FlaskConical}
-          title="Platform labs"
-        />
+      <PageHeader
+        description={t("Publish the tested debug labs to this site. Use it when learners see “Lab not available yet.” The build must have published a lab set for this site first.")}
+        title={t("Platform labs")}
+      />
+      <div className="mt-6">
         <ImportLabsetButton />
       </div>
     </div>

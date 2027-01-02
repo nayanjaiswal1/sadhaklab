@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { BulkActionsBar } from "@nayanjaiswal1/kit/ui/bulk-actions-bar";
@@ -18,6 +19,7 @@ interface Props {
 type ConfirmAction = "suspend" | "remove";
 
 export function UserBulkActions({ orgId, memberIds, count, onDone }: Props) {
+  const { t, text, plural } = useI18n();
   const canManageMembers = useHasPermission(PERMISSIONS.ADMIN.MANAGE_MEMBERS);
   const [isPending, startTransition] = useTransition();
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
@@ -27,7 +29,7 @@ export function UserBulkActions({ orgId, memberIds, count, onDone }: Props) {
   function runBulk(action: () => Promise<{ error?: string }>, successMessage: string) {
     startTransition(async () => {
       const result = await action();
-      if (result.error) toast.error(result.error);
+      if (result.error) toast.error(text(result.error));
       else toast.success(successMessage);
       setConfirmAction(null);
       onDone();
@@ -37,21 +39,21 @@ export function UserBulkActions({ orgId, memberIds, count, onDone }: Props) {
   function handleActivate() {
     runBulk(
       () => bulkUpdateUserStatusAction(orgId, memberIds, "active"),
-      `${count} ${count === 1 ? "user" : "users"} activated.`,
+      plural({ one: "{count} user activated.", other: "{count} users activated." }, count),
     );
   }
 
   function handleSuspend() {
     runBulk(
       () => bulkUpdateUserStatusAction(orgId, memberIds, "suspended"),
-      `${count} ${count === 1 ? "user" : "users"} suspended.`,
+      plural({ one: "{count} user suspended.", other: "{count} users suspended." }, count),
     );
   }
 
   function handleRemove() {
     runBulk(
       () => bulkRemoveUsersAction(orgId, memberIds),
-      `${count} ${count === 1 ? "user" : "users"} removed.`,
+      plural({ one: "{count} user removed.", other: "{count} users removed." }, count),
     );
   }
 
@@ -59,10 +61,10 @@ export function UserBulkActions({ orgId, memberIds, count, onDone }: Props) {
     <>
       <BulkActionsBar
         actions={[
-          { label: `Activate (${count})`, disabled: isPending, onClick: handleActivate },
-          { label: `Suspend (${count})`, disabled: isPending, onClick: () => setConfirmAction("suspend") },
+          { label: t("Activate ({count})", { count }), disabled: isPending, onClick: handleActivate },
+          { label: t("Suspend ({count})", { count }), disabled: isPending, onClick: () => setConfirmAction("suspend") },
           {
-            label: `Remove (${count})`,
+            label: t("Remove ({count})", { count }),
             disabled: isPending,
             variant: "destructive",
             onClick: () => setConfirmAction("remove"),
@@ -73,21 +75,21 @@ export function UserBulkActions({ orgId, memberIds, count, onDone }: Props) {
       />
       <ConfirmDialog
         destructive
-        confirmLabel="Suspend"
-        description={`${count} ${count === 1 ? "user" : "users"} will lose access to the organization until reactivated.`}
+        confirmLabel={t("Suspend")}
+        description={plural({ one: "{count} user will lose access to the organization until reactivated.", other: "{count} users will lose access to the organization until reactivated." }, count)}
         open={confirmAction === "suspend"}
         pending={isPending}
-        title={`Suspend ${count} ${count === 1 ? "user" : "users"}?`}
+        title={plural({ one: "Suspend {count} user?", other: "Suspend {count} users?" }, count)}
         onConfirm={handleSuspend}
         onOpenChange={(open) => !open && setConfirmAction(null)}
       />
       <ConfirmDialog
         destructive
-        confirmLabel="Remove"
-        description={`${count} ${count === 1 ? "user" : "users"} will lose all access to this organization's courses, groups, and content. This can't be undone.`}
+        confirmLabel={t("Remove")}
+        description={plural({ one: "{count} user will lose all access to this organization's courses, groups, and content. This can't be undone.", other: "{count} users will lose all access to this organization's courses, groups, and content. This can't be undone." }, count)}
         open={confirmAction === "remove"}
         pending={isPending}
-        title={`Remove ${count} ${count === 1 ? "user" : "users"} from organization?`}
+        title={plural({ one: "Remove {count} user from organization?", other: "Remove {count} users from organization?" }, count)}
         onConfirm={handleRemove}
         onOpenChange={(open) => !open && setConfirmAction(null)}
       />

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { CalendarClock, CheckCircle2, Star, UserX, XCircle } from "lucide-react";
 import { StatCard } from "@nayanjaiswal1/kit/ui/stat-card";
 import { SessionCard } from "@/components/sessions/session-card";
@@ -5,16 +6,12 @@ import { getMenteeProgress } from "@/lib/server/sessions";
 
 export const metadata = { title: "Mentee progress" };
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "-";
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
 interface MenteeProgressPageProps {
   params: Promise<{ studentId: string }>;
 }
 
 export default async function MenteeProgressPage({ params }: MenteeProgressPageProps) {
+  const { formatDate } = await getI18n();
   const { studentId } = await params;
   const progress = await getMenteeProgress(studentId);
 
@@ -37,11 +34,11 @@ export default async function MenteeProgressPage({ params }: MenteeProgressPageP
       <div className="mb-8 grid gap-3 sm:grid-cols-2">
         <div className="card-base flex flex-col gap-1">
           <p className="text-xs text-muted-foreground">First session</p>
-          <p className="font-medium">{formatDate(progress.first_session_at)}</p>
+          <p className="font-medium">{progress.first_session_at ? formatDate(progress.first_session_at) : "-"}</p>
         </div>
         <div className="card-base flex flex-col gap-1">
           <p className="text-xs text-muted-foreground">Last session</p>
-          <p className="font-medium">{formatDate(progress.last_session_at)}</p>
+          <p className="font-medium">{progress.last_session_at ? formatDate(progress.last_session_at) : "-"}</p>
         </div>
       </div>
 
