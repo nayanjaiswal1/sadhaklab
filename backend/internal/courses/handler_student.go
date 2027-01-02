@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/mindforge/backend/internal/billing"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/ppp"
 	"net/http"
 	"strconv"
@@ -229,7 +230,7 @@ func (h *Handler) RefundPurchase(w http.ResponseWriter, r *http.Request) {
 	if err := h.purchaser.Refund(r.Context(), claims.OrgID, httputil.URLParam(r, "purchaseID")); err != nil {
 		var ce refundClientError
 		if errors.As(err, &ce) && ce.IsClientError() {
-			httputil.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+			httputil.WriteError(w, http.StatusUnprocessableEntity, errtext.Sentence(err))
 			return
 		}
 		writeDomainError(w, err)

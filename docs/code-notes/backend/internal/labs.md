@@ -1505,6 +1505,9 @@ the web client keeps user settings in the browser (IndexedDB) and ignores the
 server's User/settings.json. Only window/resource-scoped keys apply here, so the
 application-scoped window.* chrome settings are left out.
 
+terminal.integrated.minimumContrastRatio is 7 because dim text is held to only half of the ratio, which at the
+default of 4.5 leaves prompts and hints too faint to read.
+
 ### `const ideWorkspaceSettingsPath`
 
 ideWorkspaceSettingsPath is the workspace settings file mf-build writes (docs.py

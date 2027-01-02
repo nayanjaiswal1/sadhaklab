@@ -21,6 +21,7 @@ export async function forceRetryJobAction(jobID: string): Promise<void> {
   await requirePlatformOwner();
   await forceRetryJob(jobID);
   revalidatePath(ROUTES.PLATFORM_JOBS);
+  revalidatePath(ROUTES.PLATFORM_AI_USAGE);
 }
 
 export async function cancelJobAction(jobID: string): Promise<void> {

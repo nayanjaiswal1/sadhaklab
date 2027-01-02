@@ -13,6 +13,26 @@ same student) adds another answer instead of failing on the per-attempt key;
 a passed question is reported once; a changed lesson spec re-versions the
 question instead of creating a second one.
 
+## delete.go
+
+### `const deleteBlockersSQL`
+
+Most foreign keys to courses cascade, so a plain DELETE would silently wipe purchases, certificates and progress.
+Each row here is one reason to refuse. $2 is the person deleting: their own test progress does not block.
+Lessons include soft-deleted ones, whose progress still counts. Course docs block because detaching the space
+would show them to the whole organization.
+
+### `var deleteDetachSQL`
+
+What must not go with the course. A lab is unpublished unless a live lesson of another course uses it.
+A coupon that named only this course is switched off: with no courses left it would apply to all of them.
+
+### `func (Repo) DeleteArchivedCourse`
+
+Runs with tenant.AllOrgs so a row of another organization is seen and blocks, since cascades ignore row security; the
+course itself is still matched on org_id. A foreign key that still refuses becomes the same 409. Stored files are
+deleted after the commit, and only those no other course uses.
+
 ## duration_db_test.go
 
 ### `func TestApplyCourseDurations`
@@ -136,7 +156,8 @@ which returns drafts to anyone holding courses.edit, and gate on the
 permission code. Filtering by creator there 404'd editors on courses
 someone else created and on any course past the first page of 20. Any other
 value, including no role param, is the general browse listing, which
-ListCourses restricts to published courses regardless of filter.Status.
+ListCourses restricts to published courses, except status=archived, which
+needs courses.delete (403 otherwise).
 
 ### `func (Handler) ListPublicCourses`
 
@@ -1001,12 +1022,19 @@ must never leak to non-authors here.
 
 ListCourses returns courses matching the filter for an org.
 
-Instructor's own catalog — every status, including drafts, is
+Instructor's own catalog — every status except archived is
 visible to the author; an explicit status filter narrows further.
 
 General browse (students and anyone without role=instructor):
 pin to published regardless of any status query param sent, so
-drafts/in-review courses can never leak here.
+drafts/in-review courses can never leak here. The one exception is archived:
+the handler checks courses.delete first.
+
+### `const contentHoursSQL`
+
+Lists show the sum of the live lessons, the same source as the course page's total and time left. The authored
+estimated_hours is only used while no lesson has a length. GetCourse keeps the authored value because the editor
+sends it back on save.
 
 ### `func (Repo) attachInstructors`
 

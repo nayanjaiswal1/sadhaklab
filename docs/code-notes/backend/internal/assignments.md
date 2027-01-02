@@ -60,9 +60,9 @@ RegisterRoutes mounts /api/org/assignments (admin) and /api/me/assignments (any 
 
 Any member sees their own assignments; the query only reads rows for the caller in their org.
 
-### `func errMessage`
+### `func writeErr`
 
-errMessage is the text after "assignments: invalid: ".
+ErrInvalid text goes through errtext.Message, which drops the package prefix.
 
 ### `func (Handler) exportCSV`
 
@@ -148,6 +148,7 @@ jobs system (see Reminders).
 ### `var ErrNotFound, ErrInvalid, ErrNotServable`
 
 ErrNotFound is an assignment, content or assignee that is not in the caller's org.
+ErrNotServable also covers a course that is not published (draft or archived); the picker lists published courses only.
 
 ErrInvalid is a request the API rejects; the message is safe to show.
 

@@ -15,7 +15,7 @@ Gentle "you're juggling a lot" note above Continue learning; "Don't remind me" i
 
 ## learner-data.ts
 
-### `const TRACK_ROWS_PER_KIND = 3;`
+### `import "server-only";`
 
 Request-scoped loaders shared by every learner-dashboard section, so "Up next" and the
 sections below it read one fetch per resource.

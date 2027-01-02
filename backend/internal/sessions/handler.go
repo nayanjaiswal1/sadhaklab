@@ -10,6 +10,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/billing"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/payments"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -20,6 +21,7 @@ type Handler struct {
 
 var domainErrors = map[error]httputil.ErrSpec{
 	ErrNotFound:              {Status: http.StatusNotFound, Message: "Not found."},
+	ErrInvalid:               {Status: http.StatusUnprocessableEntity},
 	ErrForbidden:             {Status: http.StatusForbidden, Message: "You do not have permission to do that."},
 	ErrBookingDisabled:       {Status: http.StatusForbidden, Message: "Session booking is turned off for your organization."},
 	ErrSlotTaken:             {Status: http.StatusConflict, Message: "That slot was just booked by someone else. Pick another time."},
@@ -28,13 +30,12 @@ var domainErrors = map[error]httputil.ErrSpec{
 	ErrPackSold:              {Status: http.StatusConflict, Message: "Someone has already bought this pack, so its records must stay. Make it inactive instead."},
 	ErrFreePackClaimed:       {Status: http.StatusConflict, Message: "You have already claimed this free pack."},
 	billing.ErrAddressNeeded: {Status: http.StatusUnprocessableEntity, Message: "Add your billing address on the Invoices page in settings first."},
-	ErrInvalid:               {Status: http.StatusUnprocessableEntity},
 
 	payments.ErrUnknownProvider:  {Status: http.StatusUnprocessableEntity, Message: "Unknown payment provider."},
 	payments.ErrUnsupportedRoute: {Status: http.StatusUnprocessableEntity, Message: "We can't take payments in your country and currency yet."},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong.")
 
 func parseRange(r *http.Request) (time.Time, time.Time, error) {
 	now := time.Now()

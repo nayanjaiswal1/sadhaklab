@@ -409,7 +409,7 @@ func (h *Handler) handleSaveOnboarding(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err.Error() {
 		case "invalid_slug", "reserved_slug", "invalid_name", "invalid_org_type":
-			httputil.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+			h.mapOrgError(w, err)
 		default:
 			httputil.WriteError(w, http.StatusInternalServerError, "Failed to save onboarding step.")
 		}

@@ -102,7 +102,7 @@ func setCourseIDsTx(ctx context.Context, tx pgx.Tx, orgID, couponID string, cour
 		return fmt.Errorf("coupons: verify course scope: %w", err)
 	}
 	if validCount != len(uniqueStrings(courseIDs)) {
-		return fmt.Errorf("%w: one or more course_ids do not belong to this organization", ErrInvalid)
+		return fmt.Errorf("%w: one or more courses do not belong to this organization", ErrInvalid)
 	}
 
 	if _, err := tx.Exec(ctx,
@@ -262,11 +262,11 @@ func (r *Repo) Create(ctx context.Context, c Coupon, courseIDs []string) (Coupon
 		var txErr error
 		created, txErr = scanCoupon(tx.QueryRow(ctx,
 			`INSERT INTO coupons (org_id, code, description, discount_type, discount_value,
-			   max_discount_cents, max_redemptions, starts_at, expires_at, created_by, min_purchase_cents, max_per_user)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			   max_discount_cents, max_redemptions, starts_at, expires_at, created_by, min_purchase_cents, max_per_user, is_active)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 			 RETURNING `+couponColumns,
 			c.OrgID, c.Code, c.Description, c.DiscountType, c.DiscountValue,
-			c.MaxDiscountCents, c.MaxRedemptions, c.StartsAt, c.ExpiresAt, c.CreatedBy, c.MinPurchaseCents, c.MaxPerUser,
+			c.MaxDiscountCents, c.MaxRedemptions, c.StartsAt, c.ExpiresAt, c.CreatedBy, c.MinPurchaseCents, c.MaxPerUser, c.IsActive,
 		))
 		if txErr != nil {
 			var pgErr *pgconn.PgError
@@ -352,11 +352,11 @@ func (r *Repo) Update(ctx context.Context, orgID, id string, u CouponUpdate) (Co
 			if errors.As(txErr, &pgErr) && pgErr.Code == "23514" {
 				switch pgErr.ConstraintName {
 				case "coupons_redeemed_count_check":
-					return fmt.Errorf("%w: max_redemptions cannot be set below the current redeemed count", ErrInvalid)
+					return fmt.Errorf("%w: the redemption limit cannot be below the times already redeemed", ErrInvalid)
 				case "coupons_window_check":
-					return fmt.Errorf("%w: expires_at must be after starts_at", ErrInvalid)
+					return fmt.Errorf("%w: the coupon must expire after it starts", ErrInvalid)
 				default:
-					return fmt.Errorf("%w: %s", ErrInvalid, pgErr.ConstraintName)
+					return fmt.Errorf("%w: one of the limits is out of range", ErrInvalid)
 				}
 			}
 			return fmt.Errorf("coupons: update: %w", txErr)
@@ -373,15 +373,54 @@ func (r *Repo) Update(ctx context.Context, orgID, id string, u CouponUpdate) (Co
 	return updated, nil
 }
 
-func (r *Repo) Deactivate(ctx context.Context, orgID, id string) error {
-	tag, err := r.pool.Exec(ctx,
-		`UPDATE coupons SET is_active = false, updated_at = now() WHERE id = $1 AND org_id = $2`, id, orgID,
-	)
+func (r *Repo) SetActive(ctx context.Context, orgID, id string, active bool) (Coupon, error) {
+	c, err := scanCoupon(r.pool.QueryRow(ctx,
+		`UPDATE coupons SET is_active = $3, updated_at = now() WHERE id = $1 AND org_id = $2 RETURNING `+couponColumns,
+		id, orgID, active,
+	))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Coupon{}, ErrNotFound
+	}
 	if err != nil {
-		return fmt.Errorf("coupons: deactivate: %w", err)
+		return Coupon{}, fmt.Errorf("coupons: set active: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+	c.CourseIDs, err = r.courseIDsFor(ctx, c.ID)
+	if err != nil {
+		return Coupon{}, fmt.Errorf("coupons.SetActive: %w", err)
 	}
-	return nil
+	return c, nil
+}
+
+func (r *Repo) Delete(ctx context.Context, orgID, id string) (Coupon, error) {
+	var deleted Coupon
+	err := r.tx(ctx, func(tx pgx.Tx) error {
+		var txErr error
+		deleted, txErr = scanCoupon(tx.QueryRow(ctx,
+			`SELECT `+couponColumns+` FROM coupons WHERE id = $1 AND org_id = $2 FOR UPDATE`, id, orgID,
+		))
+		if errors.Is(txErr, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if txErr != nil {
+			return fmt.Errorf("coupons: delete: lock coupon: %w", txErr)
+		}
+		var used bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM coupon_redemptions WHERE coupon_id = $1)
+			     OR EXISTS(SELECT 1 FROM purchases WHERE coupon_id = $1)`, id,
+		).Scan(&used); err != nil {
+			return fmt.Errorf("coupons: delete: check use: %w", err)
+		}
+		if used || deleted.RedeemedCount > 0 {
+			return ErrInUse
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM coupons WHERE id = $1 AND org_id = $2`, id, orgID); err != nil {
+			return fmt.Errorf("coupons: delete: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Coupon{}, fmt.Errorf("coupons.Delete: %w", err)
+	}
+	return deleted, nil
 }

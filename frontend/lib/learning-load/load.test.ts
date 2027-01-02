@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildLoadItems, isOverloaded, wouldOverload } from "@/lib/learning-load/load";
+import { buildLoadItems, isOverloaded, keepGoingItems, wouldOverload } from "@/lib/learning-load/load";
 import type { Enrollment } from "@/lib/server/courses";
 import type { UserPathSummary } from "@/lib/server/paths";
 
@@ -24,6 +24,26 @@ describe("buildLoadItems", () => {
     expect(items.find((i) => i.id === "l-owned")?.pause).toBe("archive");
     expect(items.find((i) => i.id === "l-open")?.pause).toBe("untrack");
     expect(items.find((i) => i.id === "r-active")?.pause).toBe("archive");
+  });
+});
+
+describe("keepGoingItems", () => {
+  const next = { key: "c-a", href: "/courses/a/learn" };
+  const load = (courses: string[], paths: string[], remind = true) => ({
+    items: buildLoadItems(courses.map((c) => course(c, 1, 10)), paths.map((p) => path(p, { solved_count: 1 }))),
+    remind,
+  });
+
+  it("lists everything the reminder counts, the next step included", () => {
+    const five = load(["a", "b", "c"], ["p", "q"]);
+    expect(isOverloaded(five)).toBe(true);
+    expect(keepGoingItems(five, next, false)).toHaveLength(5);
+  });
+
+  it("leaves out the next step when there is no count to match, and paths on a courses-only account", () => {
+    expect(keepGoingItems(load(["a", "b"], ["p"]), next, false).map((i) => i.id)).toEqual(["b", "p"]);
+    expect(keepGoingItems(load(["a", "b"], ["p"]), { key: "s-p", href: "https://x.test" }, false).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(keepGoingItems(load(["a", "b"], ["p", "q"]), undefined, true).map((i) => i.id)).toEqual(["a", "b"]);
   });
 });
 

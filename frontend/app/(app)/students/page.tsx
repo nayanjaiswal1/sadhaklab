@@ -12,7 +12,7 @@ import { CopyLinkButton } from "@/components/tutor/copy-link-button";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import { viewerTimeZone } from "@/lib/server/auth";
-import { requireAnyPermission } from "@/lib/server/permissions";
+import { getMyPermissions, requireAnyPermission } from "@/lib/server/permissions";
 import { getBookingConfig, listPacks } from "@/lib/server/sessions";
 import { formatDate, formatDateTime } from "@/lib/tickets/format";
 import { getTutorClass, getTutorStudents, requireTutorOrg } from "@/lib/tutor/server";
@@ -28,20 +28,22 @@ export default async function StudentsPage({ searchParams }: Props) {
   await requireAnyPermission([PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING]);
   const { q = "", page: rawPage } = await searchParams;
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
-  const [{ items, total, page_size }, { teachers }, { config }, packs, timeZone] = await Promise.all([
+  const [{ items, total, page_size }, { teachers }, { config }, packs, timeZone, perms] = await Promise.all([
     getTutorStudents(q, page),
     getTutorClass(),
     getBookingConfig(),
     listPacks(),
     viewerTimeZone(),
+    getMyPermissions(),
   ]);
   const pages = Math.max(1, Math.ceil(total / page_size));
   const pageHref = (n: number) => `${ROUTES.STUDENTS}?${new URLSearchParams({ ...(q && { q }), page: String(n) })}`;
+  const managesPolicy = perms.includes(PERMISSIONS.MENTORING.MANAGE_BOOKING_POLICY);
   const setup = [
     { done: teachers.length > 0, label: "Set the days and times students can book", href: ROUTES.SESSION_AVAILABILITY },
     { done: config.enabled && config.meeting_url !== "", label: "Turn on booking and add your meeting link", href: ROUTES.SESSION_BOOKING_SETTINGS },
-    { done: packs.length > 0, label: "Add your class rates and how to pay you", href: ROUTES.SESSION_BOOKING_SETTINGS },
-  ].filter((s) => !s.done);
+    { done: packs.length > 0, label: "Add your class rates, make them active and say how to pay you", href: ROUTES.SESSION_BOOKING_SETTINGS },
+  ].filter((s) => !s.done && (managesPolicy || s.href !== ROUTES.SESSION_BOOKING_SETTINGS));
 
   return (
     <div className="page-container space-y-6">

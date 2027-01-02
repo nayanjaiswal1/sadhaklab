@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/groups"
 	"github.com/mindforge/backend/internal/jobs"
 	"github.com/nayanjaiswal1/kit/httputil"
@@ -35,7 +36,7 @@ func (h *Handler) HandleImportParse(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := ParseStudentExcel(file)
 	if err != nil {
-		httputil.WriteError(w, http.StatusUnprocessableEntity, "Could not read the uploaded file: "+err.Error())
+		httputil.WriteError(w, http.StatusUnprocessableEntity, "Could not read the uploaded file. "+errtext.Sentence(err))
 		return
 	}
 
@@ -119,7 +120,7 @@ func (h *Handler) HandleImportConfirm(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.repo.UpsertGroupMemberDetails(r.Context(), groupID, rows, body.LockedFields); err != nil {
 		if errors.Is(err, ErrConflict) {
-			httputil.WriteError(w, http.StatusConflict, err.Error())
+			httputil.WriteError(w, http.StatusConflict, errtext.Message(err, ErrConflict))
 			return
 		}
 		writeDomainError(w, err)

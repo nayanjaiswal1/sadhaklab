@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { ALL_NAV_ITEMS, useAllVisibleNavItems } from "@/lib/nav";
 import { useBranding } from "@/lib/branding-context";
-import { hasOwnPage, humanizeSegment, pageTitleLabel } from "@/lib/breadcrumb-labels";
+import { CRUMB_META, hasOwnPage, humanizeSegment, pageTitleLabel } from "@/lib/breadcrumb-labels";
 
 const NAV_HREFS = new Set(Object.values(ALL_NAV_ITEMS).map((i) => i.href));
 const SEEN_PAGE_NAMES = new Map<string, string>();
@@ -25,16 +25,22 @@ function usePageName(pathname: string): string | null {
   return label;
 }
 
+function readCrumbNames(): string {
+  const metas = document.head.querySelectorAll<HTMLMetaElement>(`meta[name="${CRUMB_META}"]`);
+  return JSON.stringify([...metas].map((m) => [m.getAttribute("property"), m.content]));
+}
+
 export function useBreadcrumbTrail(pathname: string) {
   const items = useAllVisibleNavItems();
   const pageName = usePageName(pathname);
+  const given = new Map<string, string>(JSON.parse(useSyncExternalStore(subscribeTitle, readCrumbNames, () => "[]")));
   const navLabels = new Map(items.map((i) => [i.href, i.label]));
   const segments = pathname.split("/").filter(Boolean);
   return segments
     .map((segment, i) => {
       const href = "/" + segments.slice(0, i + 1).join("/");
       const current = i === segments.length - 1;
-      return { href, label: navLabels.get(href) ?? (current ? pageName : SEEN_PAGE_NAMES.get(href)) ?? humanizeSegment(segment, href), current };
+      return { href, label: navLabels.get(href) ?? given.get(href) ?? (current ? pageName : SEEN_PAGE_NAMES.get(href)) ?? humanizeSegment(segment, href), current };
     })
     .filter((crumb) => crumb.current || (hasOwnPage(crumb.href) && (navLabels.has(crumb.href) || !NAV_HREFS.has(crumb.href))))
     .filter((crumb, i, all) => i === all.length - 1 || crumb.label !== all[i + 1].label);

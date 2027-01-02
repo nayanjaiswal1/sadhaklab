@@ -10,6 +10,7 @@ import { getFeatureConfig } from "@/lib/server/features";
 import { FEATURES } from "@/lib/features";
 import { LessonVideoManager } from "@/components/courses/lesson-video-manager";
 import { CourseArchiveButton } from "@/components/courses/course-archive-button";
+import { CourseDeleteButton } from "@/components/courses/course-delete-button";
 import { ModuleEditor } from "@/components/courses/module-editor";
 import { ModuleLabAttach } from "@/components/courses/module-lab-attach";
 import { ModuleLabRequiredToggle } from "@/components/courses/module-lab-required-toggle";
@@ -97,6 +98,9 @@ export default async function InstructorCourseDetailPage({ params }: Props) {
           )}
           {myPerms.includes(PERMISSIONS.COURSES.DELETE) && (
             <CourseArchiveButton archived={tree.status === "archived"} courseId={id} title={tree.title} />
+          )}
+          {tree.status === "archived" && myPerms.includes(PERMISSIONS.COURSES.DELETE) && (
+            <CourseDeleteButton courseId={id} title={tree.title} />
           )}
         </nav>
       </PageHeader>

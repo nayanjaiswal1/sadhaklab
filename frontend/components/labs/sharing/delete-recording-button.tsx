@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -8,6 +8,7 @@ import { Button } from "@nayanjaiswal1/kit/ui/button"
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog"
 import { deleteRecordingAction } from "@/lib/labs/sharing-actions"
 import ROUTES from "@/lib/routes"
+import { useActionTransition } from "@/lib/use-action-transition"
 
 interface DeleteRecordingButtonProps {
   id: string
@@ -17,7 +18,7 @@ interface DeleteRecordingButtonProps {
 export function DeleteRecordingButton({ id, labTitle }: DeleteRecordingButtonProps) {
   const router = useRouter()
   const [confirming, setConfirming] = useState(false)
-  const [pending, startTransition] = useTransition()
+  const [pending, startTransition] = useActionTransition()
 
   function remove() {
     startTransition(async () => {

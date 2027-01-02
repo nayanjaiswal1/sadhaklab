@@ -145,9 +145,7 @@ func main() {
 	if err != nil {
 		fatal("secrets vault init failed", err)
 	}
-	aiModelStore := aimodels.NewStore(pool, secretsVault, authz.NewService(authz.NewRepo(pool), authz.NewCache(rdb)), aimodels.Target{
-		Kind: cfg.LLMProvider, Model: cfg.LLMModel, LLM: llm.NewProvider(cfg.LLMProvider, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMBaseURL),
-	})
+	aiModelStore := aimodels.NewStore(pool, secretsVault, authz.NewService(authz.NewRepo(pool), authz.NewCache(rdb)), aimodels.ServerTarget(cfg.LLMProvider, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMBaseURL))
 	aiUsage := aiusage.NewRecorder(pool, aiPrices, nil, cfg.LLMGlobalDailyBudgetUSD)
 	aiProvider := llm.LLMProvider(aimodels.NewRouter(aiModelStore, aiUsage, ratelimit.New(rdb), cfg.LLMUserMaxPerHour, cfg.LLMUserMaxPerDay))
 	slog.Info("ai provider configured", "provider", cfg.LLMProvider, "available", aiProvider.Available())

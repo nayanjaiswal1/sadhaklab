@@ -215,6 +215,12 @@ MAX_ATTEMPTS and surface the server's message.
 
 startLabSessionAction that queues behind a full free pool.
 
+## terminal-options.ts
+
+### `minimumContrastRatio: 4.5,`
+
+Programs print dim grey (brightBlack) that is unreadable on the dark panel; xterm lifts any colour below this ratio.
+
 ## terminal-retry.ts
 
 ### `const CLOSE_CODE_BASE = 4000`

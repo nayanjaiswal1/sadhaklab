@@ -35,6 +35,7 @@ func (s *Service) executorFor(c CodingContent) CodeExecutor {
 }
 
 var (
+	ErrCourseNotPublished  = errors.New("assessment: course is not published")
 	ErrNotAssigned         = errors.New("assessment: not assigned to you")
 	ErrNotOpen             = errors.New("assessment: not open for attempts")
 	ErrNoAttemptsLeft      = errors.New("assessment: no attempts remaining")

@@ -52,10 +52,10 @@ func normalizeAndValidateEvent(e Event) (Event, error) {
 		return Event{}, fmt.Errorf("%w: visibility must be one of private, shared, public", ErrInvalid)
 	}
 	if e.StartsAt.IsZero() {
-		return Event{}, fmt.Errorf("%w: starts_at is required", ErrInvalid)
+		return Event{}, fmt.Errorf("%w: a start time is required", ErrInvalid)
 	}
 	if !validate.ValidOptionalRange(e.StartsAt, e.EndsAt) {
-		return Event{}, fmt.Errorf("%w: ends_at must be after starts_at", ErrInvalid)
+		return Event{}, fmt.Errorf("%w: the end must be after the start", ErrInvalid)
 	}
 	if e.RecurrenceRule != nil && *e.RecurrenceRule != "" {
 		if _, err := ParseRRule(*e.RecurrenceRule); err != nil {

@@ -13,7 +13,7 @@ import { CALENDAR_PRIORITY_OPTIONS } from "@/lib/calendar/types";
 import type { CalendarEventPriority } from "@/lib/calendar/types";
 import { DateInput } from "@/components/shared/date-input";
 
-interface EnhancedQuickCreateProps {
+export interface EnhancedQuickCreateProps {
   defaultStart: Date;
   defaultEnd: Date;
   onCreate: (
@@ -101,145 +101,147 @@ export function EnhancedQuickCreate({ defaultStart, defaultEnd, onCreate, onCanc
   const isValidDuration = durationMinutes > 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="subsection-title">{isTask ? "New task" : "New event"}</h2>
-      <div className="space-y-2">
-        <div className="text-xs font-medium text-muted-foreground">Type</div>
-        <SegmentedControl
-          label="Event or task"
-          options={ENTRY_TYPE_OPTIONS}
-          value={isTask ? "task" : "event"}
-          onChange={(v) => setIsTask(v === "task")}
-        />
-      </div>
+    <div className="flex min-h-0 flex-col">
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
+        <h2 className="subsection-title">{isTask ? "New task" : "New event"}</h2>
+        <div className="space-y-2">
+          <div className="text-xs font-medium text-muted-foreground">Type</div>
+          <SegmentedControl
+            label="Event or task"
+            options={ENTRY_TYPE_OPTIONS}
+            value={isTask ? "task" : "event"}
+            onChange={(v) => setIsTask(v === "task")}
+          />
+        </div>
 
-      <div className="space-y-2">
-        <label className="block text-xs font-medium text-muted-foreground" htmlFor={`${uid}-title`}>
-          {isTask ? "Task title" : "Event title"}
-        </label>
-        <Input
-          className="text-sm"
-          id={`${uid}-title`}
-          placeholder={isTask ? "Study JavaScript…" : "Team meeting…"}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-        />
-      </div>
+        <div className="space-y-2">
+          <label className="block text-xs font-medium text-muted-foreground" htmlFor={`${uid}-title`}>
+            {isTask ? "Task title" : "Event title"}
+          </label>
+          <Input
+            className="text-sm"
+            id={`${uid}-title`}
+            placeholder={isTask ? "Study JavaScript…" : "Team meeting…"}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+        </div>
 
-      <div className="space-y-1.5">
-        <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-date`}>Date</label>
-        <DateInput className="text-sm" id={`${uid}-date`} value={date} onChange={(e) => setDate(e.target.value)} />
-      </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-date`}>Date</label>
+          <DateInput className="text-sm" id={`${uid}-date`} value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
 
-      {!isTask && (
-        <div className="space-y-3">
+        {!isTask && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-start`}>Start</label>
+                <Input
+                  className="text-sm"
+                  id={`${uid}-start`}
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-end`}>End</label>
+                <Input
+                  className="text-sm"
+                  id={`${uid}-end`}
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex-between rounded-md bg-muted/50 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Clock aria-hidden className="h-4 w-4 text-muted-foreground" />
+                {isValidDuration && <span className="text-sm font-medium">{durationText}</span>}
+              </div>
+              {!isValidDuration && (
+                <div className="flex items-center gap-1 text-xs text-destructive">
+                  <AlertCircle aria-hidden className="h-3.5 w-3.5" />
+                  End must be after start
+                </div>
+              )}
+            </div>
+
+            <TimeBlockPresets onSelect={handlePresetSelect} />
+          </div>
+        )}
+
+        {isTask && (
           <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-start`}>Start</label>
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-due`}>Due time</label>
               <Input
                 className="text-sm"
-                id={`${uid}-start`}
+                id={`${uid}-due`}
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-end`}>End</label>
-              <Input
-                className="text-sm"
-                id={`${uid}-end`}
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-              />
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-priority`}>Priority</label>
+              <Select value={priority} onValueChange={(v) => setPriority(v as CalendarEventPriority)}>
+                <SelectTrigger aria-label="Task priority" className="text-sm" id={`${uid}-priority`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CALENDAR_PRIORITY_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
+        )}
 
-          <div className="flex-between rounded-md bg-muted/50 px-3 py-2">
-            <div className="flex items-center gap-2">
-              <Clock aria-hidden className="h-4 w-4 text-muted-foreground" />
-              {isValidDuration && <span className="text-sm font-medium">{durationText}</span>}
-            </div>
-            {!isValidDuration && (
-              <div className="flex items-center gap-1 text-xs text-destructive">
-                <AlertCircle aria-hidden className="h-3.5 w-3.5" />
-                End must be after start
-              </div>
-            )}
-          </div>
-
-          <TimeBlockPresets onSelect={handlePresetSelect} />
-        </div>
-      )}
-
-      {isTask && (
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-due`}>Due time</label>
+        {!isTask && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-guests`}>Guests (optional)</label>
             <Input
+              aria-describedby={`${uid}-guests-hint`}
+              aria-invalid={badGuest ? true : undefined}
               className="text-sm"
-              id={`${uid}-due`}
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
+              id={`${uid}-guests`}
+              placeholder="name@example.com, …"
+              type="text"
+              value={guests}
+              onChange={(e) => setGuests(e.target.value)}
             />
+            <p className={badGuest ? "text-xs text-destructive" : "text-xs text-muted-foreground"} id={`${uid}-guests-hint`}>
+              {badGuest ? `${badGuest} isn't a valid email.` : "Separate emails with commas. They can view the event."}
+            </p>
           </div>
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-priority`}>Priority</label>
-            <Select value={priority} onValueChange={(v) => setPriority(v as CalendarEventPriority)}>
-              <SelectTrigger aria-label="Task priority" className="text-sm" id={`${uid}-priority`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CALENDAR_PRIORITY_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      )}
+        )}
 
-      {!isTask && (
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-guests`}>Guests (optional)</label>
-          <Input
-            aria-describedby={`${uid}-guests-hint`}
-            aria-invalid={badGuest ? true : undefined}
-            className="text-sm"
-            id={`${uid}-guests`}
-            placeholder="name@example.com, …"
-            type="text"
-            value={guests}
-            onChange={(e) => setGuests(e.target.value)}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-notes`}>Notes (optional)</label>
+          <Textarea
+            className="min-h-20 resize-none text-sm"
+            id={`${uid}-notes`}
+            placeholder="Add context, links, or details…"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
           />
-          <p className={badGuest ? "text-xs text-destructive" : "text-xs text-muted-foreground"} id={`${uid}-guests-hint`}>
-            {badGuest ? `${badGuest} isn't a valid email.` : "Separate emails with commas. They can view the event."}
-          </p>
         </div>
-      )}
 
-      <div className="space-y-2">
-        <label className="text-xs font-medium text-muted-foreground" htmlFor={`${uid}-notes`}>Notes (optional)</label>
-        <Textarea
-          className="min-h-20 resize-none text-sm"
-          id={`${uid}-notes`}
-          placeholder="Add context, links, or details…"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
       </div>
-
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex shrink-0 justify-end gap-2 border-t border-border p-3">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>

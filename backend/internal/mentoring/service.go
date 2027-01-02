@@ -104,7 +104,7 @@ func (s *Service) AssignTicket(ctx context.Context, orgID, ticketID, mentorID, a
 		return tickets.Ticket{}, fmt.Errorf("mentoring.AssignTicket: %w", err)
 	}
 	if !isMentor {
-		return tickets.Ticket{}, fmt.Errorf("%w: mentor_id must be a mentor in this organization", ErrInvalid)
+		return tickets.Ticket{}, fmt.Errorf("%w: that user is not a mentor in this organization", ErrInvalid)
 	}
 	return s.repo.AssignTicket(ctx, orgID, ticketID, mentorID, assignedBy)
 }
@@ -131,7 +131,7 @@ func (s *Service) SetMentorVerified(ctx context.Context, orgID, mentorID string,
 		return fmt.Errorf("mentoring.SetMentorVerified: %w", err)
 	}
 	if !isMentor {
-		return fmt.Errorf("%w: mentor_id must be a mentor in this organization", ErrInvalid)
+		return fmt.Errorf("%w: that user is not a mentor in this organization", ErrInvalid)
 	}
 	return s.repo.SetMentorVerified(ctx, mentorID, verified, callerID)
 }
@@ -145,7 +145,7 @@ func (s *Service) GetOrCreateConversation(ctx context.Context, orgID, studentID,
 		return MentorConversation{}, fmt.Errorf("mentoring.GetOrCreateConversation: %w", err)
 	}
 	if !isMentor {
-		return MentorConversation{}, fmt.Errorf("%w: mentor_id must be a mentor in this organization", ErrInvalid)
+		return MentorConversation{}, fmt.Errorf("%w: that user is not a mentor in this organization", ErrInvalid)
 	}
 	return s.repo.GetOrCreateConversation(ctx, orgID, studentID, mentorID)
 }

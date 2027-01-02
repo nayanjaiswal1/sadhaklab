@@ -64,7 +64,7 @@ export function EntryRow({ entry }: EntryRowProps) {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete &quot;{entry.title}&quot;?</AlertDialogTitle>
               <AlertDialogDescription>
-                This removes it from every user&apos;s sidebar panel immediately. This can&apos;t be undone.
+                This removes it from everyone&apos;s What&apos;s new list right away. This can&apos;t be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

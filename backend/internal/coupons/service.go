@@ -50,10 +50,10 @@ func (s *Service) Preview(ctx context.Context, orgID, userID, courseID, code str
 func (s *Service) Create(ctx context.Context, c Coupon, courseIDs []string) (Coupon, error) {
 	c.Code = NormalizeCode(c.Code)
 	if !codePattern.MatchString(c.Code) {
-		return Coupon{}, fmt.Errorf("%w: code must be 3-32 characters, uppercase letters/digits/-/_ only", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the code must be 3 to 32 characters: letters, digits, - and _ only", ErrInvalid)
 	}
 	if c.DiscountType != DiscountTypePercent && c.DiscountType != DiscountTypeFixed {
-		return Coupon{}, fmt.Errorf("%w: discount_type must be \"percent\" or \"fixed\"", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the discount must be a percent or a fixed amount", ErrInvalid)
 	}
 	if c.DiscountType == DiscountTypePercent && (c.DiscountValue < 1 || c.DiscountValue > 100) {
 		return Coupon{}, fmt.Errorf("%w: a percent discount must be between 1 and 100", ErrInvalid)
@@ -62,13 +62,13 @@ func (s *Service) Create(ctx context.Context, c Coupon, courseIDs []string) (Cou
 		return Coupon{}, fmt.Errorf("%w: a fixed discount must be greater than 0", ErrInvalid)
 	}
 	if c.MaxDiscountCents != nil && *c.MaxDiscountCents <= 0 {
-		return Coupon{}, fmt.Errorf("%w: max_discount_cents must be positive when set", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the discount cap must be above 0, or left blank", ErrInvalid)
 	}
 	if c.MaxRedemptions != nil && *c.MaxRedemptions <= 0 {
-		return Coupon{}, fmt.Errorf("%w: max_redemptions must be positive when set", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the redemption limit must be above 0, or left blank", ErrInvalid)
 	}
 	if c.StartsAt != nil && c.ExpiresAt != nil && !c.ExpiresAt.After(*c.StartsAt) {
-		return Coupon{}, fmt.Errorf("%w: expires_at must be after starts_at", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the coupon must expire after it starts", ErrInvalid)
 	}
 	if err := validateLimits(c.MinPurchaseCents, c.MaxPerUser); err != nil {
 		return Coupon{}, err
@@ -86,20 +86,20 @@ func (s *Service) Get(ctx context.Context, orgID, id string) (Coupon, error) {
 
 func validateLimits(minPurchaseCents, maxPerUser int) error {
 	if minPurchaseCents < 0 {
-		return fmt.Errorf("%w: min_purchase_cents cannot be negative", ErrInvalid)
+		return fmt.Errorf("%w: the minimum purchase cannot be negative", ErrInvalid)
 	}
 	if maxPerUser < 1 {
-		return fmt.Errorf("%w: max_per_user must be at least 1", ErrInvalid)
+		return fmt.Errorf("%w: uses per learner must be at least 1", ErrInvalid)
 	}
 	return nil
 }
 
 func (s *Service) Update(ctx context.Context, orgID, id string, u CouponUpdate) (Coupon, error) {
 	if u.MaxRedemptions != nil && *u.MaxRedemptions <= 0 {
-		return Coupon{}, fmt.Errorf("%w: max_redemptions must be positive when set", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the redemption limit must be above 0, or left blank", ErrInvalid)
 	}
 	if u.MaxDiscountCents != nil && *u.MaxDiscountCents <= 0 {
-		return Coupon{}, fmt.Errorf("%w: max_discount_cents must be positive when set", ErrInvalid)
+		return Coupon{}, fmt.Errorf("%w: the discount cap must be above 0, or left blank", ErrInvalid)
 	}
 	if err := validateLimits(u.MinPurchaseCents, u.MaxPerUser); err != nil {
 		return Coupon{}, err
@@ -107,6 +107,10 @@ func (s *Service) Update(ctx context.Context, orgID, id string, u CouponUpdate) 
 	return s.repo.Update(ctx, orgID, id, u)
 }
 
-func (s *Service) Deactivate(ctx context.Context, orgID, id string) error {
-	return s.repo.Deactivate(ctx, orgID, id)
+func (s *Service) SetActive(ctx context.Context, orgID, id string, active bool) (Coupon, error) {
+	return s.repo.SetActive(ctx, orgID, id, active)
+}
+
+func (s *Service) Delete(ctx context.Context, orgID, id string) (Coupon, error) {
+	return s.repo.Delete(ctx, orgID, id)
 }

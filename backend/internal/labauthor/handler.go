@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/labblock"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -55,7 +56,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	if errors.Is(err, ErrRateLimited) {
 		w.Header().Set("Retry-After", "60")
 	}
-	httputil.WriteDomainError(w, err, errSpecs, "Something went wrong.")
+	errtext.WriteDomainError(w, err, errSpecs, "Something went wrong.")
 }
 
 func WriteError(w http.ResponseWriter, err error) { writeErr(w, err) }

@@ -350,10 +350,16 @@ course refund (payments.manage_refunds).
 
 ### `const PermissionManageBooking`
 
-PermissionManageBooking gates the org-admin surface of this package:
-editing the booking policy, creating credit packs, granting credits, and
-scheduling a whole-group session. Seeded in 013_mentor_session_booking.sql
-via the same authz catalogue every other permission code lives in.
+PermissionManageBooking gates scheduling a whole-group session, and the
+private-teacher student pages in the tutor package.
+
+### `const PermissionManagePolicy`
+
+PermissionManagePolicy gates everything that changes the whole organization:
+the booking policy, credit packs, credit grants and recorded payments (a
+recorded payment also adds credits, so a weaker code there would bypass the
+grant check). Split from PermissionManageBooking in migration 040, because
+instructors hold that one.
 
 ### `const FeatureKey`
 
@@ -817,7 +823,8 @@ Credits — read your own balance, browse and buy packs.
 Refunding a pack is money movement, so it is gated by the same
 permission as a course refund, not by manage_booking.
 
-Org-admin surface.
+Org-admin surface. `packs?all=true` is gated too: an inactive pack is one
+nobody has checked yet, so learners must not be able to list it.
 
 ## service.go
 

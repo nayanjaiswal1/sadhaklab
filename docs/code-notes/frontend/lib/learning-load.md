@@ -32,6 +32,11 @@ Nearest to done first.
 
 False once the learner chose "Don't show this again" (ui_prefs.focus_nudge = "off").
 
+### `export function keepGoingItems(load: LearningLoad, next: ...`
+
+The dashboard's "Keep going" rows. While the reminder shows, its count is the length of this list, so the next step
+stays in. Otherwise the next step is left out, because the card above already shows it.
+
 ### `export function wouldOverload(load: LearningLoad): boolean {`
 
 Starting one more would go past the limit.

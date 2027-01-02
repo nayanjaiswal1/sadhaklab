@@ -14,7 +14,7 @@ type Router struct {
 func New(pool *pgxpool.Pool) *Router {
 	repo := NewRepo(pool)
 	service := NewService(repo)
-	return &Router{handler: &Handler{service: service}, Service: service}
+	return &Router{handler: &Handler{service: service, audit: authz.NewAuditRepo(pool)}, Service: service}
 }
 
 func (rt *Router) RegisterRoutes(r chi.Router, authzSvc *authz.Service) {
@@ -26,6 +26,7 @@ func (rt *Router) RegisterRoutes(r chi.Router, authzSvc *authz.Service) {
 		r.Get("/api/coupons", rt.handler.List)
 		r.Get("/api/coupons/{couponID}", rt.handler.Get)
 		r.Patch("/api/coupons/{couponID}", rt.handler.Update)
-		r.Delete("/api/coupons/{couponID}", rt.handler.Deactivate)
+		r.Put("/api/coupons/{couponID}/active", rt.handler.SetActive)
+		r.Delete("/api/coupons/{couponID}", rt.handler.Delete)
 	})
 }

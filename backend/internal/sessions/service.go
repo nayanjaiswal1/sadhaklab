@@ -69,7 +69,7 @@ func (s *Service) UpdateConfig(ctx context.Context, c Config) (Config, error) {
 	case len(c.PaymentNote) > 1000:
 		return Config{}, fmt.Errorf("%w: keep the payment details under 1000 characters", ErrInvalid)
 	case c.MeetingURL != "" && !validMeetingURL(c.MeetingURL):
-		return Config{}, fmt.Errorf("%w: the meeting link must start with https://", ErrInvalid)
+		return Config{}, fmt.Errorf("%w: enter a full https:// link for the meeting", ErrInvalid)
 	}
 	return s.repo.UpsertConfig(ctx, c)
 }
@@ -150,6 +150,13 @@ func (s *Service) Slots(ctx context.Context, orgID, mentorID string, from, to ti
 	return ExpandSlots(rules, exceptions, busy, from, to, time.Now(), cfg)
 }
 
+func hours(n int) string {
+	if n == 1 {
+		return "1 hour"
+	}
+	return fmt.Sprintf("%d hours", n)
+}
+
 type BookRequest struct {
 	OrgID      string
 	CallerID   string
@@ -191,7 +198,7 @@ func (s *Service) Book(ctx context.Context, req BookRequest) (Session, error) {
 
 	now := time.Now()
 	if req.StartsAt.Before(now.Add(time.Duration(cfg.MinNoticeHours) * time.Hour)) {
-		return Session{}, fmt.Errorf("%w: sessions must be booked at least %d hour(s) in advance", ErrInvalid, cfg.MinNoticeHours)
+		return Session{}, fmt.Errorf("%w: sessions must be booked at least %s in advance", ErrInvalid, hours(cfg.MinNoticeHours))
 	}
 	if req.StartsAt.After(now.AddDate(0, 0, cfg.BookingHorizonDays)) {
 		return Session{}, fmt.Errorf("%w: sessions cannot be booked more than %d days ahead", ErrInvalid, cfg.BookingHorizonDays)
@@ -439,7 +446,7 @@ func (s *Service) RetryLink(ctx context.Context, orgID, sessionID, callerID stri
 
 func (s *Service) SetOutcome(ctx context.Context, orgID, sessionID, callerID, status string) (Session, error) {
 	if status != StatusCompleted && status != StatusNoShow {
-		return Session{}, fmt.Errorf("%w: outcome must be completed or no_show", ErrInvalid)
+		return Session{}, fmt.Errorf("%w: mark the session as completed or as a no-show", ErrInvalid)
 	}
 	sess, err := s.repo.GetSession(ctx, orgID, sessionID, callerID)
 	if err != nil {
@@ -575,7 +582,7 @@ func (s *Service) Reschedule(ctx context.Context, orgID, sessionID, callerID str
 		return Session{}, err
 	}
 	if startsAt.Before(time.Now().Add(time.Duration(cfg.MinNoticeHours) * time.Hour)) {
-		return Session{}, fmt.Errorf("%w: sessions must be moved to a time at least %d hour(s) away", ErrInvalid, cfg.MinNoticeHours)
+		return Session{}, fmt.Errorf("%w: sessions must be moved to a time at least %s away", ErrInvalid, hours(cfg.MinNoticeHours))
 	}
 
 	sess, err := s.repo.GetSession(ctx, orgID, sessionID, callerID)

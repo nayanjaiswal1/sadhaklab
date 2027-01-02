@@ -110,7 +110,7 @@ export function EntryFormDialog({ entry }: EntryFormDialogProps) {
             </div>
             <FormSwitchField
               control={form.control}
-              description="Off keeps this as a draft, hidden from the sidebar panel until switched on."
+              description="Off keeps this as a draft, hidden from What's new until switched on."
               label="Published"
               name="published"
             />

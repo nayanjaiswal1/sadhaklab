@@ -298,10 +298,10 @@ Your most recent and most opened pages; refreshed each time the box opens.
 
 Draw the path inside the box at rest. Off in the sidebar header (it has its own breadcrumb) and on phones.
 
-### `found: FinderGroup | null;`
+### `found: FinderGroup[];`
 
-Catalog courses matching the typed text (`searchFinderCoursesAction`, backend `?q=`, 20 at most), merged into
-Courses after your enrolled ones (`mergeScope`), so search finds courses you have not joined yet.
+Catalog courses (backend `?q=`) and platform or shared paths matching the typed text
+(`searchFinderCatalogAction`, 20 of each at most), merged into Courses and Paths after your enrolled ones (`mergeScope`), so search finds courses and paths you have not joined yet.
 
 ### `const isFinderShortcut = (e: KeyboardEvent) =>`
 

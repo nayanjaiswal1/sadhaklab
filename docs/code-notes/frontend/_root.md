@@ -260,6 +260,9 @@ session.
 
 ### `async function refreshWithRetry(`
 
+A 429 is retried too and ends in a 503, never in /login: it says nothing about the session. Before this, a page whose
+links sent more than 10 requests just as the access token expired (about 14:45 after sign-in) was signed out.
+
 POSTs /api/auth/refresh, retrying only on a network error or 5xx: a backend
 restart (dev live-reload, rolling deploy) takes a few seconds, and treating
 that as a rejected session logs the user out. A 2xx/4xx is returned as-is,
@@ -268,6 +271,11 @@ last attempt fails. Entry pages (/, /org, /login, /register) get one attempt: th
 failed refresh only means the page renders signed out, and the proxy holds the
 navigation with nothing on screen while it waits, so the retries' 1.5 s gaps
 kept /login blank for seconds after a redirect (QA #593).
+
+### `const refreshing = new Map<string, Promise<Response>>()`
+
+Requests that hold the same expired session share one refresh. It only saves calls inside one server process: with two
+replicas the backend's reuse grace still gives every caller the same successor.
 
 ### `...clientHeaders,`
 

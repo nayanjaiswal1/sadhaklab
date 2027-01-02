@@ -1,26 +1,41 @@
 package coupons
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/nayanjaiswal1/kit/httputil"
 	"github.com/nayanjaiswal1/kit/pagination"
 )
 
 type Handler struct {
 	service *Service
+	audit   *authz.AuditRepo
+}
+
+func (h *Handler) recordAudit(r *http.Request, claims *auth.Claims, action, couponID string, diff *authz.AuditDiff) {
+	if err := h.audit.Write(r.Context(), claims.OrgID, claims.UserID, action, "coupon", couponID, diff); err != nil {
+		slog.Error("coupons: record audit", "action", action, "error", err)
+	}
 }
 
 var domainErrors = map[error]httputil.ErrSpec{
 	ErrNotFound: {Status: http.StatusNotFound, Message: "Coupon not found."},
 	ErrInvalid:  {Status: http.StatusUnprocessableEntity},
+	ErrInUse: {
+		Status:  http.StatusConflict,
+		Code:    "coupon_in_use",
+		Message: "This coupon was used in a purchase, so it can't be deleted. Deactivate it instead.",
+	},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong.")
 
 type couponResponse struct {
 	ID               string     `json:"id"`
@@ -68,6 +83,7 @@ type createCouponRequest struct {
 	MaxPerUser       *int       `json:"max_per_user"`
 	StartsAt         *time.Time `json:"starts_at"`
 	ExpiresAt        *time.Time `json:"expires_at"`
+	IsActive         bool       `json:"is_active"`
 }
 
 func perUserOrDefault(n *int) int {
@@ -92,11 +108,13 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		DiscountType: req.DiscountType, DiscountValue: req.DiscountValue, MaxDiscountCents: req.MaxDiscountCents,
 		MaxRedemptions: req.MaxRedemptions, StartsAt: req.StartsAt, ExpiresAt: req.ExpiresAt, CreatedBy: &createdBy,
 		MinPurchaseCents: req.MinPurchaseCents, MaxPerUser: perUserOrDefault(req.MaxPerUser),
+		IsActive: req.IsActive,
 	}, req.CourseIDs)
 	if err != nil {
 		writeDomainError(w, err)
 		return
 	}
+	h.recordAudit(r, claims, "coupon.created", c.ID, &authz.AuditDiff{After: toCouponResponse(c)})
 	httputil.WriteJSON(w, http.StatusCreated, toCouponResponse(c))
 }
 
@@ -164,17 +182,50 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, err)
 		return
 	}
+	h.recordAudit(r, claims, "coupon.updated", c.ID, &authz.AuditDiff{After: toCouponResponse(c)})
 	httputil.WriteJSON(w, http.StatusOK, toCouponResponse(c))
 }
 
-func (h *Handler) Deactivate(w http.ResponseWriter, r *http.Request) {
+type setActiveRequest struct {
+	IsActive *bool `json:"is_active"`
+}
+
+func (h *Handler) SetActive(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireClaims(w, r)
 	if !ok {
 		return
 	}
-	if err := h.service.Deactivate(r.Context(), claims.OrgID, chi.URLParam(r, "couponID")); err != nil {
+	var req setActiveRequest
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	if req.IsActive == nil {
+		httputil.WriteError(w, http.StatusUnprocessableEntity, "Choose whether the coupon is active.")
+		return
+	}
+	c, err := h.service.SetActive(r.Context(), claims.OrgID, chi.URLParam(r, "couponID"), *req.IsActive)
+	if err != nil {
 		writeDomainError(w, err)
 		return
 	}
+	action := "coupon.deactivated"
+	if c.IsActive {
+		action = "coupon.activated"
+	}
+	h.recordAudit(r, claims, action, c.ID, nil)
+	httputil.WriteJSON(w, http.StatusOK, toCouponResponse(c))
+}
+
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.RequireClaims(w, r)
+	if !ok {
+		return
+	}
+	c, err := h.service.Delete(r.Context(), claims.OrgID, chi.URLParam(r, "couponID"))
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	h.recordAudit(r, claims, "coupon.deleted", c.ID, &authz.AuditDiff{Before: toCouponResponse(c)})
 	w.WriteHeader(http.StatusNoContent)
 }

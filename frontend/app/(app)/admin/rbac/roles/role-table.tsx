@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { UserCog, type LucideIcon } from "lucide-react";
@@ -42,7 +42,18 @@ interface Permission {
 
 type PermState = Permission[] | "loading" | "error";
 
-export function RoleTable({ roles }: { roles: Role[] }) {
+export interface RoleEdit {
+  ids: string[];
+  active: boolean | null;
+}
+
+function applyRoleEdit(roles: Role[], { ids, active }: RoleEdit): Role[] {
+  if (active === null) return roles.filter((r) => !ids.includes(r.id));
+  return roles.map((r) => (ids.includes(r.id) ? { ...r, is_active: active } : r));
+}
+
+export function RoleTable({ roles: saved }: { roles: Role[] }) {
+  const [roles, editRoles] = useOptimistic(saved, applyRoleEdit);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [permsByRole, setPermsByRole] = useState<Record<string, PermState>>({});
 
@@ -88,7 +99,7 @@ export function RoleTable({ roles }: { roles: Role[] }) {
       <p className="text-sm text-muted-foreground">
         {filtered.length} of {roles.length} {roles.length === 1 ? "role" : "roles"}
       </p>
-      <RoleBulkActions roles={selectedRoles} onDone={selection.clear} />
+      <RoleBulkActions roles={selectedRoles} onEdit={editRoles} onDone={selection.clear} />
       <ResponsiveTable>
         <table className="w-full text-sm">
           <thead>
@@ -148,7 +159,7 @@ export function RoleTable({ roles }: { roles: Role[] }) {
                       )}
                     </td>
                     <td className="card-actions py-3 text-end" onClick={(e) => e.stopPropagation()}>
-                      {!role.is_system && <RoleActionsMenu isActive={role.is_active} roleId={role.id} roleName={role.name} />}
+                      {!role.is_system && <RoleActionsMenu isActive={role.is_active} roleId={role.id} roleName={role.name} onEdit={editRoles} />}
                     </td>
                   </tr>
                   {isOpen && (

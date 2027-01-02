@@ -35,6 +35,7 @@ export interface AiUsageReport {
   series: AiUsageDay[];
   by_model: AiUsageSlice[];
   by_feature: AiUsageSlice[];
+  failing: { provider: string; model: string; reason: string; last_at: string }[];
 }
 
 export interface AiUsageOrg extends AiUsageTotals {

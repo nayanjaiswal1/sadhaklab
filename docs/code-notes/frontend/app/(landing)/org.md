@@ -10,6 +10,11 @@ Update the entry when you change the code it describes.
 Like app/(landing)/page.tsx, this is a descendant of the root layout, so the
 root layout's `%s | {name}` title template applies normally here.
 
+### `const contactEmail = supportContactEmail();`
+
+Plan questions go to support. The privacy mailbox (DPA_CONTACT_EMAIL) is only for data agreements; without a support
+address the button opens /contact.
+
 ### `const tiers = await getPublicPricingTiers("org").catch(() => []);`
 
 Degrade, don't crash — same as app/(landing)/page.tsx: an empty tiers array renders

@@ -13,6 +13,8 @@ import { EMPTY_CONFIG, getFeatureConfig } from '@/lib/server/features'
 import { getMyPermissions } from '@/lib/server/permissions'
 import { getActiveLabSession } from '@/lib/server/labs'
 import { getCurrentOrgType, getCurrentOrgBranding } from '@/lib/orgs/server'
+import { getUnreadCount } from '@/lib/server/notifications'
+import { InitialUnreadProvider } from '@/lib/notifications/initial-unread'
 import { getPaymentsCurrency } from '@/lib/server/payments'
 import { SITE_DESCRIPTION, SITE_URL } from '@/lib/site'
 import { getKnowledgeChecksHidden, getUiPreferences } from '@/lib/server/ui-prefs'
@@ -155,7 +157,7 @@ function accentScript(accent: string): string {
 }
 
 async function AppProviders({ children }: { children: React.ReactNode }) {
-  const [{ orgFeatures, entitlements, lockedInfo }, permissions, activeLabSession, orgType, currency, branding, uiPrefs, nonce, knowledgeChecksHidden, staleLocale] = await Promise.all([
+  const [{ orgFeatures, entitlements, lockedInfo }, permissions, activeLabSession, orgType, currency, branding, uiPrefs, nonce, knowledgeChecksHidden, staleLocale, unreadCount] = await Promise.all([
     getFeatureConfig().catch(() => EMPTY_CONFIG),
     getMyPermissions().catch(() => []),
     getActiveLabSession(),
@@ -166,6 +168,7 @@ async function AppProviders({ children }: { children: React.ReactNode }) {
     getCspNonce(),
     getKnowledgeChecksHidden(),
     staleLocaleCookie(),
+    getUnreadCount(),
   ])
 
   return (
@@ -184,7 +187,7 @@ async function AppProviders({ children }: { children: React.ReactNode }) {
                 <KnowledgeChecksProvider hidden={knowledgeChecksHidden}>
                   <AppMotionConfig>
                     <SiteBanner />
-                    {children}
+                    <InitialUnreadProvider value={unreadCount}>{children}</InitialUnreadProvider>
                     <LabProvisioningWatcher />
                     <ActiveLabsBar />
                   </AppMotionConfig>

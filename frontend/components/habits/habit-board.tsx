@@ -280,7 +280,7 @@ export function HabitBoard({ month, today, initialHabits, initialCompletions }: 
         </>
       )}
     </div>
-    <HabitPrintExport counts={counts} habits={visibleHabits} metadata={metadata} month={month} today={today} />
+    {habits.length > 0 && <HabitPrintExport counts={counts} habits={visibleHabits} metadata={metadata} month={month} today={today} />}
     </>
   );
 }

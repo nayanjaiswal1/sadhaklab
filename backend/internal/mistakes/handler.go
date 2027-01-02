@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/knowledge"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -80,7 +81,7 @@ func (h *Handler) HandleCreate(w http.ResponseWriter, r *http.Request) {
 
 	fields := map[string]string{}
 	if category, err := NormalizeCategory(req.Category); err != nil {
-		fields["category"] = err.Error()
+		fields["category"] = errtext.Sentence(err)
 	} else {
 		req.Category = category
 	}

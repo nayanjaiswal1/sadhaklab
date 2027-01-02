@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/nayanjaiswal1/kit/httputil"
 	"github.com/nayanjaiswal1/kit/pagination"
 )
@@ -196,7 +197,7 @@ func (rt *Router) RevertActionLogEntry(w http.ResponseWriter, r *http.Request) {
 	id := mcpIdentity{OrgID: claims.OrgID, UserID: claims.UserID, ConnectionID: entry.ConnectionID}
 	if err := tool.Revert(r.Context(), rt, id, entry); err != nil {
 		slog.Warn("mcpconnect: revert failed", "tool", entry.ToolName, "error", err)
-		httputil.WriteError(w, http.StatusUnprocessableEntity, clientErrorText(err))
+		httputil.WriteError(w, http.StatusUnprocessableEntity, errtext.Client(err))
 		return
 	}
 

@@ -3,13 +3,13 @@ package ppp
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nayanjaiswal1/kit/httputil"
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 )
 
 type view struct {
@@ -48,7 +48,7 @@ func (s *Service) handlePut(w http.ResponseWriter, r *http.Request) {
 	}
 	st, err := s.SaveSettings(r.Context(), claims.OrgID, claims.UserID, req)
 	if errors.Is(err, ErrInvalid) {
-		httputil.WriteError(w, http.StatusUnprocessableEntity, strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": "))
+		httputil.WriteError(w, http.StatusUnprocessableEntity, errtext.Message(err, ErrInvalid))
 		return
 	}
 	if err != nil {

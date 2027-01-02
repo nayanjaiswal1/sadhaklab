@@ -51,6 +51,10 @@ func TestSettingsLifecycle(t *testing.T) {
 		t.Errorf("unassigned task uses %q, want the server model", got)
 	}
 
+	if got := store.spares(store.route(ctx, "entries.FixEnglish")); len(got) != 2 || got[0].Model != "model-a" || got[1].Model != "model-b" {
+		t.Errorf("spares for the server model = %d, want both saved site models", len(got))
+	}
+
 	if err := svc.SetPrices(ctx, actorID, Owner{}, modelID, ModelInput{InputUSD: 2, OutputUSD: 10}); err != nil {
 		t.Fatal(err)
 	}

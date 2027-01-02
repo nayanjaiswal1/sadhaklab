@@ -34,6 +34,27 @@ export default async function PlatformAiUsagePage({ searchParams }: { searchPara
   return (
     <>
       <RangeFilter />
+      {report.failing.length > 0 && (
+        <section className="card-base mt-6 border-destructive/30">
+          <h2 className="section-title">Models whose last call failed</h2>
+          <ul className="mt-3 flex flex-col gap-3">
+            {report.failing.map((f) => (
+              <li className="min-w-0" key={`${f.provider}:${f.model}`}>
+                <p className="break-words text-sm">
+                  <span className="font-mono">{f.model}</span>
+                  <span className="text-muted-foreground"> · {f.provider} · {formatDate(f.last_at)}</span>
+                </p>
+                <p className="mt-1 break-words text-sm text-destructive">{f.reason || "The reason was not recorded."}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-muted-foreground">
+            A refused key or model id keeps failing until it is changed. Saved keys and the model for each task are in{" "}
+            {owner ? <Link className="underline hover:text-foreground" href={ROUTES.PLATFORM_AI_USAGE_SETTINGS}>AI settings</Link> : "AI settings"}.
+            The server setting comes from LLM_API_KEY and LLM_MODEL.
+          </p>
+        </section>
+      )}
       {report.series.length === 0 ? (
         <div className="empty-state mt-6">
           <p className="text-muted-foreground">No AI calls in this range.</p>

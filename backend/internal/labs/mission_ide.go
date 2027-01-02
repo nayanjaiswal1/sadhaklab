@@ -13,6 +13,7 @@ const missionIDESettings = `{
   "editor.minimap.enabled": false,
   "editor.scrollBeyondLastLine": false,
   "editor.fontSize": 13,
+  "terminal.integrated.minimumContrastRatio": 7,
   "breadcrumbs.enabled": false,
   "workbench.tree.indent": 12,
   "explorer.compactFolders": false,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,11 +8,12 @@ import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { deleteQuestionAction } from "@/lib/questions/actions";
 import ROUTES from "@/lib/routes";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 export function DeleteQuestionButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useActionTransition();
   const remove = () =>
     start(async () => {
       const res = await deleteQuestionAction(id);

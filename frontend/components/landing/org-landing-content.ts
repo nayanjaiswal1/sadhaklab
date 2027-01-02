@@ -2,9 +2,13 @@ import type { FaqItem } from "@/components/landing/landing-faq";
 import type { SceneTone } from "@/components/landing/landing-scene";
 import type { LoopStep } from "@/components/landing/landing-loop";
 import type { FeatureShowcaseItem } from "@/components/landing/landing-features";
+import { SYSTEM_ROLES, type SystemRole } from "@/lib/auth/role-icons";
+import { humanizeKey } from "@/lib/humanize";
+
+export const roleLabel = (role: SystemRole) => humanizeKey(role);
 
 export const ORG_STATS = [
-  { value: "4", unit: "roles", label: "Per organization" },
+  { value: String(SYSTEM_ROLES.length), unit: "roles", label: "Built in, and you can add your own" },
   { value: "10", unit: "free seats", label: "Members free on Starter" },
   { value: "1", unit: "chat", label: "Per batch, with pins and resolve" },
   { value: "1", unit: "tenant", label: "Per organization, roles never cross" },
@@ -12,7 +16,7 @@ export const ORG_STATS = [
 
 export const ORG_STEPS: readonly LoopStep[] = [
   { label: "Invite", description: "Add members to your organization." },
-  { label: "Assign", description: "Give each member a role and group students into batches." },
+  { label: "Assign", description: "Give each member a role and group them into batches." },
   { label: "Run", description: "Courses, batch chat and mentor sessions in one place." },
   { label: "Prove", description: "Certificates members can verify by link." },
 ];
@@ -38,15 +42,15 @@ export const orgScenes = (sold: SoldPlans): readonly OrgScene[] => [
     id: "roles",
     tone: "light",
     headline: "Every member gets a role.",
-    body: "Admin, instructor, mentor or student. Each role is a set of permissions you can adjust, and they never reach into another organization.",
-    bullets: ["Admin, instructor, mentor or student", "Permissions per role you can adjust", "Roles never reach another organization"],
+    body: "Each role is a set of permissions. Start with the built-in ones, add your own when they don't fit, and none of them reach into another organization.",
+    bullets: [`${SYSTEM_ROLES.length} built-in roles, from viewer to org owner`, "Your own roles, with the permissions you pick", "Roles never reach another organization"],
   },
   {
     id: "batches",
     tone: "light",
     headline: "One chat per batch.",
-    body: "Group students into batches with their mentors. Each batch has its own chat, and staff can pin or resolve messages.",
-    bullets: ["Students grouped with their mentors", "Each batch has its own chat", "Staff can pin or resolve messages"],
+    body: "Group members into batches with their mentors. Each batch has its own chat, and staff can pin or resolve messages.",
+    bullets: ["Members grouped with their mentors", "Each batch has its own chat", "Staff can pin or resolve messages"],
   },
   {
     id: "assessments",
@@ -60,7 +64,7 @@ export const orgScenes = (sold: SoldPlans): readonly OrgScene[] => [
     id: "mentors",
     tone: "light",
     headline: "Slots, bookings, credits.",
-    body: "Mentors publish open slots. Students book one-to-one or whole-batch sessions. Turn on credits and a one-to-one booking costs one, returned if they cancel before your cutoff.",
+    body: "Mentors publish open slots. Members book one-to-one or whole-batch sessions. Turn on credits and a one-to-one booking costs one, returned if they cancel before your cutoff.",
     bullets: ["Mentors publish open slots", "One-to-one or whole-batch sessions", "Credit returned if cancelled before your cutoff"],
   },
   {
@@ -73,17 +77,17 @@ export const orgScenes = (sold: SoldPlans): readonly OrgScene[] => [
   },
 ];
 
-export const ROLE_COLUMNS = ["Student", "Instructor", "Mentor", "Admin"] as const;
+export const ROLE_COLUMNS: readonly SystemRole[] = ["member", "instructor", "mentor", "tenant_admin"];
 
-export type OrgRole = (typeof ROLE_COLUMNS)[number];
+export const OTHER_ROLES = SYSTEM_ROLES.filter((role) => !ROLE_COLUMNS.includes(role));
 
-export const ROLE_MATRIX: readonly { label: string; roles: readonly OrgRole[] }[] = [
-  { label: "Create and edit courses", roles: ["Instructor", "Admin"] },
-  { label: "See assessment results", roles: ["Instructor", "Mentor", "Admin"] },
-  { label: "Manage mentor batches", roles: ["Mentor", "Admin"] },
-  { label: "Verify mentors", roles: ["Instructor", "Admin"] },
-  { label: "Change organization settings", roles: ["Admin"] },
-  { label: "View the audit log", roles: ["Admin"] },
+export const ROLE_MATRIX: readonly { label: string; permission: string; roles: readonly SystemRole[] }[] = [
+  { label: "Create and edit courses", permission: "courses.edit", roles: ["instructor", "tenant_admin"] },
+  { label: "See assessment results", permission: "assessments.view_results", roles: ["instructor", "mentor", "tenant_admin"] },
+  { label: "Manage mentor batches", permission: "mentoring.manage_batches", roles: ["mentor", "tenant_admin"] },
+  { label: "Verify mentors", permission: "mentoring.verify_mentors", roles: ["instructor", "tenant_admin"] },
+  { label: "Change organization settings", permission: "admin.manage_org", roles: ["tenant_admin"] },
+  { label: "View the audit log", permission: "admin.view_audit_log", roles: ["tenant_admin"] },
 ];
 
 export const orgTiles = (sold: SoldPlans): FeatureShowcaseItem[] => [
@@ -112,7 +116,7 @@ export const orgFaqs = (sold: SoldPlans): FaqItem[] => {
   },
   {
     question: "What does the Starter plan include?",
-    answer: "Starter is free for up to 10 members. It has all four roles, the shared course library, batch chat, mentor session booking and an audit log for admins. Proctored and public tests and GitLab integration come with Growth.",
+    answer: "Starter is free for up to 10 members. It has every built-in role, the shared course library, batch chat, mentor session booking and an audit log for admins. Proctored and public tests and GitLab integration come with Growth.",
   },
   {
     question: "Can we screen candidates without sign-ups?",
@@ -124,7 +128,7 @@ export const orgFaqs = (sold: SoldPlans): FaqItem[] => {
   },
   {
     question: "How do mentor sessions and credits work?",
-    answer: "Mentors publish slots and students book them. If you require credits, a one-to-one booking uses one. Cancel before the cutoff, 12 hours by default, and it comes back.",
+    answer: "Mentors publish slots and members book them. If you require credits, a one-to-one booking uses one. Cancel before the cutoff, 12 hours by default, and it comes back.",
   },
   {
     question: "When can we buy Growth or Enterprise?",

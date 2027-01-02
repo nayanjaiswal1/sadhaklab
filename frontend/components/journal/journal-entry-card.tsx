@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, MoreVertical, Pencil, Trash2, X } from "lucide-react";
@@ -20,6 +20,7 @@ import { journalTagSwatchClass } from "@/lib/journal/tag-color";
 import { cn } from "@/lib/utils";
 import { deleteJournalEntryAction } from "@/app/(app)/journal/actions";
 import type { JournalEntry } from "@/lib/server/entries";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface JournalEntryCardProps {
   entry: JournalEntry;
@@ -33,7 +34,7 @@ const EASE_SMOOTH = [0.22, 1, 0.36, 1] as const;
 export function JournalEntryCard({ entry, selectable, selected, onToggleSelect }: JournalEntryCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, startTransition] = useActionTransition();
   const isTask = entry.source === "task";
 
   function confirmDelete() {

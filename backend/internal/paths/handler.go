@@ -19,6 +19,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/entries"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/jobs"
 	"github.com/mindforge/backend/internal/notifications"
 	"github.com/mindforge/backend/internal/rewards"
@@ -606,7 +607,7 @@ func (h *Handler) ImportExcel(w http.ResponseWriter, r *http.Request) {
 
 	items, err := ParsePathExcel(file)
 	if err != nil {
-		httputil.WriteError(w, http.StatusUnprocessableEntity, "Could not read the uploaded file: "+err.Error())
+		httputil.WriteError(w, http.StatusUnprocessableEntity, "Could not read the uploaded file. "+errtext.Sentence(err))
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, items)
@@ -731,7 +732,7 @@ func (h *Handler) UpdatePathSettings(w http.ResponseWriter, r *http.Request) {
 		fieldErrors["path_id"] = "path_id is required."
 	}
 	if err := ValidateIntervals(req.RevisionIntervals); err != nil {
-		fieldErrors["revision_intervals"] = err.Error()
+		fieldErrors["revision_intervals"] = errtext.Sentence(err)
 	}
 	if len(fieldErrors) > 0 {
 		httputil.WriteFieldErrors(w, http.StatusUnprocessableEntity, fieldErrors)

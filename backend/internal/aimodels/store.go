@@ -29,6 +29,7 @@ const (
 	openRouterURL = "https://openrouter.ai/api/v1"
 	refreshEvery  = 30 * time.Second
 	loadTimeout   = 5 * time.Second
+	maxSpares     = 3
 )
 
 type Owner struct{ OrgID, UserID string }
@@ -57,8 +58,10 @@ type Target struct {
 	Kind, Model string
 	LLM         llm.LLMProvider
 
-	owner Owner
-	price *aiusage.Price
+	owner    Owner
+	provider string
+	secret   string
+	price    *aiusage.Price
 }
 
 func (t Target) billing(ctx context.Context) context.Context {
@@ -70,7 +73,7 @@ type permissions interface {
 }
 
 func newTarget(o Owner, kind, key, model string, price aiusage.Price) Target {
-	t := Target{Kind: kind, Model: model, owner: o, price: &price}
+	t := Target{Kind: kind, Model: model, owner: o, secret: key, price: &price}
 	if kind == KindOpenRouter {
 		t.LLM = llm.NewProvider(KindGemini, key, model, openRouterURL)
 	} else {
@@ -79,10 +82,18 @@ func newTarget(o Owner, kind, key, model string, price aiusage.Price) Target {
 	return t
 }
 
-type route struct{ primary, backup *Target }
+func ServerTarget(kind, key, model, baseURL string) Target {
+	return Target{Kind: kind, Model: model, LLM: llm.NewProvider(kind, key, model, baseURL), secret: key}
+}
+
+type route struct {
+	primary, backup *Target
+	snap            *snapshot
+}
 
 type snapshot struct {
 	routes map[Owner]map[string]route
+	models map[Owner][]*Target
 	at     time.Time
 }
 
@@ -139,30 +150,32 @@ func (s *Store) reload(ctx context.Context) error {
 func (s *Store) load(ctx context.Context) (*snapshot, error) {
 	ctx, cancel := context.WithTimeout(tenant.AllOrgs(context.WithoutCancel(ctx)), loadTimeout)
 	defer cancel()
-	rows, err := s.pool.Query(ctx, `SELECT m.id::text, COALESCE(p.org_id::text, ''), COALESCE(p.user_id::text, ''), p.kind, p.api_key_enc, m.model, m.input_usd_per_mtok, m.output_usd_per_mtok
-		FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id`)
+	rows, err := s.pool.Query(ctx, `SELECT m.id::text, p.id::text, COALESCE(p.org_id::text, ''), COALESCE(p.user_id::text, ''), p.kind, p.api_key_enc, m.model, m.input_usd_per_mtok, m.output_usd_per_mtok
+		FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id ORDER BY m.created_at, m.id`)
 	if err != nil {
 		return nil, fmt.Errorf("aimodels: load models: %w", err)
 	}
-	targets := map[string]*Target{}
-	var id, kind, model string
+	targets, models := map[string]*Target{}, map[Owner][]*Target{}
+	var id, providerID, kind, model string
 	var owner Owner
 	var enc []byte
 	var price aiusage.Price
-	if _, err := pgx.ForEachRow(rows, []any{&id, &owner.OrgID, &owner.UserID, &kind, &enc, &model, &price.Input, &price.Output}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&id, &providerID, &owner.OrgID, &owner.UserID, &kind, &enc, &model, &price.Input, &price.Output}, func() error {
 		key, err := s.vault.Decrypt(enc)
 		if err != nil {
 			slog.ErrorContext(ctx, "aimodels: a saved key cannot be read, skipping it", "model_id", id, "error", err)
 			return nil
 		}
 		t := newTarget(owner, kind, string(key), model, price)
+		t.provider = providerID
 		targets[id] = &t
+		models[owner] = append(models[owner], &t)
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("aimodels: load models: %w", err)
 	}
 
-	next := &snapshot{routes: map[Owner]map[string]route{}, at: time.Now()}
+	next := &snapshot{routes: map[Owner]map[string]route{}, models: models, at: time.Now()}
 	rows, err = s.pool.Query(ctx, `SELECT COALESCE(org_id::text, ''), COALESCE(user_id::text, ''), task, model_id::text, COALESCE(backup_model_id::text, '') FROM ai_task_models`)
 	if err != nil {
 		return nil, fmt.Errorf("aimodels: load tasks: %w", err)
@@ -183,7 +196,37 @@ func (s *Store) load(ctx context.Context) (*snapshot, error) {
 }
 
 func (s *Store) route(ctx context.Context, feature string) route {
-	snap, t := s.current(ctx), taskFor(feature)
+	snap := s.current(ctx)
+	rt := s.choose(ctx, snap, taskFor(feature))
+	rt.snap = snap
+	return rt
+}
+
+func (s *Store) spares(rt route) []*Target {
+	owner := rt.primary.owner
+	def := rt.snap.routes[owner][TaskDefault]
+	pool := append([]*Target{def.primary, def.backup}, rt.snap.models[owner]...)
+	if owner == (Owner{}) && s.fallback.LLM.Available() {
+		pool = append(pool, &s.fallback)
+	}
+	seen := map[*Target]bool{nil: true, rt.primary: true, rt.backup: true}
+	var otherKey, sameKey []*Target
+	for _, t := range pool {
+		switch {
+		case seen[t]:
+			continue
+		case t.provider == rt.primary.provider:
+			sameKey = append(sameKey, t)
+		default:
+			otherKey = append(otherKey, t)
+		}
+		seen[t] = true
+	}
+	all := append(otherKey, sameKey...)
+	return all[:min(len(all), maxSpares)]
+}
+
+func (s *Store) choose(ctx context.Context, snap *snapshot, t task) route {
 	orgID, userID := llm.OrgFrom(ctx), aiuser.From(ctx)
 	if own := snap.routes[Owner{UserID: userID}]; userID != "" && own != nil && !t.siteOrOrgOnly && s.mayUseOwnKey(ctx, userID, orgID) {
 		if r, ok := pick(own, t); ok {

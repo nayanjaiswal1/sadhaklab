@@ -11,7 +11,7 @@ import { UserSearch } from "./user-search";
 import { StaffSection } from "./staff-section";
 import { UsersTable } from "./users-table";
 
-export const metadata: Metadata = { title: "Users · Platform" };
+export const metadata: Metadata = { title: "All users · Platform" };
 
 export default async function PlatformUsersPage({
   searchParams,
@@ -34,7 +34,7 @@ export default async function PlatformUsersPage({
     <div className="page-container">
       <PageHeader
         description="Find anyone by name or email to change their plan, device limit or staff access. Every change is recorded."
-        title="Users"
+        title="All users"
       />
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <UserSearch />

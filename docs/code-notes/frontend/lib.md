@@ -1096,6 +1096,11 @@ True for a failed email whose job can be re-queued.
 
 ## platform-nav.ts
 
+### `const PLATFORM_NAV_GROUPS: PlatformNavGroup[] = [`
+
+The phone drawer and the desktop menu list these beside the organization's own pages, so no label may repeat one used
+there ("All users", "Platform audit log"). `lib/nav.test.ts` checks it.
+
 ### `ownerOnly?: boolean;`
 
 Hidden from platform staff; only the Platform owner sees it.
@@ -1579,6 +1584,17 @@ Puts appearance choices on `<html>` (the attributes and size the root layout set
 
 Owns the select → crop → upload flow for a single avatar input.
 
+## use-action-transition.ts
+
+### `export function useActionTransition(): readonly [boolean, (work: () => Promise<void>) =>...`
+
+Use it instead of `useTransition` for any server action that changes a list. Next sends the refreshed page back inside
+the action's own response, and React keeps the transition pending until that page has fully arrived. If one loader in
+that response hangs or the stream is cut, the list stays old and the button stays disabled until a reload (BUG-29).
+The timing rules are in `refresh-guard.ts`: the button is busy while the action runs and while its refresh is on the
+way; after `REFRESH_GRACE_MS` the button is released and the page is requested once more. A refresh that lands in time
+costs no extra request. Lists pair it with `useOptimistic`, so the row changes at once and returns if the action fails.
+
 ## use-breadcrumb-trail.ts
 
 ### `export function useBreadcrumbTrail(pathname: string) {`
@@ -1586,7 +1602,7 @@ Owns the select → crop → upload flow for a single avatar input.
 Trail derived from the URL: Home / Segment / … / Current. Labels come from
 the sidebar nav where a segment is a nav destination; the current crumb otherwise uses the page's own `<title>` minus the
 ` | <brand>` suffix (so a slug or id shows as the entity name, e.g. "LeetCode 150 Roadmap", not "Leetcode 150 roadmap"
-or "Details"), else the humanized slug. A title left over from the previous page is ignored until the new one lands. Names read this way are remembered per href for the session (SEEN_PAGE_NAMES), so an id ancestor the user already opened shows its entity name instead of "Details"; a deep link to a child still shows "Details" for the unseen parent. An ancestor that is a nav destination the user cannot see (missing permission or feature) is left out, so the bar never links to a page they cannot open; the parent link replaced the old back arrow.
+or "Details"), else the humanized slug. A title left over from the previous page is ignored until the new one lands. Names read this way are remembered per href for the session (SEEN_PAGE_NAMES), so an id ancestor the user already opened shows its entity name instead of "Details"; a parent never opened takes its name from the `<meta name="crumb">` its layout renders (CrumbName: groups, workspaces, courses), and shows "Details" only without one. An ancestor that is a nav destination the user cannot see (missing permission or feature) is left out, so the bar never links to a page they cannot open; the parent link replaced the old back arrow.
 
 ## use-infinite-page.ts
 

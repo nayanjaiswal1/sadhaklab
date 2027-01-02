@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export const ROLE_ICONS: Record<string, LucideIcon> = {
+export const ROLE_ICONS = {
   org_owner: Crown,
   tenant_admin: ShieldCheck,
   instructor: Presentation,
@@ -18,8 +18,12 @@ export const ROLE_ICONS: Record<string, LucideIcon> = {
   member: BookOpen,
   viewer: Eye,
   support_agent: LifeBuoy,
-};
+} satisfies Record<string, LucideIcon>;
+
+export type SystemRole = keyof typeof ROLE_ICONS;
+
+export const SYSTEM_ROLES = Object.keys(ROLE_ICONS) as SystemRole[];
 
 export function roleIcon(name: string): LucideIcon {
-  return ROLE_ICONS[name] ?? UserCog;
+  return Object.hasOwn(ROLE_ICONS, name) ? ROLE_ICONS[name as SystemRole] : UserCog;
 }

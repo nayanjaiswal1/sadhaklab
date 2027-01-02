@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/http"
 	"strings"
 	"time"
 
@@ -157,19 +156,13 @@ func (s *Service) probe(ctx context.Context, o Owner, kind, key string, in Model
 	defer cancel()
 	t := newTarget(o, kind, key, in.Model, aiusage.Price{Input: in.InputUSD, Output: in.OutputUSD})
 	start := time.Now()
-	resp, err := llm.NewUsageProvider(asConfigured{t.LLM, t.Model}, s.sink, t.Kind, t.Model).Complete(t.billing(ctx), llm.CompletionRequest{
+	resp, err := llm.NewUsageProvider(asConfigured{t.LLM, t}, s.sink, t.Kind, t.Model).Complete(t.billing(ctx), llm.CompletionRequest{
 		SystemPrompt: "You are a connection test.", UserPrompt: "Reply with the word OK.", MaxTokens: probeMaxTokens, Feature: probeFeature,
 	})
 	p := Probe{LatencyMS: time.Since(start).Milliseconds()}
-	var apiErr *llm.APIError
 	switch {
-	case errors.As(err, &apiErr):
-		p.rejected = apiErr.StatusCode < http.StatusInternalServerError && !apiErr.Throttled()
-		p.Message = strings.ReplaceAll(apiErr.Message, key, "[key]")
-	case errors.Is(err, context.DeadlineExceeded):
-		p.Message = "The model did not answer within 30 seconds."
 	case err != nil:
-		p.Message = "Could not reach the provider."
+		p.rejected, p.Message = refused(err), failureReason(err, key)
 	case strings.TrimSpace(resp.Content) == "":
 		p.rejected = true
 		p.Message = "The model answered without any text, so it can't be used here."

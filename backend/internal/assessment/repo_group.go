@@ -133,6 +133,13 @@ func (r *Repo) AssignGroupCourse(ctx context.Context, orgID, groupID, courseID, 
 		if !ok {
 			return ErrNotFound
 		}
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM courses WHERE id = $1 AND status = 'published')`, courseID).Scan(&ok); err != nil {
+			return fmt.Errorf("assessment: assign group course: check published: %w", err)
+		}
+		if !ok {
+			return ErrCourseNotPublished
+		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO content_assignments (content_type, content_id, assignee_type, assignee_id, assigned_by)
 			 SELECT 'course', $2::uuid, $4, $1::uuid, $3::uuid

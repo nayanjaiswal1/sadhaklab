@@ -19,7 +19,7 @@ const maxSlotWindow = 62 * 24 * time.Hour
 
 func ExpandSlots(rules []AvailabilityRule, exceptions []AvailabilityException, busy []timeRange, from, to, now time.Time, cfg Config) ([]Slot, error) {
 	if !to.After(from) {
-		return nil, fmt.Errorf("%w: to must be after from", ErrInvalid)
+		return nil, fmt.Errorf("%w: the end date must be after the start date", ErrInvalid)
 	}
 	if to.Sub(from) > maxSlotWindow {
 		return nil, fmt.Errorf("%w: slot range cannot exceed %d days", ErrInvalid, int(maxSlotWindow.Hours()/24))
@@ -157,10 +157,10 @@ func validateRule(r AvailabilityRule) error {
 func validateException(e AvailabilityException, now time.Time) error {
 	day, err := time.Parse(time.DateOnly, e.OnDate)
 	if err != nil {
-		return fmt.Errorf("%w: on_date must be a YYYY-MM-DD date", ErrInvalid)
+		return fmt.Errorf("%w: pick a valid date", ErrInvalid)
 	}
 	if (e.StartMinute == nil) != (e.EndMinute == nil) {
-		return fmt.Errorf("%w: set both start_minute and end_minute, or neither", ErrInvalid)
+		return fmt.Errorf("%w: set both a start and an end time, or neither", ErrInvalid)
 	}
 	if e.StartMinute != nil {
 		if *e.StartMinute < 0 || *e.EndMinute > 1440 || *e.EndMinute <= *e.StartMinute {

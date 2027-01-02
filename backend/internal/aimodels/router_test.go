@@ -3,6 +3,7 @@ package aimodels
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -137,6 +138,69 @@ func TestCompleteUsesTheBackup(t *testing.T) {
 			}
 			if c.backups == 1 && (err != nil || resp.Content != "backup") {
 				t.Fatalf("got %q, %v; want the backup's answer", resp.Content, err)
+			}
+		})
+	}
+}
+
+func TestCompleteLeavesARefusedModel(t *testing.T) {
+	badKey := &llm.APIError{StatusCode: http.StatusBadRequest, Message: "API key not valid. Please pass a valid API key."}
+	busy := &llm.APIError{StatusCode: http.StatusTooManyRequests, Message: "slow down"}
+	org := Owner{OrgID: "org"}
+	saved := func(o Owner, provider, answer string, err error) *Target {
+		return &Target{LLM: &fakeLLM{content: answer, err: err}, owner: o, provider: provider}
+	}
+	for name, c := range map[string]struct {
+		routes    map[Owner]map[string]route
+		models    map[Owner][]*Target
+		server    *fakeLLM
+		want      string
+		throttled bool
+	}{
+		"server key refused, a saved site model answers": {
+			models: map[Owner][]*Target{{}: {saved(Owner{}, "p", "site", nil)}},
+			server: &fakeLLM{err: badKey}, want: "site",
+		},
+		"server AI switched off, a saved site model answers": {
+			models: map[Owner][]*Target{{}: {saved(Owner{}, "p", "site", nil)}},
+			server: &fakeLLM{err: llm.ErrAIDisabled}, want: "site",
+		},
+		"another key is tried before another model of the refused key": {
+			routes: map[Owner]map[string]route{{}: {TaskDefault: {primary: saved(Owner{}, "bad", "", badKey)}}},
+			models: map[Owner][]*Target{{}: {saved(Owner{}, "bad", "same key", nil), saved(Owner{}, "good", "other key", nil)}},
+			server: &fakeLLM{}, want: "other key",
+		},
+		"main and backup refused": {
+			routes: map[Owner]map[string]route{{}: {TaskDefault: {primary: saved(Owner{}, "bad", "", badKey), backup: saved(Owner{}, "bad", "", badKey)}}},
+			server: &fakeLLM{content: "server"}, want: "server",
+		},
+		"an organization's refused key never spends the site's": {
+			routes: map[Owner]map[string]route{org: {TaskDefault: {primary: saved(org, "o", "", badKey)}}},
+			models: map[Owner][]*Target{{}: {saved(Owner{}, "p", "site", nil)}},
+			server: &fakeLLM{content: "server"},
+		},
+		"a busy model is not a refused one": {
+			models: map[Owner][]*Target{{}: {saved(Owner{}, "p", "site", nil)}},
+			server: &fakeLLM{err: busy}, throttled: true,
+		},
+		"a busy spare keeps the job waiting": {
+			models: map[Owner][]*Target{{}: {saved(Owner{}, "p", "", busy)}},
+			server: &fakeLLM{err: badKey}, throttled: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := routerFor(c.routes, c.server)
+			r.store.snap.Load().models = c.models
+			resp, err := r.Complete(llm.WithOrg(context.Background(), org.OrgID), llm.CompletionRequest{})
+			if c.want != "" {
+				if err != nil || resp.Content != c.want {
+					t.Fatalf("got %q, %v; want %q", resp.Content, err, c.want)
+				}
+				return
+			}
+			var apiErr *llm.APIError
+			if !errors.As(err, &apiErr) || apiErr.Throttled() != c.throttled {
+				t.Fatalf("got %q, %v; want an API error with throttled = %v", resp.Content, err, c.throttled)
 			}
 		})
 	}

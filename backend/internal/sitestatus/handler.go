@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	apimiddleware "github.com/mindforge/backend/internal/middleware"
 	"github.com/mindforge/backend/internal/platformsettings"
 	"github.com/nayanjaiswal1/kit/httputil"
@@ -130,7 +131,7 @@ func (rt *Router) putMaintenance(w http.ResponseWriter, r *http.Request) {
 
 func (rt *Router) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, platformsettings.ErrInvalid) {
-		httputil.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+		httputil.WriteError(w, http.StatusUnprocessableEntity, errtext.Message(err, platformsettings.ErrInvalid))
 		return
 	}
 	slog.ErrorContext(r.Context(), "site status: save failed", "err", err)

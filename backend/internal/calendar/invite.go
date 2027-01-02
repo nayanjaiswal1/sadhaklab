@@ -94,7 +94,7 @@ func (s *Service) InviteExternal(ctx context.Context, orgID, eventID, callerID, 
 func (s *Service) AcceptInvite(ctx context.Context, userID, rawToken string) (Event, error) {
 	parts := strings.SplitN(rawToken, ":", 2)
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return Event{}, fmt.Errorf("%w: invalid invite token", ErrInvalid)
+		return Event{}, fmt.Errorf("%w: this invite link is not valid", ErrInvalid)
 	}
 	inviteID := parts[0]
 	expectedHash := hashToken(inviteID + ":" + parts[1])
@@ -105,10 +105,10 @@ func (s *Service) AcceptInvite(ctx context.Context, userID, rawToken string) (Ev
 	}
 	inv.ID = inviteID
 	if inv.AcceptedAt != nil {
-		return Event{}, fmt.Errorf("%w: invite already accepted", ErrInvalid)
+		return Event{}, fmt.Errorf("%w: this invite was already accepted", ErrInvalid)
 	}
 	if time.Now().After(inv.ExpiresAt) {
-		return Event{}, fmt.Errorf("%w: invite expired", ErrInvalid)
+		return Event{}, fmt.Errorf("%w: this invite has expired", ErrInvalid)
 	}
 
 	var email string

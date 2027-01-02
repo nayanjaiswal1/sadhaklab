@@ -15,7 +15,7 @@ import (
 
 var ErrNotHeld = errors.New("forbidden: you cannot grant a permission you do not hold")
 
-var ErrLastOwner = errors.New("forbidden: cannot revoke tenant_admin from the last owner")
+var ErrLastOwner = errors.New("forbidden: the last owner can't lose the admin role")
 
 var ErrOwnerOnly = errors.New("forbidden: only an organization owner can grant administrative permissions")
 

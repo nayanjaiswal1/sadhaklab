@@ -63,10 +63,10 @@ func (s *Service) MarkVerified(ctx context.Context, orgID, releaseID string, res
 func (s *Service) Yank(ctx context.Context, orgID, releaseID, reason string) error {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		return fmt.Errorf("contentrelease.Yank: a reason is required: %w", ErrInvalid)
+		return fmt.Errorf("contentrelease.Yank: %w: a reason is required", ErrInvalid)
 	}
 	if len(reason) > MaxYankReasonBytes {
-		return fmt.Errorf("contentrelease.Yank: reason is longer than %d bytes: %w", MaxYankReasonBytes, ErrInvalid)
+		return fmt.Errorf("contentrelease.Yank: %w: the reason is longer than %d bytes", ErrInvalid, MaxYankReasonBytes)
 	}
 	if _, err := uuid.Parse(releaseID); err != nil {
 		return ErrNotFound

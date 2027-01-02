@@ -24,7 +24,10 @@ interface HabitGridProps {
 
 function showToday(el: HTMLDivElement | null) {
   const cell = el?.querySelector<HTMLElement>("[data-today]");
-  if (el && cell) el.scrollLeft = cell.offsetLeft + cell.offsetWidth - el.clientWidth;
+  const actions = el?.querySelector<HTMLElement>("[data-actions]");
+  if (!el || !cell || !actions) return;
+  const covered = getComputedStyle(actions).position === "sticky" ? actions.offsetWidth : 0;
+  el.scrollLeft = cell.offsetLeft + cell.offsetWidth + covered - el.clientWidth;
 }
 
 export function HabitGrid({ habits, month, today: todayDate, counts, metadata, onDelete, onToggle, onSaveMetadata, onCustomize }: HabitGridProps) {
@@ -67,7 +70,12 @@ export function HabitGrid({ habits, month, today: todayDate, counts, metadata, o
                 })}
                 <th className="border-b border-border p-2 text-center text-xs font-medium text-muted-foreground">Completion</th>
                 <th className="border-b border-border p-2 text-center text-xs font-medium text-muted-foreground">Streak</th>
-                <th className="border-b border-border p-2 text-center text-xs font-medium text-muted-foreground">Actions</th>
+                <th
+                  data-actions
+                  className="end-0 z-raised border-s border-b border-border bg-card p-2 text-center text-xs font-medium text-muted-foreground sm:sticky"
+                >
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>

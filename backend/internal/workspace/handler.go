@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/mindforge/backend/internal/config"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/nayanjaiswal1/kit/httputil"
 	"github.com/nayanjaiswal1/kit/ratelimit"
 )
@@ -71,7 +72,7 @@ var domainErrors = map[error]httputil.ErrSpec{
 	ErrUnfinishedChoice: {Status: http.StatusUnprocessableEntity},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong. Please try again.",
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong. Please try again.",
 	func(w http.ResponseWriter, err error) bool {
 		var fe *FieldError
 		if !errors.As(err, &fe) {

@@ -22,20 +22,20 @@ var topicHeaders = []string{"topic", "category"}
 func ParsePathExcel(r io.Reader) ([]ImportedItem, error) {
 	f, err := excelize.OpenReader(r)
 	if err != nil {
-		return nil, fmt.Errorf("paths: open excel: %w", err)
+		return nil, fmt.Errorf("paths: this is not a readable .xlsx file")
 	}
 	defer f.Close()
 
 	path := f.GetSheetName(0)
 	if path == "" {
-		return nil, fmt.Errorf("paths: excel file has no sheets")
+		return nil, fmt.Errorf("paths: the Excel file has no sheets")
 	}
 	rows, err := f.GetRows(path)
 	if err != nil {
-		return nil, fmt.Errorf("paths: read sheet: %w", err)
+		return nil, fmt.Errorf("paths: the first sheet could not be read")
 	}
 	if len(rows) == 0 {
-		return nil, fmt.Errorf("paths: excel file is empty")
+		return nil, fmt.Errorf("paths: the Excel file is empty")
 	}
 
 	header := rows[0]

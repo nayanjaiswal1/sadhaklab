@@ -37,6 +37,12 @@ export function buildLoadItems(enrollments: Enrollment[], tracked: UserPathSumma
   return [...courses, ...paths].sort((a, b) => b.pct - a.pct);
 }
 
+export function keepGoingItems(load: LearningLoad, next: { key: string; href: string } | undefined, coursesOnly: boolean): LoadItem[] {
+  const items = coursesOnly ? load.items.filter((i) => i.kind === "course") : load.items;
+  if (isOverloaded({ ...load, items })) return items;
+  return items.filter((i) => (i.kind === "course" ? next?.href !== i.href : next?.key.slice(2) !== i.id));
+}
+
 export function wouldOverload(load: LearningLoad): boolean {
   return load.remind && load.items.length >= FOCUS_IN_PROGRESS_LIMIT;
 }
