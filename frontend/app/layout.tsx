@@ -21,7 +21,7 @@ import { getKnowledgeChecksHidden, getUiPreferences } from '@/lib/server/ui-pref
 import { KnowledgeChecksProvider } from '@/lib/courses/knowledge-check-settings'
 import { accentTriples, isCustomAccent } from '@/lib/ui-accent'
 import { getCspNonce } from '@/lib/server/csp-nonce'
-import { getLocale, localeMessages, staleLocaleCookie } from '@/lib/server/i18n'
+import { getFormats, getLocale, localeMessages, staleLocaleCookie } from '@/lib/server/i18n'
 import { I18nProvider } from '@/lib/i18n/context'
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, localeDirection } from '@/lib/i18n/translate'
 import { Toaster } from '@nayanjaiswal1/kit/ui/sonner'
@@ -115,7 +115,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [nonce, locale] = await Promise.all([getCspNonce(), getLocale()])
+  const [nonce, locale, formats] = await Promise.all([getCspNonce(), getLocale(), getFormats()])
   return (
     <html
       suppressHydrationWarning
@@ -135,7 +135,7 @@ export default async function RootLayout({
           attribute="class"
           defaultTheme="system"
         >
-          <I18nProvider locale={locale} messages={localeMessages(locale)}>
+          <I18nProvider {...formats} locale={locale} messages={localeMessages(locale)}>
             <NuqsAdapter>
               <Suspense fallback={<PageSkeleton />}>
                 <AppProviders>{children}</AppProviders>

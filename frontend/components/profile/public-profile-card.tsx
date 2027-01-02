@@ -1,6 +1,6 @@
 "use client"
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react"
 import { Award, ExternalLink, Globe, Link2, Copy, Check } from "lucide-react"
 import Link from "next/link"
@@ -50,6 +50,7 @@ interface Props {
 }
 
 export function PublicProfileCard({ profile }: Props) {
+  const { formatDate } = useI18n();
   const {
     name,
     avatar_url,

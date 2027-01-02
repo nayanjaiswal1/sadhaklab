@@ -1,10 +1,10 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { CheckCircle2, Lock, MessagesSquare, Pin } from "lucide-react";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
-import { formatDateTime } from "@/lib/tickets/format";
 import { loadMoreDiscussionsAction } from "@/lib/discussions/actions";
 import type { DiscussionFilter, DiscussionThread } from "@/lib/discussions/types";
 import { useInfinitePage } from "@/lib/use-infinite-page";
@@ -19,6 +19,7 @@ interface DiscussionListProps {
 }
 
 export function DiscussionList({ slug, courseId, filter, pinned, page }: DiscussionListProps) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
     loadMoreDiscussionsAction(courseId, filter, cursor),
   );

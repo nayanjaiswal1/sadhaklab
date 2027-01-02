@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import { notFound } from "next/navigation";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { ShowcaseStatsCard } from "@/components/workspace/gitlab/showcase-stats-card";
@@ -12,6 +12,7 @@ interface PageProps {
 }
 
 export default async function WorkspaceHomePage({ params }: PageProps) {
+  const { formatDate } = await getI18n();
   const { id } = await params;
 
   let workspace: Awaited<ReturnType<typeof getWorkspace>>;

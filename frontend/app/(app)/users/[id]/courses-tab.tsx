@@ -1,9 +1,12 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { BookOpen } from "lucide-react";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import type { Enrollment } from "@/app/(app)/users/[id]/types";
 
 function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
+  const { t, formatDate } = useI18n();
   const { course, progress } = enrollment;
   return (
     <div className="card-base p-4 flex gap-4">
@@ -24,7 +27,7 @@ function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 min-w-0">
           <p className="text-sm font-medium text-foreground truncate">{course.title}</p>
-          {enrollment.completed_at && <Badge variant="secondary">Completed</Badge>}
+          {enrollment.completed_at && <Badge variant="secondary">{t("Completed")}</Badge>}
         </div>
         <p className="text-xs text-muted-foreground mt-0.5 capitalize">{course.difficulty}</p>
 
@@ -43,8 +46,8 @@ function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
 
         <p className="text-xs text-muted-foreground mt-1.5">
           {progress.last_activity_at
-            ? `Last activity ${formatDate(progress.last_activity_at)}`
-            : `Enrolled ${formatDate(enrollment.enrolled_at)}`}
+            ? t("Last activity {lastActivity}", { lastActivity: formatDate(progress.last_activity_at) })
+            : t("Enrolled {enrolled}", { enrolled: formatDate(enrollment.enrolled_at) })}
         </p>
       </div>
     </div>
@@ -52,11 +55,12 @@ function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
 }
 
 export function CoursesTab({ enrollments }: { enrollments: Enrollment[] }) {
+  const { t } = useI18n();
   if (enrollments.length === 0) {
     return (
       <div className="empty-state">
         <BookOpen aria-hidden className="empty-state-icon" />
-        <p>Not enrolled in any courses.</p>
+        <p>{t("Not enrolled in any courses.")}</p>
       </div>
     );
   }

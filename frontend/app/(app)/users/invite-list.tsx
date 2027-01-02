@@ -1,8 +1,10 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { humanizeKey } from "@/lib/humanize";
 import { useActionState } from "react";
 import { X } from "lucide-react";
+import { LocalTime } from "@/components/shared/local-time";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import type { Invite } from "@/lib/orgs/types";
@@ -13,13 +15,6 @@ interface InviteRowProps {
   orgId: string;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 function isInviteExpired(expiresAt: string): boolean {
   return new Date(expiresAt) < new Date();
@@ -32,6 +27,7 @@ interface RevokeInviteButtonProps {
 }
 
 export function RevokeInviteButton({ invite, orgId, iconOnly }: RevokeInviteButtonProps) {
+  const { t, text } = useI18n();
   const [state, action, isPending] = useActionState<MemberActionState, FormData>(
     revokeInviteAction,
     {},
@@ -42,23 +38,24 @@ export function RevokeInviteButton({ invite, orgId, iconOnly }: RevokeInviteButt
       <input name="org_id" type="hidden" value={orgId} />
       <input name="invite_id" type="hidden" value={invite.id} />
       <Button
-        aria-label={`Revoke invite for ${invite.email}`}
+        aria-label={t("Revoke invite for {email}", { email: invite.email })}
         className={iconOnly ? "touch-target" : undefined}
         disabled={isPending}
         size={iconOnly ? "icon" : "sm"}
         type="submit"
         variant={iconOnly ? "ghost" : "destructive"}
       >
-        {iconOnly ? <X aria-hidden className="h-4 w-4 text-destructive" /> : "Revoke"}
+        {iconOnly ? <X aria-hidden className="h-4 w-4 text-destructive" /> : t("Revoke")}
       </Button>
       {state.error && (
-        <p className="text-xs text-destructive" role="alert">{state.error}</p>
+        <p className="text-xs text-destructive" role="alert">{text(state.error)}</p>
       )}
     </form>
   );
 }
 
 function InviteRow({ invite, orgId }: InviteRowProps) {
+  const { rich, t, text } = useI18n();
   const isExpired = isInviteExpired(invite.expires_at);
 
   return (
@@ -66,15 +63,15 @@ function InviteRow({ invite, orgId }: InviteRowProps) {
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-foreground truncate">{invite.email}</div>
         <div className="text-xs text-muted-foreground">
-          Role: {humanizeKey(invite.role)} · Expires {formatDate(invite.expires_at)}
+          {rich("Expires {expires}", { expires: <LocalTime key="expires" dateOnly iso={invite.expires_at} /> })}
         </div>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
         <Badge variant={isExpired ? "destructive" : "secondary"}>
-          {isExpired ? "Expired" : "Pending"}
+          {isExpired ? t("Expired") : t("Pending")}
         </Badge>
-        <Badge variant="outline">{humanizeKey(invite.role)}</Badge>
+        <Badge variant="outline">{text(humanizeKey(invite.role))}</Badge>
       </div>
 
       <RevokeInviteButton invite={invite} orgId={orgId} />
@@ -88,12 +85,13 @@ interface InviteListProps {
 }
 
 export function InviteList({ invites, orgId }: InviteListProps) {
+  const { t } = useI18n();
   const pending = invites.filter((inv) => inv.accepted_at === null && inv.revoked_at === null);
 
   if (pending.length === 0) {
     return (
       <div className="empty-state py-8">
-        <p className="text-sm text-muted-foreground">No pending invites.</p>
+        <p className="text-sm text-muted-foreground">{t("No pending invites.")}</p>
       </div>
     );
   }

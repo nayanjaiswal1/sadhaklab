@@ -1,225 +1,116 @@
-import { StatusBadge } from "@/components/shared/status-badge";
+import { getI18n } from "@/lib/server/i18n";
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { nullIfMissing } from "@/lib/server/api";
 import { notFound } from "next/navigation";
-import { requirePlatformOwner } from "@/lib/server/auth";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
-import { Button } from "@nayanjaiswal1/kit/ui/button";
-import { Breadcrumb } from "@/components/shared/breadcrumb";
-import { fetchAdminJobDetail } from "@/lib/jobs/admin-server";
-import {
-  forceRetryJobAction,
-  cancelJobAction,
-} from "@/app/platform/jobs/actions";
-import ROUTES from "@/lib/routes";
-import type { JobRun } from "@/lib/jobs/types";
-import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
-
-const PRIORITY_LABEL: Record<number, string> = {
-  1: "Critical",
-  2: "High",
-  3: "Normal",
-  4: "Low",
-  5: "Background",
-};
-
-function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return "-";
-  return new Date(iso).toLocaleString(undefined, {
-    year: "numeric", month: "short", day: "numeric",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
-  });
-}
-
-function fmtDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return "-";
-  if (ms < 1000) return `${ms}ms`;
-  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
-}
+import { cancelJobAction, forceRetryJobAction } from "@/app/platform/jobs/actions";
+import { JobActions } from "@/components/jobs/job-actions";
+import { JobRunsTable } from "@/components/jobs/job-runs-table";
+import { Breadcrumb } from "@/components/shared/breadcrumb";
+import { LocalTime } from "@/components/shared/local-time";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { humanizeKey } from "@/lib/humanize";
+import { fetchAdminJobDetail } from "@/lib/jobs/admin-server";
+import { formatDuration, PRIORITY_LABEL } from "@/lib/jobs/labels";
+import ROUTES from "@/lib/routes";
+import { nullIfMissing } from "@/lib/server/api";
+import { requirePlatformOwner } from "@/lib/server/auth";
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export const metadata: Metadata = { title: "Job · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Job · Platform") };
+}
+
+function when(iso: string | null | undefined): ReactNode {
+  return iso ? <LocalTime iso={iso} /> : "-";
+}
 
 export default async function PlatformJobDetailPage({ params }: PageProps) {
+  const { t } = await getI18n();
   await requirePlatformOwner();
   const { id: jobID } = await params;
 
   const detail = await fetchAdminJobDetail(jobID).catch(nullIfMissing);
   if (!detail) notFound();
   const { job, runs } = detail;
-  const canRetry = job.status === "failed" || job.status === "dead";
-  const canCancel = job.status === "pending" || job.status === "queued";
 
   return (
     <div className="page-container">
-      <Breadcrumb items={[{ href: ROUTES.PLATFORM_JOBS, label: "Jobs" }, { label: job.handler }]} />
+      <Breadcrumb items={[{ href: ROUTES.PLATFORM_JOBS, label: t("Jobs") }, { label: job.handler }]} />
 
       <PageHeader
         badge={
           <>
             <StatusBadge status={job.status} />
-            {job.job_type === "cron" && <Badge variant="outline">cron</Badge>}
+            {job.job_type === "cron" && <Badge variant="outline">{t("Scheduled")}</Badge>}
           </>
         }
         description={<p className="page-description font-mono break-all">{job.id}</p>}
         title={job.handler}
       >
-        <div className="flex items-center gap-2">
-          {canRetry && (
-            <form action={forceRetryJobAction.bind(null, job.id)}>
-              <Button size="sm" type="submit" variant="outline">Force Retry</Button>
-            </form>
-          )}
-          {canCancel && (
-            <form action={cancelJobAction.bind(null, job.id)}>
-              <Button className="text-destructive border-destructive/30 hover:bg-destructive/10" size="sm" type="submit" variant="outline">
-                Cancel
-              </Button>
-            </form>
-          )}
-        </div>
+        <JobActions
+          handler={job.handler}
+          status={job.status}
+          onCancel={cancelJobAction.bind(null, job.id)}
+          onRetry={forceRetryJobAction.bind(null, job.id)}
+        />
       </PageHeader>
+
+      {job.last_error && (
+        <section className="mt-6">
+          <h2 className="subsection-title mb-3 text-destructive">{t("Last error")}</h2>
+          <pre className="whitespace-pre-wrap break-words text-xs">{job.last_error}</pre>
+        </section>
+      )}
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         <div className="card-base space-y-3">
-          <h2 className="section-label">Identity</h2>
-          <InfoRow label="Priority" value={`${PRIORITY_LABEL[job.priority] ?? job.priority} (${job.priority})`} />
-          <InfoRow label="Type" value={job.job_type} />
-          <InfoRow mono label="Org" value={job.org_id ?? "-"} />
-          <InfoRow mono label="Created by" value={job.created_by ?? "-"} />
-          <InfoRow mono label="Worker" value={job.worker_id ?? "-"} />
-          <InfoRow mono label="Idempotency key" value={job.idempotency_key ?? "-"} />
+          <h2 className="subsection-title">{t("Job")}</h2>
+          <InfoRow label={t("Priority")} value={PRIORITY_LABEL[job.priority]} />
+          <InfoRow label={t("Type")} value={humanizeKey(job.job_type)} />
+          <InfoRow label={t("Retries used")} value={`${job.retry_count} of ${job.max_retries}`} />
+          <InfoRow label={t("Timeout")} value={formatDuration(job.timeout_ms)} />
+          <InfoRow mono label={t("Organization")} value={job.org_id ?? "-"} />
+          <InfoRow mono label={t("Created by")} value={job.created_by ?? "-"} />
+          <InfoRow mono label={t("Worker")} value={job.worker_id ?? "-"} />
+          <InfoRow mono label={t("Idempotency key")} value={job.idempotency_key ?? "-"} />
         </div>
 
         <div className="card-base space-y-3">
-          <h2 className="section-label">Timing</h2>
-          <InfoRow label="Run at" value={fmtDate(job.run_at)} />
-          <InfoRow label="Last run" value={fmtDate(job.last_run_at)} />
-          <InfoRow label="Next run" value={fmtDate(job.next_run_at)} />
-          <InfoRow label="Last duration" value={fmtDuration(job.last_duration_ms)} />
-          {job.schedule && <InfoRow mono label="Schedule" value={job.schedule} />}
-          <InfoRow label="Claimed at" value={fmtDate(job.claimed_at)} />
-          <InfoRow label="Created at" value={fmtDate(job.created_at)} />
+          <h2 className="subsection-title">{t("Timing")}</h2>
+          <InfoRow label={t("Created")} value={when(job.created_at)} />
+          <InfoRow label={t("Run at")} value={when(job.run_at)} />
+          <InfoRow label={t("Claimed")} value={when(job.claimed_at)} />
+          <InfoRow label={t("Last run")} value={when(job.last_run_at)} />
+          <InfoRow label={t("Last duration")} value={formatDuration(job.last_duration_ms)} />
+          <InfoRow label={t("Next run")} value={when(job.next_run_at)} />
+          {job.schedule && <InfoRow mono label={t("Schedule")} value={job.schedule} />}
         </div>
-
-        <div className="card-base space-y-3">
-          <h2 className="section-label">Retry Config</h2>
-          <InfoRow label="Max retries" value={String(job.max_retries)} />
-          <InfoRow label="Retry count" value={String(job.retry_count)} />
-          <InfoRow label="Timeout" value={fmtDuration(job.timeout_ms)} />
-        </div>
-
-        {job.last_error && (
-          <div className="card-base border-destructive/30">
-            <h2 className="section-label text-destructive mb-3">Last Error</h2>
-            <pre className="text-xs text-destructive whitespace-pre-wrap break-all font-mono leading-relaxed">
-              {job.last_error}
-            </pre>
-          </div>
-        )}
-      </div>
-
-      <div className="card-base mt-6">
-        <h2 className="section-label mb-3">Payload</h2>
-        <pre className="text-xs font-mono text-foreground whitespace-pre-wrap break-all leading-relaxed max-h-60 overflow-y-auto">
-          {JSON.stringify(job.payload, null, 2)}
-        </pre>
       </div>
 
       <section className="mt-8">
-        <h2 className="section-title mb-4">Run History</h2>
-        <RunsTable runs={runs} />
+        <h2 className="section-title mb-4">{t("Payload")}</h2>
+        <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(job.payload, null, 2)}</pre>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="section-title mb-4">{t("Run history")}</h2>
+        <JobRunsTable runs={runs} />
       </section>
     </div>
   );
 }
 
-function InfoRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function InfoRow({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-4">
       <span className="text-sm text-muted-foreground shrink-0">{label}</span>
       <span className={`text-sm text-end break-all ${mono ? "font-mono" : ""}`}>{value}</span>
     </div>
-  );
-}
-
-function RunsTable({ runs }: { runs: JobRun[] }) {
-  if (runs.length === 0) {
-    return (
-      <div className="empty-state">
-        <p className="text-muted-foreground">No run history yet.</p>
-      </div>
-    );
-  }
-
-  function fmtShort(iso: string | null | undefined): string {
-    if (!iso) return "-";
-    return new Date(iso).toLocaleString(undefined, {
-      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    });
-  }
-
-  function fmtMs(ms: number | null | undefined): string {
-    if (ms === null || ms === undefined) return "-";
-    if (ms < 1000) return `${ms}ms`;
-    return `${(ms / 1000).toFixed(1)}s`;
-  }
-
-  return (
-    <ResponsiveTable>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-            <th className="pb-2 pe-4 font-medium">#</th>
-            <th className="pb-2 pe-4 font-medium">Status</th>
-            <th className="pb-2 pe-4 font-medium">Worker</th>
-            <th className="pb-2 pe-4 font-medium">Started</th>
-            <th className="pb-2 pe-4 font-medium">Finished</th>
-            <th className="pb-2 pe-4 font-medium">Duration</th>
-            <th className="pb-2 font-medium">Error</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((run) => (
-            <tr className="whitespace-nowrap border-b border-border last:border-0" key={run.id}>
-              <td className="py-3 pe-4 text-muted-foreground">{run.attempt}</td>
-              <td className="py-3 pe-4">
-                <Badge
-                  variant={
-                    run.status === "success"
-                      ? "secondary"
-                      : run.status === "running"
-                      ? "default"
-                      : "destructive"
-                  }
-                >
-                  {run.status}
-                </Badge>
-              </td>
-              <td className="py-3 pe-4 font-mono text-xs text-muted-foreground">
-                {run.worker_id.slice(0, 12)}…
-              </td>
-              <td className="py-3 pe-4 text-muted-foreground">{fmtShort(run.started_at)}</td>
-              <td className="py-3 pe-4 text-muted-foreground">{fmtShort(run.finished_at)}</td>
-              <td className="py-3 pe-4 text-muted-foreground">{fmtMs(run.duration_ms)}</td>
-              <td className="py-3 max-w-xs">
-                {run.error ? (
-                  <span className="text-destructive text-xs font-mono truncate block" title={run.error}>
-                    {run.error.slice(0, 80)}{run.error.length > 80 ? "…" : ""}
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">-</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </ResponsiveTable>
   );
 }

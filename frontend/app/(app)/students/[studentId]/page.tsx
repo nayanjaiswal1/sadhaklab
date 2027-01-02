@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,10 +14,9 @@ import { PaymentDialog } from "@/components/tutor/payment-dialog";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import { nullIfMissing } from "@/lib/server/api";
-import { getCurrentUser, viewerTimeZone } from "@/lib/server/auth";
+import { getCurrentUser } from "@/lib/server/auth";
 import { getMyPermissions, requireAnyPermission } from "@/lib/server/permissions";
 import { getBookingConfig, listPacks } from "@/lib/server/sessions";
-import { formatDate, formatDateTime } from "@/lib/tickets/format";
 import { getTutorClass, getTutorStudent, requireTutorOrg } from "@/lib/tutor/server";
 import type { TutorStudentHomework } from "@/lib/tutor/types";
 
@@ -34,16 +34,16 @@ function homeworkStatus(h: TutorStudentHomework): string {
 }
 
 export default async function StudentPage({ params }: Props) {
+  const { formatDate, formatDateTime } = await getI18n();
   await requireTutorOrg();
   await requireAnyPermission([PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING]);
   const { studentId } = await params;
-  const [detail, { config }, packs, { teachers }, user, timeZone, perms] = await Promise.all([
+  const [detail, { config }, packs, { teachers }, user, perms] = await Promise.all([
     getTutorStudent(studentId).catch(nullIfMissing),
     getBookingConfig(),
     listPacks(),
     getTutorClass(),
     getCurrentUser(),
-    viewerTimeZone(),
     getMyPermissions(),
   ]);
   if (!detail) notFound();
@@ -53,7 +53,7 @@ export default async function StudentPage({ params }: Props) {
 
   return (
     <div className="page-container space-y-8">
-      <PageHeader description={`${student.email} · joined ${formatDate(student.joined_at, undefined, timeZone)}`} title={student.name}>
+      <PageHeader description={`${student.email} · joined ${formatDate(student.joined_at)}`} title={student.name}>
         <div className="flex flex-wrap gap-2">
           {recordsPayments && <PaymentDialog packs={packs} studentId={student.id} studentName={student.name} />}
           {canHost && user && (
@@ -93,7 +93,7 @@ export default async function StudentPage({ params }: Props) {
               <tbody>
                 {classes.map((c) => (
                   <tr className="border-b border-border last:border-0" key={c.id}>
-                    <td className="whitespace-nowrap py-3 pe-6">{formatDateTime(c.starts_at, undefined, timeZone)}</td>
+                    <td className="whitespace-nowrap py-3 pe-6">{formatDateTime(c.starts_at)}</td>
                     <td className="py-3 pe-6"><Link className="font-medium hover:underline" href={ROUTES.session(c.id)}>{c.title}</Link></td>
                     <td className="py-3"><SessionStatusBadge status={c.status} /></td>
                   </tr>
@@ -114,7 +114,7 @@ export default async function StudentPage({ params }: Props) {
               <li className="flex flex-wrap items-center justify-between gap-3 py-3" key={h.id}>
                 <div className="min-w-0">
                   <Link className="font-medium hover:underline" href={ROUTES.homework(h.id)}>{h.title}</Link>
-                  <p className="text-sm text-muted-foreground">{h.kind === "material" ? "Read or watch by" : "Due"} {formatDate(h.due_at, undefined, timeZone)}</p>
+                  <p className="text-sm text-muted-foreground">{h.kind === "material" ? "Read or watch by" : "Due"} {formatDate(h.due_at)}</p>
                 </div>
                 <Badge variant={h.submitted_at || h.opened_at ? "secondary" : "outline"}>{homeworkStatus(h)}</Badge>
               </li>
@@ -125,7 +125,7 @@ export default async function StudentPage({ params }: Props) {
 
       <section className="flex flex-col gap-3">
         <h2 className="section-title">Payments and classes used</h2>
-        <CreditHistory entries={ledger} timeZone={timeZone} undoFor={recordsPayments ? student.id : undefined} />
+        <CreditHistory entries={ledger} undoFor={recordsPayments ? student.id : undefined} />
       </section>
     </div>
   );

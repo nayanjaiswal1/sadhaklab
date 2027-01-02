@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,7 @@ const REVIEW_VERDICT_VARIANT: Record<ReviewVerdict, "default" | "destructive" | 
 const STALE_MARKER = "changed since you opened it";
 
 export function DocTab({ workspaceId, item, doc, members }: DocTabProps) {
+  const { formatDateTime } = useI18n();
   const router = useRouter();
   const { atLeast } = useProjectRole();
   const [comment, setComment] = useState("");

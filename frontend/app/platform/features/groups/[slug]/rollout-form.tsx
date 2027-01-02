@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,17 +27,18 @@ interface RolloutFormProps {
 }
 
 export function RolloutForm({ slug, featureKey, featureLabel, rolloutPct }: RolloutFormProps) {
+  const { t, text } = useI18n();
   const [isPending, startTransition] = useTransition();
   const form = useForm<RolloutInput, unknown, RolloutOutput>({
-    resolver: zodResolver(rolloutSchema),
+    resolver: withLocalizedErrors(zodResolver(rolloutSchema), text),
     values: { rollout_pct: rolloutPct },
   });
 
   function onSubmit({ rollout_pct }: RolloutOutput) {
     startTransition(async () => {
       const result = await setGroupRolloutAction(slug, featureKey, rollout_pct);
-      if (result.ok) toast.success(`${featureLabel}: ${rollout_pct}% of everyone else now gets it.`);
-      else toast.error(result.error ?? "Couldn't update the rollout.");
+      if (result.ok) toast.success(t("{featureLabel}: {rolloutPct}% of everyone else now gets it.", { featureLabel, rolloutPct: rollout_pct }));
+      else toast.error(text(result.error ?? "Couldn't update the rollout."));
     });
   }
 
@@ -45,17 +48,17 @@ export function RolloutForm({ slug, featureKey, featureLabel, rolloutPct }: Roll
         <FormInputField
           className="w-full sm:w-24"
           control={form.control}
-          description="Share of non-members"
+          description={t("Share of non-members")}
           disabled={isPending}
           inputMode="numeric"
-          label="Rollout %"
+          label={t("Rollout %")}
           max={100}
           min={0}
           name="rollout_pct"
           type="number"
         />
         <Button disabled={isPending || !form.formState.isDirty} size="sm" type="submit" variant="outline">
-          Save
+          {t("Save")}
         </Button>
       </form>
     </Form>

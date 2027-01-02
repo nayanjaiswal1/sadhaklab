@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -18,6 +18,7 @@ interface PageProps {
 }
 
 export default async function WorkspaceFeedbackPage({ params }: PageProps) {
+  const { formatDate } = await getI18n();
   const { id } = await params;
   const currentUser = await getCurrentUser();
   const [feedback, myReport] = await Promise.all([

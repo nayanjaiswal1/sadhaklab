@@ -1,11 +1,13 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
 import { humanizeKey } from "@/lib/humanize";
 import { DateInput } from "@/components/shared/date-input";
+import { LabeledField } from "@/components/shared/labeled-field";
 
 const ALL = "all";
 
@@ -24,6 +26,7 @@ interface AuditFiltersProps {
 }
 
 export function AuditFilters({ actions }: AuditFiltersProps) {
+  const { t, text } = useI18n();
   const [filters, setFilters] = useQueryStates(FILTER_PARSERS, { shallow: false, throttleMs: 400 });
   const set = (patch: Partial<Record<keyof typeof FILTER_PARSERS, string | null>>) =>
     void setFilters({ ...patch, cursor: null });
@@ -31,54 +34,59 @@ export function AuditFilters({ actions }: AuditFiltersProps) {
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <LabeledField htmlFor="audit-action" label={t("Action")}>
       <Select onValueChange={(v) => set({ action: v === ALL ? null : v })} value={filters.action ?? ALL}>
-        <SelectTrigger aria-label="Action" className="w-full">
-          <SelectValue placeholder="Action" />
+        <SelectTrigger className="w-full" id="audit-action">
+          <SelectValue placeholder={t("Action")} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>All actions</SelectItem>
+          <SelectItem value={ALL}>{t("All actions")}</SelectItem>
           {actions.map((a) => (
             <SelectItem key={a} value={a}>
-              {humanizeKey(a)}
+              {text(humanizeKey(a))}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      </LabeledField>
+      <LabeledField htmlFor="audit-target-type" label={t("Target type")}>
       <Input
-        aria-label="Target type"
-        className="w-full"
+        id="audit-target-type"
         onChange={(e) => set({ target_type: e.target.value.trim() || null })}
-        placeholder="Target type (e.g. user)"
+        placeholder={t("user")}
         value={filters.target_type ?? ""}
       />
+      </LabeledField>
+      <LabeledField htmlFor="audit-target-id" label={t("Target ID")}>
       <Input
-        aria-label="Target id"
-        className="w-full"
+        id="audit-target-id"
         onChange={(e) => set({ target_id: e.target.value.trim() || null })}
-        placeholder="Target id"
         value={filters.target_id ?? ""}
       />
+      </LabeledField>
+      <LabeledField htmlFor="audit-from" label={t("From")}>
       <DateInput
-        aria-label="From date"
-        className="w-full"
+        id="audit-from"
         max={filters.to ?? undefined}
         onChange={(e) => set({ from: e.target.value || null })}
         value={filters.from ?? ""}
       />
+      </LabeledField>
+      <LabeledField htmlFor="audit-to" label={t("To")}>
       <DateInput
-        aria-label="To date"
-        className="w-full"
+        id="audit-to"
         min={filters.from ?? undefined}
         onChange={(e) => set({ to: e.target.value || null })}
         value={filters.to ?? ""}
       />
+      </LabeledField>
       {active && (
         <Button
           className="w-full sm:col-span-2 lg:col-span-5 sm:w-fit"
           onClick={() => void setFilters({ actor: null, action: null, target_type: null, target_id: null, from: null, to: null, cursor: null })}
           variant="ghost"
         >
-          Clear filters
+          {t("Clear filters")}
         </Button>
       )}
     </div>

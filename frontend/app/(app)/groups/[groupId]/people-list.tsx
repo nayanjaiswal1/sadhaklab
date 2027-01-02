@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
@@ -32,6 +32,7 @@ const ROLE_FILTER_LABEL: Record<(typeof ROLE_FILTERS)[number], string> = {
 };
 
 export function PeopleList({ groupId, people, canManage, actions }: Props) {
+  const { formatDate } = useI18n();
   const [role, setRole] = useQueryState("role", parseAsStringLiteral(ROLE_FILTERS).withDefault("all"));
 
   const [q] = useQueryState("q", parseAsString.withDefault(""));

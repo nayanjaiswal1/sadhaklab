@@ -1,6 +1,5 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Bell, X } from "lucide-react";
@@ -18,7 +17,6 @@ import {
 import { apiFetch } from "@/lib/client/api";
 import { subscribeLiveEvents } from "@/lib/client/live-events";
 import { cn } from "@/lib/utils";
-import type { I18n } from "@/lib/i18n/translate";
 import { useInitialUnread } from "@/lib/notifications/initial-unread";
 import type { ListView, Notification, UnreadCountView } from "@/lib/notifications/types";
 import { useI18n } from "@/lib/i18n/context";
@@ -77,18 +75,6 @@ function subscribeUnreadCount(listener: () => void): () => void {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     }
   };
-}
-
-function relativeTime(iso: string, { t, intlLocale }: I18n): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return t("just now");
-  if (mins < 60) return t("{count}m ago", { count: mins });
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return t("{count}h ago", { count: hours });
-  const days = Math.floor(hours / 24);
-  if (days < 30) return t("{count}d ago", { count: days });
-  return formatDate(iso, intlLocale);
 }
 
 interface ListState {
@@ -216,7 +202,7 @@ export function NotificationBell() {
                   {!n.read_at && <span className="sr-only">{t("Unread")}</span>}
                   <span className={cn("line-clamp-2 text-sm text-foreground", !n.read_at && "font-semibold")}>{n.title}</span>
                   {n.body && <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span>}
-                  <span className="text-xs text-muted-foreground">{relativeTime(n.created_at, i18n)}</span>
+                  <span className="text-xs text-muted-foreground">{i18n.formatRelative(n.created_at)}</span>
                 </span>
               </DropdownMenuItem>
               {/* Hidden until the row is hovered or focused; touch screens have no hover, so it stays. */}

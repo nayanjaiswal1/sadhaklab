@@ -1,3 +1,5 @@
+import { getI18n } from "@/lib/server/i18n";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePlatformOwner } from "@/lib/server/auth";
 import { Breadcrumb } from "@/components/shared/breadcrumb";
@@ -11,9 +13,13 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export const metadata = { title: "Edit quota" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Edit quota") };
+}
 
 export default async function PlatformOrgQuotasPage({ params }: PageProps) {
+  const { rich, t } = await getI18n();
   await requirePlatformOwner();
   const { id: orgID } = await params;
   const statsData = await fetchPlatformStats();
@@ -27,31 +33,30 @@ export default async function PlatformOrgQuotasPage({ params }: PageProps) {
     <div className="page-container">
       <Breadcrumb
         items={[
-          { href: ROUTES.PLATFORM_JOBS, label: "Jobs" },
+          { href: ROUTES.PLATFORM_JOBS, label: t("Jobs") },
           { href: `${ROUTES.PLATFORM_JOBS}?org_id=${encodeURIComponent(orgID)}`, label: orgStats.org_name },
-          { label: "Edit quota" },
+          { label: t("Edit quota") },
         ]}
       />
 
       <PageHeader
-        title="Edit quota"
+        title={t("Edit quota")}
         description={<p className="text-muted-foreground mt-1">
-            Adjust job throughput limits for{" "}
-            <strong>{orgStats.org_name}</strong>.
+            {rich("Adjust job throughput limits for {strong}.", { strong: <strong key="strong">{orgStats.org_name}</strong> })}
           </p>} />
 
       <section className="mt-8">
-        <h2 className="section-title mb-4">Current Usage</h2>
+        <h2 className="section-title mb-4">{t("Current usage")}</h2>
         <div className="grid-stats">
-          <StatCard label="Running" value={orgStats.running} />
-          <StatCard label="Queued" value={orgStats.queued} />
-          <StatCard highlight={orgStats.failed > 0} label="Failed" value={orgStats.failed} />
-          <StatCard highlight={orgStats.dead > 0} label="Dead" value={orgStats.dead} />
+          <StatCard label={t("Running")} value={orgStats.running} />
+          <StatCard label={t("Queued")} value={orgStats.queued} />
+          <StatCard highlight={orgStats.failed > 0} label={t("Failed")} value={orgStats.failed} />
+          <StatCard highlight={orgStats.dead > 0} label={t("Dead")} value={orgStats.dead} />
         </div>
       </section>
 
       <section className="mt-8">
-        <h2 className="section-title mb-4">Quota Settings</h2>
+        <h2 className="section-title mb-4">{t("Limits")}</h2>
         <QuotaForm current={orgStats.quota} orgID={orgID} />
       </section>
     </div>

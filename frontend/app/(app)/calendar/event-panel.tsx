@@ -1,5 +1,7 @@
 "use client";
 
+import { toWall } from "@/lib/i18n/zoned";
+import { useI18n } from "@/lib/i18n/context";
 import * as React from "react";
 import { toast } from "sonner";
 import { MoreVertical, Pencil, Trash2 } from "lucide-react";
@@ -67,6 +69,7 @@ export function EventPanel({
   onEventChanged,
   onRefetchNeeded,
 }: EventPanelProps) {
+  const { formatDate, intlLocale, timeZone } = useI18n();
   const [notes, setNotes] = React.useState(event.notes ?? "");
   const [isEditing, setIsEditing] = React.useState(false);
   const [confirmScope, setConfirmScope] = React.useState<"single" | "series" | null>(null);
@@ -119,8 +122,8 @@ export function EventPanel({
     onRefetchNeeded();
   }
 
-  const start = new Date(event.starts_at);
-  const end = new Date(event.ends_at ?? event.starts_at);
+  const start = toWall(event.starts_at, timeZone);
+  const end = toWall(event.ends_at ?? event.starts_at, timeZone);
   const myAttendance = attendees?.find((a) => a.user_id === currentUserId);
   const layer = layerMetaFor(primaryLayerFor(event, currentUserId));
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -144,8 +147,8 @@ export function EventPanel({
             <SheetTitle className={cn("break-words", event.status === "cancelled" && "line-through opacity-70")}>{event.title}</SheetTitle>
             <SheetDescription>
               {event.all_day
-                ? start.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
-                : `${start.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })} · ${formatTimeLabel(start)} – ${formatTimeLabel(end)}`}
+                ? formatDate(start, { weekday: "long", month: "long", day: "numeric", timeZone: undefined })
+                : `${formatDate(start, { weekday: "long", month: "long", day: "numeric", timeZone: undefined })} · ${formatTimeLabel(start, intlLocale)} – ${formatTimeLabel(end, intlLocale)}`}
             </SheetDescription>
           </div>
           {!readOnly && event.status !== "cancelled" && !isEditing && (

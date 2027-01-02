@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Code2, Loader2, RefreshCw } from "lucide-react";
@@ -15,6 +16,7 @@ interface LeetcodeSyncCardProps {
 }
 
 export function LeetcodeSyncCard({ account }: LeetcodeSyncCardProps) {
+  const { t, formatDate } = useI18n();
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -69,8 +71,8 @@ export function LeetcodeSyncCard({ account }: LeetcodeSyncCardProps) {
                   @{account.username}
                 </a>
                 <p className="text-xs text-muted-foreground">
-                  Last synced {formatOptionalDate(account.last_synced_at)} · {account.last_marked} marked then · Full
-                  history imported {formatOptionalDate(account.last_full_import_at)}
+                  Last synced {formatOptionalDate(account.last_synced_at, { t, formatDate })} · {account.last_marked} marked then · Full
+                  history imported {formatOptionalDate(account.last_full_import_at, { t, formatDate })}
                 </p>
               </div>
             </div>

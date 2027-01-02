@@ -10,7 +10,6 @@ import { LinkedText } from "@/components/shared/linked-text";
 import { CreditHistory } from "@/components/tutor/credit-history";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
-import { viewerTimeZone } from "@/lib/server/auth";
 import { getMyPermissions } from "@/lib/server/permissions";
 import { getBookingConfig, getCredits, listPacks, listSessions } from "@/lib/server/sessions";
 import { getTutorClass, requireTutorOrg } from "@/lib/tutor/server";
@@ -22,14 +21,13 @@ const plural = (n: number) => `${n} ${n === 1 ? "class" : "classes"}`;
 export default async function MyClassesPage() {
   await requireTutorOrg();
   if ((await getMyPermissions()).includes(PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING)) redirect(ROUTES.STUDENTS);
-  const [{ config }, { teachers }, upcoming, past, credits, packs, timeZone] = await Promise.all([
+  const [{ config }, { teachers }, upcoming, past, credits, packs] = await Promise.all([
     getBookingConfig(),
     getTutorClass(),
     listSessions("upcoming"),
     listSessions("past"),
     getCredits(),
     listPacks(),
-    viewerTimeZone(),
   ]);
   const open = config.enabled && teachers.length > 0;
   const mustPay = config.require_credits && credits.balance < 1;
@@ -96,7 +94,7 @@ export default async function MyClassesPage() {
 
       <section className="flex flex-col gap-3">
         <h2 className="section-title">Payments and classes used</h2>
-        <CreditHistory entries={credits.entries} timeZone={timeZone} />
+        <CreditHistory entries={credits.entries} />
       </section>
     </div>
   );

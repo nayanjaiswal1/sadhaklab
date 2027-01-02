@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useActionState } from "react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
@@ -31,13 +32,14 @@ interface Props {
 const initialState: ActionResult = {};
 
 export function QuotaForm({ orgID, current }: Props) {
+  const { t, text } = useI18n();
   const boundAction = updateQuotaAction.bind(null, orgID);
   const [state, formAction, pending] = useActionState(boundAction, initialState);
 
   return (
     <form action={formAction} className="form-stack max-w-sm" onReset={(e) => e.preventDefault()}>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="max_concurrent">Max Concurrent Jobs</Label>
+        <Label htmlFor="max_concurrent">{t("Jobs running at once")}</Label>
         <Input
           required
           defaultValue={current.max_concurrent}
@@ -47,11 +49,11 @@ export function QuotaForm({ orgID, current }: Props) {
           name="max_concurrent"
           type="number"
         />
-        <p className="text-xs text-muted-foreground">Range: 1–50</p>
+        <p className="text-xs text-muted-foreground">{t("From 1 to 50")}</p>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="max_queued">Max Queued Jobs</Label>
+        <Label htmlFor="max_queued">{t("Jobs waiting in the queue")}</Label>
         <Input
           required
           defaultValue={current.max_queued}
@@ -61,44 +63,44 @@ export function QuotaForm({ orgID, current }: Props) {
           name="max_queued"
           type="number"
         />
-        <p className="text-xs text-muted-foreground">Range: 10–1000</p>
+        <p className="text-xs text-muted-foreground">{t("From 10 to 1000")}</p>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="priority_floor">Priority Floor</Label>
+        <Label htmlFor="priority_floor">{t("Lowest priority accepted")}</Label>
         <Select
           defaultValue={String(current.priority_floor)}
           name="priority_floor"
         >
           <SelectTrigger id="priority_floor">
-            <SelectValue placeholder="Select priority…" />
+            <SelectValue placeholder={t("Select priority…")} />
           </SelectTrigger>
           <SelectContent>
             {PRIORITY_OPTIONS.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
+                {text(opt.label)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Jobs below this priority will not be accepted.
+          {t("Jobs below this priority will not be accepted.")}
         </p>
       </div>
 
       {state.error && (
         <p className="text-sm text-destructive" role="alert">
-          {state.error}
+          {text(state.error)}
         </p>
       )}
       {state.ok && (
         <output className="block text-sm text-foreground">
-          Quota updated successfully.
+          {t("Limits saved.")}
         </output>
       )}
 
       <Button className="w-full sm:w-auto" disabled={pending} type="submit">
-        {pending ? "Saving…" : "Save Quota"}
+        {pending ? t("Saving…") : t("Save limits")}
       </Button>
     </form>
   );

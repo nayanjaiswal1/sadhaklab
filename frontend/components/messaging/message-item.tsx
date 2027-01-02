@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { Pin, CheckCircle2, ThumbsUp, Star } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -21,6 +21,7 @@ interface MessageItemProps {
 }
 
 export function MessageItem({ message, groupId, isStaff, courseId }: MessageItemProps) {
+  const { formatDateTime } = useI18n();
   const [showReply, setShowReply] = useState(false);
 
   const upvote = message.reactions.find((r) => r.reaction === "upvote");

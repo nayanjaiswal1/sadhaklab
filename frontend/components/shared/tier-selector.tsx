@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
@@ -26,6 +27,7 @@ export function TierSelector({
   ariaLabel,
   disabled,
 }: TierSelectorProps) {
+  const { text } = useI18n();
   const [isPending, startTransition] = useTransition();
 
   return (
@@ -36,10 +38,10 @@ export function TierSelector({
         startTransition(async () => {
           const res = await onSelect(tierId);
           if (res.error) {
-            toast.error(res.error);
+            toast.error(text(res.error));
             return;
           }
-          toast.success(successMessage);
+          toast.success(text(successMessage));
         });
       }}
     >

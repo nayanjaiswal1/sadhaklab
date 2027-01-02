@@ -1,11 +1,11 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import { eventState, type PlatformPaymentEvent } from "@/lib/platform-payments";
-import { formatDateTime } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import { loadMorePlatformEventsAction } from "./actions";
 import { ReplayButton } from "./replay-button";
@@ -16,6 +16,7 @@ interface EventsTableProps {
 }
 
 export function EventsTable({ page, query }: EventsTableProps) {
+  const { t, text, formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
     loadMorePlatformEventsAction(query, cursor),
   );
@@ -26,12 +27,12 @@ export function EventsTable({ page, query }: EventsTableProps) {
         <table className="w-full text-sm">
           <thead>
             <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-              <th className="pb-2 pe-6 font-medium">Event</th>
-              <th className="pb-2 pe-6 font-medium">Provider</th>
-              <th className="pb-2 pe-6 font-medium">Received</th>
-              <th className="pb-2 pe-6 text-end font-medium">Deliveries</th>
-              <th className="pb-2 pe-6 font-medium">State</th>
-              <th className="pb-2 font-medium"><span className="sr-only">Actions</span></th>
+              <th className="pb-2 pe-6 font-medium">{t("Event")}</th>
+              <th className="pb-2 pe-6 font-medium">{t("Provider")}</th>
+              <th className="pb-2 pe-6 font-medium">{t("Received")}</th>
+              <th className="pb-2 pe-6 text-end font-medium">{t("Deliveries")}</th>
+              <th className="pb-2 pe-6 font-medium">{t("State")}</th>
+              <th className="pb-2 font-medium"><span className="sr-only">{t("Actions")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -42,12 +43,12 @@ export function EventsTable({ page, query }: EventsTableProps) {
                   <td className="min-w-0 py-3 pe-6">
                     <span className="font-medium">{e.event_type}</span>
                     <span className="ms-2 break-all font-mono text-xs text-muted-foreground">{e.event_id}</span>
-                    {e.error && <p className="mt-1 text-xs text-destructive">{e.error}</p>}
+                    {e.error && <p className="mt-1 text-xs text-destructive">{text(e.error)}</p>}
                   </td>
                   <td className="whitespace-nowrap py-3 pe-6 capitalize">{e.provider}</td>
                   <td className="whitespace-nowrap py-3 pe-6 text-muted-foreground">{formatDateTime(e.received_at)}</td>
                   <td className="py-3 pe-6 text-end tabular-nums">{e.delivery_count}</td>
-                  <td className="py-3 pe-6"><Badge variant={state.variant}>{state.label}</Badge></td>
+                  <td className="py-3 pe-6"><Badge variant={state.variant}>{text(state.label)}</Badge></td>
                   <td className="py-3">{e.replayable && <ReplayButton eventId={e.id} />}</td>
                 </tr>
               );

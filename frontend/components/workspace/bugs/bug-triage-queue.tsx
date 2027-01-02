@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import Link from "next/link";
 
@@ -18,6 +18,7 @@ interface BugTriageQueueProps {
 }
 
 export function BugTriageQueue({ workspaceId, bugs, members }: BugTriageQueueProps) {
+  const { formatDate } = useI18n();
   const { atLeast, isLeadOf } = useProjectRole();
   const [rows, setRows] = useState(bugs);
   const [target, setTarget] = useState<WorkItem | null>(null);

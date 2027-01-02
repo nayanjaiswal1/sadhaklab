@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { KeyRound, Shield, ShieldCheck, Users } from "lucide-react";
@@ -13,12 +14,14 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import { getCurrentOrgId } from "@/lib/server/claims";
 
-export const metadata: Metadata = {
-  title: "Authentication · Organization settings",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Authentication · Organization settings") };
+}
 
 
 export default async function AuthenticationPage() {
+  const { t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_SECURITY)) {
     permissionDenied();
@@ -39,9 +42,9 @@ export default async function AuthenticationPage() {
       <OrgChangeRequests kinds={["auth_config"]} orgId={orgId} />
       <div className="card-base">
         <SectionHeader
-          description="Configure how your organization members sign in."
+          description={t("Configure how your organization members sign in.")}
           icon={Shield}
-          title="Authentication"
+          title={t("Authentication")}
         />
 
         <AuthConfigForm config={config} orgId={orgId} />
@@ -49,27 +52,27 @@ export default async function AuthenticationPage() {
 
       <div className="card-base">
         <SectionHeader
-          description="Connect Okta, Microsoft Entra ID, Google Workspace or any other OpenID Connect or SAML 2.0 provider."
+          description={t("Connect Okta, Microsoft Entra ID, Google Workspace or any other OpenID Connect or SAML 2.0 provider.")}
           icon={KeyRound}
-          title="Identity provider"
+          title={t("Identity provider")}
         />
         <SSOForm initial={sso} orgId={orgId} saml={config.sso_provider === "saml"} />
       </div>
 
       <div className="card-base">
         <SectionHeader
-          description="Require MFA, limit how long sessions last and restrict sign-in to your networks. Changes apply immediately and are recorded in the audit log."
+          description={t("Require MFA, limit how long sessions last and restrict sign-in to your networks. Changes apply immediately and are recorded in the audit log.")}
           icon={ShieldCheck}
-          title="Security policies"
+          title={t("Security policies")}
         />
         <SecurityPolicyForm orgId={orgId} policy={policy} />
       </div>
 
       <div className="card-base">
         <SectionHeader
-          description="Let your identity provider (Okta, Microsoft Entra ID) create, update and suspend members and groups automatically. Deprovisioned members are suspended, never deleted."
+          description={t("Let your identity provider (Okta, Microsoft Entra ID) create, update and suspend members and groups automatically. Deprovisioned members are suspended, never deleted.")}
           icon={Users}
-          title="SCIM provisioning"
+          title={t("SCIM provisioning")}
         />
         <ScimCard config={scim} />
       </div>

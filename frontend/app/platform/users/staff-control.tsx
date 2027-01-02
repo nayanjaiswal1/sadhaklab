@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { PLATFORM_ROLE_LABEL } from "@/lib/platform";
 import type { PlatformUser } from "@/lib/platform-users";
 import { DemoteStaffButton } from "./demote-staff-button";
@@ -12,10 +15,11 @@ interface Props {
 }
 
 export function StaffControl({ userId, name, role, isSelf }: Props) {
+  const { text } = useI18n();
   if (role === "user") return <MakeStaffButton name={name} userId={userId} />;
   return (
     <div className="flex shrink-0 items-center gap-3">
-      <span className="text-sm text-muted-foreground">{PLATFORM_ROLE_LABEL[role]}</span>
+      <span className="text-sm text-muted-foreground">{text(PLATFORM_ROLE_LABEL[role])}</span>
       {!isSelf && <DemoteStaffButton isOwner={role === "super_admin"} name={name} userId={userId} />}
     </div>
   );

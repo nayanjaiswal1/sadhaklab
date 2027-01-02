@@ -1,8 +1,10 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { Label } from "@nayanjaiswal1/kit/ui/label";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
+import { Switch } from "@nayanjaiswal1/kit/ui/switch";
 import type { OrgAIConnectorConfig } from "@/lib/orgs/types";
 import { saveAIConnectorConfigAction } from "@/app/(app)/org/settings/integrations/actions";
 import { useGatedForm } from "@/hooks/use-gated-form";
@@ -13,6 +15,7 @@ interface AIConnectorToggleFormProps {
 }
 
 export function AIConnectorToggleForm({ orgId, config }: AIConnectorToggleFormProps) {
+  const { t, text } = useI18n();
   const [enabled, setEnabled] = useState(config.enabled);
 
   const [state, action, isPending] = useGatedForm(saveAIConnectorConfigAction);
@@ -25,42 +28,24 @@ export function AIConnectorToggleForm({ orgId, config }: AIConnectorToggleFormPr
       <div className="flex items-start gap-4">
         <div className="flex-1">
           <Label className="text-sm font-medium text-foreground" htmlFor="ai-connector-toggle">
-            AI Connector
+            {t("Allow members to connect their own AI")}
           </Label>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Let members connect their own Claude or ChatGPT to MindForge via
-            MCP. It reads lessons, saves notes, and manages their calendar.
-            Nothing is connected until a member opts in individually.
+            {t("Members can link Claude or ChatGPT to MindForge. It can read lessons, save notes and manage their calendar. Nothing is connected until a member opts in.")}
           </p>
         </div>
-        <Button aria-checked={enabled}
-          aria-label="Toggle AI Connector"
-          className={[
-            "relative inline-flex h-5 w-9 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[--duration-normal] flex-shrink-0 mt-0.5",
-            enabled ? "bg-primary" : "bg-muted",
-          ].join(" ")}
-          id="ai-connector-toggle"
-          role="switch"
-          type="button"
-          variant="unstyled"
-          onClick={() => setEnabled((v) => !v)}
-        >
-          <span
-            className={[
-              "pointer-events-none inline-block h-4 w-4 rounded-full bg-background shadow-card transition-transform duration-[--duration-normal]",
-              enabled ? "translate-x-4" : "translate-x-0",
-            ].join(" ")}
-          />
-        </Button>
+        <Switch checked={enabled} id="ai-connector-toggle" onCheckedChange={setEnabled} />
       </div>
 
       {state.outcome === "error" && (
-        <p className="text-sm text-destructive" role="alert">{state.error}</p>
+        <p className="text-sm text-destructive" role="alert">{text(state.error)}</p>
       )}
 
-      <Button disabled={isPending} type="submit">
-        {isPending ? "Saving…" : "Save changes"}
-      </Button>
+      <div className="flex justify-end">
+        <Button disabled={isPending} type="submit">
+          {isPending ? t("Saving…") : t("Save changes")}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
@@ -7,10 +8,14 @@ import { requirePlatformOwner } from "@/lib/server/auth";
 import { EventFilter } from "../../event-filter";
 import { EventsTable } from "../../events-table";
 
-export const metadata: Metadata = { title: "Payment webhooks · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Payment webhooks · Platform") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PlatformWebhooksPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  const { t } = await getI18n();
   await requirePlatformOwner();
   const { filter } = await searchParams;
   const selected = EVENT_FILTER_OPTIONS.find((o) => o.value === filter)?.value ?? "failed";
@@ -21,12 +26,12 @@ export default async function PlatformWebhooksPage({ searchParams }: { searchPar
     <>
       <EventFilter />
       <p className="mt-3 text-sm text-muted-foreground">
-        Replay re-runs a stored event. It cannot grant or refund twice: an already-applied purchase is left alone.
+        {t("Replay re-runs a stored event. It cannot grant or refund twice: an already-applied purchase is left alone.")}
       </p>
       <section className="mt-6">
         {page.items.length === 0 ? (
           <div className="empty-state">
-            <p className="text-muted-foreground">No events in this view.</p>
+            <p className="text-muted-foreground">{t("No events in this view.")}</p>
           </div>
         ) : (
           <EventsTable page={page} query={query} />

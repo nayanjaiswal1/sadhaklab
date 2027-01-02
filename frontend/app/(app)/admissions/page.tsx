@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -7,11 +8,11 @@ import { withdrawApplicationAction } from "@/lib/cohort/actions";
 import { APPLICATION_LABELS } from "@/lib/cohort/labels";
 import { getOpenAdmissions } from "@/lib/cohort/server";
 import ROUTES from "@/lib/routes";
-import { formatDate } from "@/lib/tickets/format";
 
 export const metadata: Metadata = { title: "Apply to a group" };
 
 export default async function AdmissionsPage() {
+  const { formatDate } = await getI18n();
   const items = await getOpenAdmissions();
   return (
     <div className="page-container">

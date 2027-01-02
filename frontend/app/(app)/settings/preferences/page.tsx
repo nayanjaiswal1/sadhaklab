@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { fetchMyProfile } from '@/lib/profile/server'
 import { apiGet } from '@/lib/server/api'
-import { getUiPreferences } from '@/lib/server/ui-prefs'
+import { getRegionPreferences, getUiPreferences } from '@/lib/server/ui-prefs'
 import { getI18n } from '@/lib/server/i18n'
 import ROUTES from '@/lib/routes'
 import { PreferencesWorkspace } from '@/components/preferences/preferences-workspace'
@@ -13,9 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SettingsPreferencesPage() {
-  const [profile, uiPrefs, push] = await Promise.all([
+  const [profile, uiPrefs, region, push] = await Promise.all([
     fetchMyProfile(),
     getUiPreferences(),
+    getRegionPreferences(),
     apiGet<{ enabled: boolean; public_key: string }>('/api/push/config'),
   ])
   if (!profile) redirect(ROUTES.LOGIN)
@@ -34,6 +35,13 @@ export default async function SettingsPreferencesPage() {
       }}
       pushPublicKey={push.enabled ? push.public_key : null}
       timezones={Intl.supportedValuesOf('timeZone')}
+      now={new Date().toISOString()}
+      region={{
+        timezone: profile.timezone,
+        region: region.region ?? 'auto',
+        hour_cycle: region.hourCycle ?? 'auto',
+        week_start: region.weekStart ?? 'auto',
+      }}
       ui={uiPrefs}
     />
   )

@@ -1,6 +1,7 @@
 "use client";
 
-import { formatDate, formatDateTime } from "@/lib/tickets/format";
+import type { I18n } from "@/lib/i18n/translate";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -19,22 +20,23 @@ interface ScimCardProps {
 
 type Confirm = "rotate" | "revoke" | null;
 
-async function copy(text: string, what: string) {
+async function copy(value: string, what: string, t: I18n["t"]) {
   try {
-    await navigator.clipboard.writeText(text);
-    toast.success(`${what} copied.`);
+    await navigator.clipboard.writeText(value);
+    toast.success(t("{label} copied.", { label: what }));
   } catch {
-    toast.error("Couldn't copy. Select the text and copy it manually.");
+    toast.error(t("Couldn't copy. Select the text and copy it manually."));
   }
 }
 
 function CopyRow({ label, value }: { label: string; value: string }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-1">
       <p className="text-sm font-medium">{label}</p>
       <div className="flex items-center gap-2">
         <code className="min-w-0 flex-1 break-all rounded-md border bg-muted px-3 py-2 text-sm">{value}</code>
-        <Button aria-label={`Copy ${label}`} className="touch-target" size="icon" type="button" variant="outline" onClick={() => copy(value, label)}>
+        <Button aria-label={t("Copy {label}", { label })} className="touch-target" size="icon" type="button" variant="outline" onClick={() => copy(value, label, t)}>
           <Copy aria-hidden className="h-4 w-4" />
         </Button>
       </div>
@@ -43,6 +45,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 }
 
 export function ScimCard({ config }: ScimCardProps) {
+  const { t, text, formatDate, formatDateTime, rich } = useI18n();
   const [secret, setSecret] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [pending, start] = useActionTransition();
@@ -53,7 +56,7 @@ export function ScimCard({ config }: ScimCardProps) {
       const res = await issueScimTokenAction();
       setConfirm(null);
       if (!res.ok || !res.data?.secret) {
-        toast.error(res.error ?? "Failed to create the SCIM token.");
+        toast.error(text(res.error ?? "Failed to create the SCIM token."));
         return;
       }
       setSecret(res.data.secret);
@@ -64,63 +67,64 @@ export function ScimCard({ config }: ScimCardProps) {
       const res = await revokeScimTokenAction();
       setConfirm(null);
       if (!res.ok) {
-        toast.error(res.error ?? "Failed to revoke the SCIM token.");
+        toast.error(text(res.error ?? "Failed to revoke the SCIM token."));
         return;
       }
       setSecret(null);
-      toast.success("SCIM token revoked. Your identity provider can no longer sync.");
+      toast.success(t("SCIM token revoked. Your identity provider can no longer sync."));
     });
 
   return (
     <div className="form-stack">
-      <CopyRow label="SCIM base URL" value={config.base_url} />
+      <CopyRow label={t("SCIM base URL")} value={config.base_url} />
       {secret && (
         <div className="space-y-2">
-          <CopyRow label="Bearer token" value={secret} />
+          <CopyRow label={t("Bearer token")} value={secret} />
           <p className="text-sm text-muted-foreground">
-            Paste this into your identity provider now. It is stored hashed and won&apos;t be shown again.
+            {t("Paste this into your identity provider now. It is stored hashed and won't be shown again.")}
           </p>
         </div>
       )}
       {token && !secret && (
         <p className="text-sm text-muted-foreground">
-          Active token <code>{token.prefix}…</code> created {formatDate(token.created_at)}
-          {token.last_used_at ? `, last used ${formatDateTime(token.last_used_at)}` : ", not used yet"}.
+          {token.last_used_at
+            ? rich("Active token {token} created {created}, last used {used}.", { token: <code key="token">{token.prefix}…</code>, created: formatDate(token.created_at), used: formatDateTime(token.last_used_at) })
+            : rich("Active token {token} created {created}, not used yet.", { token: <code key="token">{token.prefix}…</code>, created: formatDate(token.created_at) })}
         </p>
       )}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         {token ? (
           <>
             <Button className="touch-target" disabled={pending} type="button" variant="outline" onClick={() => setConfirm("revoke")}>
-              Revoke token
+              {t("Revoke token")}
             </Button>
             <Button className="touch-target" disabled={pending} type="button" onClick={() => setConfirm("rotate")}>
-              Rotate token
+              {t("Rotate token")}
             </Button>
           </>
         ) : (
           <Button className="touch-target" disabled={pending} type="button" onClick={issue}>
-            {pending ? "Creating…" : "Create SCIM token"}
+            {pending ? t("Creating…") : t("Create SCIM token")}
           </Button>
         )}
       </div>
       <ConfirmDialog
-        confirmLabel="Rotate token"
-        description="The current token stops working immediately. Update your identity provider with the new one or provisioning will fail."
+        confirmLabel={t("Rotate token")}
+        description={t("The current token stops working immediately. Update your identity provider with the new one or provisioning will fail.")}
         destructive
         open={confirm === "rotate"}
         pending={pending}
-        title="Rotate the SCIM token?"
+        title={t("Rotate the SCIM token?")}
         onConfirm={issue}
         onOpenChange={(open) => !open && setConfirm(null)}
       />
       <ConfirmDialog
-        confirmLabel="Revoke token"
-        description="Your identity provider will no longer be able to provision members or groups. Existing members are not affected."
+        confirmLabel={t("Revoke token")}
+        description={t("Your identity provider will no longer be able to provision members or groups. Existing members are not affected.")}
         destructive
         open={confirm === "revoke"}
         pending={pending}
-        title="Revoke the SCIM token?"
+        title={t("Revoke the SCIM token?")}
         onConfirm={revoke}
         onOpenChange={(open) => !open && setConfirm(null)}
       />

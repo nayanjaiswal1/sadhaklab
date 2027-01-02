@@ -5,7 +5,5 @@ Update the entry when you change the code it describes.
 
 ## page.tsx
 
-### `function groupBySource(entries: Awaited<ReturnType<typeof getHighlightAnalytics>>): Sou...`
-
-entries arrive pre-sorted by serve_count DESC (backend `ORDER BY serve_count DESC`),
-so the first entry seen per group during this scan is that group's most-served one.
+Groups and totals come from `GET /api/admin/highlights/analytics/groups?by=source_type`, which counts every row. The page used to
+group the top 200 entries itself and showed partial totals as full ones.

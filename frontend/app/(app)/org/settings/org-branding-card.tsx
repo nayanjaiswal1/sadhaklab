@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Label } from "@nayanjaiswal1/kit/ui/label";
@@ -14,6 +15,7 @@ interface OrgBrandingCardProps {
 }
 
 export function OrgBrandingCard({ orgId, orgName, logoUrl }: OrgBrandingCardProps) {
+  const { t, text } = useI18n();
   const [name, setName] = useState(orgName);
   const [logo, setLogo] = useState(logoUrl);
   const [isPending, startTransition] = useTransition();
@@ -32,7 +34,7 @@ export function OrgBrandingCard({ orgId, orgName, logoUrl }: OrgBrandingCardProp
     const res = await uploadOrgLogoAction(fd);
     setIsUploading(false);
     if (res.error || !res.data) {
-      toast.error(res.error ?? "Logo upload failed.");
+      toast.error(text(res.error ?? "Logo upload failed."));
       return;
     }
     setLogo(res.data.url);
@@ -41,34 +43,33 @@ export function OrgBrandingCard({ orgId, orgName, logoUrl }: OrgBrandingCardProp
   function onSave() {
     const trimmed = name.trim();
     if (trimmed.length < 2 || trimmed.length > 100) {
-      toast.error("Name must be between 2 and 100 characters.");
+      toast.error(t("Name must be between 2 and 100 characters."));
       return;
     }
     startTransition(async () => {
       const res = await updateOrgBrandingAction(orgId, { name: trimmed, logo_url: logo });
       if (res.error) {
-        toast.error(res.error);
+        toast.error(text(res.error));
         return;
       }
-      toast.success("Branding saved.");
+      toast.success(t("Branding saved."));
     });
   }
 
   return (
     <div className="card-base">
-      <h3 className="subsection-title">Branding</h3>
+      <h3 className="subsection-title">{t("Branding")}</h3>
       <p className="text-sm text-muted-foreground mt-0.5 mb-4">
-        Replaces the MindForge name and logo everywhere your members see the product:
-        the top bar, sign-in and every page.
+        {t("Replaces the MindForge name and logo everywhere your members see the product: the top bar, sign-in and every page.")}
       </p>
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <div className="flex-center h-14 w-14 shrink-0 rounded-lg border border-border bg-muted overflow-hidden">
             {logo ? (
               /* eslint-disable-next-line @next/next/no-img-element -- org-uploaded logo from an arbitrary media host, same pattern as the read view above */
-              <img alt="Logo preview" className="h-full w-full object-contain" src={logo} />
+              <img alt={t("Logo preview")} className="h-full w-full object-contain" src={logo} />
             ) : (
-              <span className="text-xs text-muted-foreground">No logo</span>
+              <span className="text-xs text-muted-foreground">{t("No logo")}</span>
             )}
           </div>
           <div className="flex flex-col gap-1.5">
@@ -86,7 +87,7 @@ export function OrgBrandingCard({ orgId, orgName, logoUrl }: OrgBrandingCardProp
               variant="outline"
               onClick={() => fileInputRef.current?.click()}
             >
-              {isUploading ? "Uploading…" : "Upload logo"}
+              {isUploading ? t("Uploading…") : t("Upload logo")}
             </Button>
             {logo && (
               <Button
@@ -96,14 +97,14 @@ export function OrgBrandingCard({ orgId, orgName, logoUrl }: OrgBrandingCardProp
                 variant="ghost"
                 onClick={() => setLogo(null)}
               >
-                Remove logo
+                {t("Remove logo")}
               </Button>
             )}
           </div>
         </div>
 
         <div className="max-w-sm space-y-1.5">
-          <Label htmlFor="org-brand-name">Product name</Label>
+          <Label htmlFor="org-brand-name">{t("Product name")}</Label>
           <Input
             id="org-brand-name"
             maxLength={100}
@@ -114,7 +115,7 @@ export function OrgBrandingCard({ orgId, orgName, logoUrl }: OrgBrandingCardProp
 
         <div>
           <Button disabled={isPending || isUploading || !dirty} type="button" onClick={onSave}>
-            {isPending ? "Saving…" : "Save"}
+            {isPending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </div>

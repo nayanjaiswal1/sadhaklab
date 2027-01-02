@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,7 @@ interface QuestionThreadProps {
 }
 
 export function QuestionThread({ workspaceId, initialPage }: QuestionThreadProps) {
+  const { formatDate } = useI18n();
   const { items: questions, hasMore, loading, fetchNext, setItems: setQuestions } = useInfinitePage(
     initialPage,
     apiFetchLoader((cursor) => `/workspaces/${workspaceId}/questions?cursor=${encodeURIComponent(cursor)}&limit=20`),

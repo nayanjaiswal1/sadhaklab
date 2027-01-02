@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,8 +27,9 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 export function PlacementSettingsForm({ initial }: { initial: PlacementSettings }) {
+  const { t, text } = useI18n();
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: withLocalizedErrors(zodResolver(schema), text),
     defaultValues: {
       intermediate: String(initial.intermediate),
       advanced: String(initial.advanced),
@@ -44,23 +47,23 @@ export function PlacementSettingsForm({ initial }: { initial: PlacementSettings 
       cooldown_days: Number(v.cooldown_days),
     });
     if (result.error) {
-      toast.error(result.error);
+      toast.error(text(result.error));
       return;
     }
     form.reset(v);
-    toast.success("Placement test settings saved.");
+    toast.success(t("Placement test settings saved."));
   });
 
   return (
     <Form {...form}>
       <form noValidate className="form-stack" onSubmit={onSubmit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormInputField control={form.control} label="Intermediate from (%)" name="intermediate" />
-          <FormInputField control={form.control} label="Advanced from (%)" name="advanced" />
-          <FormInputField control={form.control} label="Expert from (%)" name="expert" />
-          <FormInputField control={form.control} label="Days before a retake" name="cooldown_days" />
+          <FormInputField control={form.control} label={t("Intermediate from (%)")} name="intermediate" />
+          <FormInputField control={form.control} label={t("Advanced from (%)")} name="advanced" />
+          <FormInputField control={form.control} label={t("Expert from (%)")} name="expert" />
+          <FormInputField control={form.control} label={t("Days before a retake")} name="cooldown_days" />
         </div>
-        <Button className="w-fit" disabled={isSubmitting || !isDirty} type="submit">{isSubmitting ? "Saving…" : "Save"}</Button>
+        <Button className="w-fit" disabled={isSubmitting || !isDirty} type="submit">{isSubmitting ? t("Saving…") : t("Save")}</Button>
       </form>
     </Form>
   );

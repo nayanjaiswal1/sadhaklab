@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import "@/components/habits/habit-print.css";
 import { useEffect, useRef } from "react";
 import { DailyHabitWheel } from "@/components/habits/daily-habit-wheel";
@@ -25,6 +26,7 @@ const noopAsync = async () => false;
 const MIN_ROW_HEIGHT_PX = 36;
 
 export function HabitPrintExport({ habits, month, today, counts, metadata }: HabitPrintExportProps) {
+  const { intlLocale } = useI18n();
   const wheelRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
 
@@ -75,7 +77,7 @@ export function HabitPrintExport({ habits, month, today, counts, metadata }: Hab
       className="fixed left-[-9999px] top-0 w-[720px] print:static print:left-auto print:top-auto print:w-full"
     >
       <section className="habit-print-page habit-print-landscape habit-print-fill">
-        <h2 className="section-title mb-4">{monthLabel(month)}: habit wheel</h2>
+        <h2 className="section-title mb-4">{monthLabel(month, intlLocale)}: habit wheel</h2>
         <div className="habit-print-fill-body">
           <div ref={wheelRef}>
             <DailyHabitWheel
@@ -92,7 +94,7 @@ export function HabitPrintExport({ habits, month, today, counts, metadata }: Hab
         </div>
       </section>
       <section className="habit-print-page habit-print-landscape habit-print-fill">
-        <h2 className="section-title mb-4">{monthLabel(month)}: habit grid</h2>
+        <h2 className="section-title mb-4">{monthLabel(month, intlLocale)}: habit grid</h2>
         <div className="habit-print-fill-body">
           <div ref={gridRef}>
             <HabitGrid

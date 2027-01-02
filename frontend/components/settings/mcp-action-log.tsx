@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
@@ -47,19 +48,6 @@ function toolBadgeVariant(toolName: string): "default" | "secondary" | "destruct
   return "outline";
 }
 
-function formatRelativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
 function summarizeArgs(args: unknown): string {
   if (!args || typeof args !== "object") return "";
   return Object.entries(args as Record<string, unknown>)
@@ -72,6 +60,7 @@ function summarizeArgs(args: unknown): string {
 }
 
 export function McpActionLog({ page }: { page: Page<McpActionLogEntry> }) {
+  const { formatRelative, formatDateTime } = useI18n();
   const { items: entries, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreMcpActionsAction);
   const [revertTarget, setRevertTarget] = useState<McpActionLogEntry | null>(null);
 
@@ -107,7 +96,7 @@ export function McpActionLog({ page }: { page: Page<McpActionLogEntry> }) {
           {entries.map((entry) => {
             const canRevert = entry.revertible && !entry.reverted_at;
             const argsSummary = summarizeArgs(entry.args);
-            const changes = stateChanges(entry.before_state, entry.after_state);
+            const changes = stateChanges(entry.before_state, entry.after_state, formatDateTime);
 
             return (
               <div className="flex flex-col gap-3 border-b border-border py-4 last:border-0" key={entry.id}>
@@ -122,7 +111,7 @@ export function McpActionLog({ page }: { page: Page<McpActionLogEntry> }) {
                         )}
                       </span>
                     )}
-                    <span className="text-xs text-muted-foreground">{formatRelativeTime(entry.created_at)}</span>
+                    <span className="text-xs text-muted-foreground">{formatRelative(entry.created_at)}</span>
                     {entry.reverted_at && <Badge variant="outline">Reverted</Badge>}
                   </div>
 

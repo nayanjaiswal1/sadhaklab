@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 
-import { toLocalInput } from "@/lib/local-datetime";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Form } from "@nayanjaiswal1/kit/ui/form";
 import { FormInputField } from "@nayanjaiswal1/kit/ui/form-input-field";
@@ -36,7 +37,6 @@ const Schema = z
       .min(1, "Add at least one problem")
       .max(MAX_PROBLEMS, `At most ${MAX_PROBLEMS} problems`),
   })
-  .refine((v) => new Date(v.starts_at).getTime() > Date.now(), { message: "Start in the future", path: ["starts_at"] })
   .refine((v) => new Date(v.ends_at).getTime() > new Date(v.starts_at).getTime(), { message: "End after the start", path: ["ends_at"] })
   .refine(
     (v) => v.freeze_minutes * 60_000 < new Date(v.ends_at).getTime() - new Date(v.starts_at).getTime(),
@@ -50,14 +50,15 @@ interface ContestFormProps {
 }
 
 export function ContestForm({ contest }: ContestFormProps) {
+  const { timeZone } = useI18n();
   const router = useRouter();
   const form = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(Schema),
     defaultValues: {
       title: contest?.title ?? "",
       description: contest?.description ?? "",
-      starts_at: contest ? toLocalInput(contest.starts_at) : "",
-      ends_at: contest ? toLocalInput(contest.ends_at) : "",
+      starts_at: contest ? isoToInput(contest.starts_at, timeZone) : "",
+      ends_at: contest ? isoToInput(contest.ends_at, timeZone) : "",
       scoring: contest?.scoring ?? "icpc",
       freeze_minutes: contest?.freeze_minutes ?? 0,
       late_join: contest?.late_join ?? false,
@@ -72,8 +73,8 @@ export function ContestForm({ contest }: ContestFormProps) {
     const input = {
       title: data.title,
       description: data.description,
-      starts_at: new Date(data.starts_at).toISOString(),
-      ends_at: new Date(data.ends_at).toISOString(),
+      starts_at: inputToIso(data.starts_at, timeZone),
+      ends_at: inputToIso(data.ends_at, timeZone),
       scoring: data.scoring,
       freeze_minutes: data.freeze_minutes,
       late_join: data.late_join,

@@ -24,7 +24,7 @@ const SKILL_LEVEL_DOT: Record<(typeof SKILL_LEVEL_ORDER)[number], string> = {
 }
 
 export async function ProfileSummaryCard({ profile, overview, rewardProfile, rank }: Props) {
-  const { t, rich, intlLocale } = await getI18n()
+  const { t, rich, formatNumber } = await getI18n()
   const orderedSkills = SKILL_LEVEL_ORDER.flatMap((level) =>
     profile.skills.filter((s) => s.skill_level === level).map((s) => ({ ...s, level })),
   )
@@ -41,7 +41,7 @@ export async function ProfileSummaryCard({ profile, overview, rewardProfile, ran
           )}
           {rank && rank.rank > 0 && (
             <p className="text-sm text-muted-foreground mt-1">
-              {rich("Rank {rank}", { rank: <span className="font-semibold text-foreground" key="rank">{rank.rank.toLocaleString(intlLocale)}</span> })}
+              {rich("Rank {rank}", { rank: <span className="font-semibold text-foreground" key="rank">{formatNumber(rank.rank)}</span> })}
             </p>
           )}
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -11,7 +12,6 @@ import { ActionButton } from "@/components/cohort/action-button";
 import { SubmittedWork } from "@/components/cohort/submitted-work";
 import { requestShowcaseAction, submitHomeworkAction } from "@/lib/cohort/actions";
 import type { Homework, Submission } from "@/lib/cohort/types";
-import { formatDate } from "@/lib/tickets/format";
 
 interface SubmissionPanelProps {
   groupId: string;
@@ -20,6 +20,7 @@ interface SubmissionPanelProps {
 }
 
 export function SubmissionPanel({ groupId, homework, submission }: SubmissionPanelProps) {
+  const { formatDate } = useI18n();
   const [openedAt] = useState(() => Date.now());
   const form = useForm({ defaultValues: { body: submission?.body ?? "", link_url: submission?.link_url ?? "" } });
   const overdue = Date.parse(homework.due_at) < openedAt;

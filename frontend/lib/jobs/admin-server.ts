@@ -1,6 +1,6 @@
 import "server-only";
 
-import { apiGet, apiAction } from "@/lib/server/api";
+import { apiGet, apiAction, type ActionResult } from "@/lib/server/api";
 import type { Job, JobCounts, JobRun, OrgJobStats, WorkerInfo } from "@/lib/jobs/types";
 
 export interface AdminJobsFilter {
@@ -84,24 +84,14 @@ export async function updateOrgQuota(
 
 export async function pauseAllOrgJobs(
   orgID: string,
-): Promise<PauseOrgResult> {
-  const result = await apiAction<PauseOrgResult>(
-    "POST",
-    `/api/admin/orgs/${orgID}/jobs/pause-all`,
-  );
-  if (!result.ok) throw new Error(result.error ?? "Failed to pause org jobs.");
-  return result.data ?? { cancelled: 0 };
+): Promise<ActionResult<PauseOrgResult>> {
+  return apiAction<PauseOrgResult>("POST", `/api/admin/orgs/${orgID}/jobs/pause-all`);
 }
 
-export async function forceRetryJob(jobID: string): Promise<void> {
-  const result = await apiAction(
-    "POST",
-    `/api/admin/jobs/${jobID}/force-retry`,
-  );
-  if (!result.ok) throw new Error(result.error ?? "Failed to retry job.");
+export async function forceRetryJob(jobID: string): Promise<ActionResult> {
+  return apiAction("POST", `/api/admin/jobs/${jobID}/force-retry`);
 }
 
-export async function cancelAdminJob(jobID: string): Promise<void> {
-  const result = await apiAction("POST", `/api/admin/jobs/${jobID}/cancel`);
-  if (!result.ok) throw new Error(result.error ?? "Failed to cancel job.");
+export async function cancelAdminJob(jobID: string): Promise<ActionResult> {
+  return apiAction("POST", `/api/admin/jobs/${jobID}/cancel`);
 }

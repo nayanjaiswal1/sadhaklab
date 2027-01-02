@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useOptimistic } from "react";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import { useForm, useWatch } from "react-hook-form";
@@ -24,7 +25,7 @@ import {
   type AvailabilityException,
 } from "@/lib/server/sessions";
 import { minutesToTime, timeToMinutes } from "./weekly-availability-editor";
-import { localToday } from "@/lib/local-datetime";
+import { todayIn } from "@/lib/i18n/zoned";
 import { DateInput } from "@/components/shared/date-input";
 import { useActionTransition } from "@/lib/use-action-transition";
 
@@ -33,18 +34,9 @@ function formatExceptionRange(exc: AvailabilityException): string {
   return `${minutesToTime(exc.start_minute)} – ${minutesToTime(exc.end_minute)}`;
 }
 
-function formatExceptionDate(onDate: string): string {
-  return new Date(`${onDate}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-const OverrideSchema = z
+const overrideSchema = (timeZone: string | undefined) => z
   .object({
-    on_date: z.string().min(1, "Pick a date.").refine((d) => d >= localToday(), "Pick today or a later date."),
+    on_date: z.string().min(1, "Pick a date.").refine((d) => d >= todayIn(timeZone), "Pick today or a later date."),
     kind: z.enum(["blocked", "open"]),
     start_time: z.string().optional(),
     end_time: z.string().optional(),
@@ -68,12 +60,13 @@ const OverrideSchema = z
       });
     }
   });
-type OverrideFormData = z.infer<typeof OverrideSchema>;
+type OverrideFormData = z.infer<ReturnType<typeof overrideSchema>>;
 
 function AddOverrideDialog() {
+  const { timeZone } = useI18n();
   const [open, setOpen] = useQueryState("add-override", parseAsBoolean.withDefault(false));
   const form = useForm<OverrideFormData>({
-    resolver: zodResolver(OverrideSchema),
+    resolver: zodResolver(overrideSchema(timeZone)),
     defaultValues: { on_date: "", kind: "blocked", start_time: "", end_time: "", slot_minutes: "30", note: "" },
   });
   const kind = useWatch({ control: form.control, name: "kind" });
@@ -81,7 +74,7 @@ function AddOverrideDialog() {
   const [saving, save] = useActionTransition();
 
   const onSubmit = (data: OverrideFormData) => save(async () => {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const timezone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     const res = await addAvailabilityExceptionAction({
       on_date: data.on_date,
       is_blocked: data.kind === "blocked",
@@ -121,7 +114,7 @@ function AddOverrideDialog() {
                 <FormItem>
                   <FormLabel>Date</FormLabel>
                   <FormControl>
-                    <DateInput min={localToday()} {...field} />
+                    <DateInput min={todayIn(timeZone)} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -211,6 +204,7 @@ interface AvailabilityExceptionsProps {
 }
 
 export function AvailabilityExceptions({ exceptions: saved }: AvailabilityExceptionsProps) {
+  const { formatDate } = useI18n();
   const [exceptions, hideException] = useOptimistic(saved, (list, id: string) => list.filter((e) => e.id !== id));
   const [, startTransition] = useActionTransition();
 
@@ -239,7 +233,7 @@ export function AvailabilityExceptions({ exceptions: saved }: AvailabilityExcept
       ) : (
         <ul className="flex flex-col gap-2">
           {exceptions.map((exc) => {
-            const date = formatExceptionDate(exc.on_date);
+            const date = formatDate(`${exc.on_date}T00:00:00`, { dateStyle: "full", timeZone: undefined });
             return (
               <li className="card-base flex flex-wrap items-center justify-between gap-3 p-4" key={exc.id}>
                 <div className="flex min-w-0 flex-col gap-1">

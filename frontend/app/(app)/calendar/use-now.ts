@@ -1,6 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useI18n } from "@/lib/i18n/context";
+import { toWall } from "@/lib/i18n/zoned";
 
 const MINUTE_MS = 60_000;
 
@@ -18,5 +20,7 @@ function getSnapshot(): Date {
 }
 
 export function useNow(): Date | null {
-  return useSyncExternalStore(subscribe, getSnapshot, () => null);
+  const { timeZone } = useI18n();
+  const now = useSyncExternalStore(subscribe, getSnapshot, () => null);
+  return now && toWall(now, timeZone);
 }

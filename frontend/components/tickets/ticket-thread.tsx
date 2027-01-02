@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 interface ThreadMessage {
@@ -14,6 +17,7 @@ interface TicketThreadProps {
 }
 
 export function TicketThread({ messages, currentUserId }: TicketThreadProps) {
+  const { formatDateTime } = useI18n();
   if (messages.length === 0) {
     return <p className="text-sm text-muted-foreground">No messages yet.</p>;
   }
@@ -32,7 +36,7 @@ export function TicketThread({ messages, currentUserId }: TicketThreadProps) {
             >
               <p className="whitespace-pre-wrap text-inherit">{msg.body}</p>
               <p className={cn("mt-1 text-xs", isMine ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                {new Date(msg.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                {formatDateTime(msg.created_at, { dateStyle: "medium", timeStyle: "short" })}
                 {isMine && msg.read_at ? " · Seen" : ""}
               </p>
             </div>

@@ -1,11 +1,11 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import { ChevronDown, Quote } from "lucide-react";
 import { StarRating } from "@nayanjaiswal1/kit/ui/star-rating";
 import type { PublicReview } from "@/lib/server/feedback";
-import { formatDate } from "@/lib/tickets/format";
 import { cn } from "@/lib/utils";
 
 const PREVIEW_COUNT = 2;
@@ -15,6 +15,7 @@ interface Props {
 }
 
 export function MentorReviewsList({ reviews }: Props) {
+  const { formatDate } = useI18n();
   const [open, setOpen] = useQueryState("reviews", parseAsBoolean.withDefault(false));
 
   if (reviews.length === 0) return null;

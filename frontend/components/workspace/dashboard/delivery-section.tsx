@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { BurndownChart } from "@/components/workspace/dashboard/burndown-chart";
 import type { Delivery } from "@/lib/workspace/types";
 
@@ -13,6 +15,7 @@ interface DeliverySectionProps {
 }
 
 export function DeliverySection({ delivery }: DeliverySectionProps) {
+  const { formatDate } = useI18n();
   return (
     <div className="card-base flex flex-col gap-4">
       <div className="flex items-center justify-between">

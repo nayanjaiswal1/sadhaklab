@@ -29,12 +29,12 @@ export function dateAtMinutes(dayStart: Date, minutes: number): Date {
   return d;
 }
 
-export function formatTimeLabel(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+export function formatTimeLabel(date: Date, intlLocale: string | undefined): string {
+  return date.toLocaleTimeString(intlLocale, { hour: "numeric", minute: "2-digit" });
 }
 
-export function dayTitle(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+export function dayTitle(date: string, intlLocale: string | undefined): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(intlLocale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
 export function isoDateParam(date: Date): string {

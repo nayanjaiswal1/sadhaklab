@@ -83,7 +83,3 @@ export const CONTEST_SCORING_OPTIONS: { value: ContestScoring; label: string; de
 export function problemLetter(position: number): string {
   return String.fromCharCode(65 + position);
 }
-
-export function formatContestTime(iso: string, timeZone: string | null): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone ?? undefined });
-}

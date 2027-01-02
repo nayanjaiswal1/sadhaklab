@@ -1,7 +1,7 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
-import { formatLastActive } from "@/lib/mentoring/format";
 import { formatDue } from "@/lib/orgs/assignments";
 import type { Assignment } from "@/lib/orgs/assignments";
 import { countPendingInvites } from "@/lib/orgs/pending-invites";
@@ -24,6 +24,7 @@ function plural(n: number, one: string, many = `${one}s`) {
 }
 
 export async function OrganizationView({ perms }: { perms: readonly string[] }) {
+  const { formatRelative, formatDate } = await getI18n();
   const orgId = await getCurrentOrgId();
   if (!orgId) return null;
   const can = (code: string) => perms.includes(code);
@@ -102,7 +103,7 @@ export async function OrganizationView({ perms }: { perms: readonly string[] }) 
                   items={overview.quiet.map((q) => ({
                     key: q.user_id,
                     title: q.name,
-                    detail: q.last_active_at ? `Last seen ${formatLastActive(q.last_active_at)}` : "Never signed in",
+                    detail: q.last_active_at ? `Last seen ${formatRelative(q.last_active_at)}` : "Never signed in",
                     href: `${ROUTES.ORG_REPORTS_SKILLS}?${new URLSearchParams({ user_id: q.user_id })}`,
                   }))}
                 />
@@ -113,7 +114,7 @@ export async function OrganizationView({ perms }: { perms: readonly string[] }) 
                 <ul className="flex flex-col divide-y divide-border">
                   {openWork.map((a) => (
                     <ProgressRow
-                      detail={[a.assignee_name, a.due_at ? `due ${formatDue(a.due_at, "en")}` : "no due date", a.overdue > 0 ? `${a.overdue} overdue` : ""].filter(Boolean).join(" · ")}
+                      detail={[a.assignee_name, a.due_at ? `due ${formatDue(a.due_at, { formatDate })}` : "no due date", a.overdue > 0 ? `${a.overdue} overdue` : ""].filter(Boolean).join(" · ")}
                       href={ROUTES.orgAssignment(a.id)}
                       key={a.id}
                       note={`${a.completed}/${a.recipients} done`}

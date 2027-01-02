@@ -12,13 +12,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function formatStateValue(value: unknown): string | null {
+type FormatDateTime = (iso: string) => string;
+
+function formatStateValue(value: unknown, formatDateTime: FormatDateTime): string | null {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "string") {
     if (value.startsWith("0001-01-01")) return null;
     if (ISO_DATE.test(value)) {
-      const date = new Date(value);
-      if (!Number.isNaN(date.getTime())) return date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+      if (!Number.isNaN(Date.parse(value))) return formatDateTime(value);
     }
     return value.length > MAX_VALUE ? `${value.slice(0, MAX_VALUE)}…` : value;
   }
@@ -34,14 +35,14 @@ function fieldLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function stateChanges(before: unknown, after: unknown): FieldChange[] {
+export function stateChanges(before: unknown, after: unknown, formatDateTime: FormatDateTime): FieldChange[] {
   const b = isRecord(before) ? before : {};
   const a = isRecord(after) ? after : {};
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !HIDDEN_FIELDS.has(k));
   const changes: FieldChange[] = [];
   for (const key of keys) {
-    const was = formatStateValue(b[key]);
-    const now = formatStateValue(a[key]);
+    const was = formatStateValue(b[key], formatDateTime);
+    const now = formatStateValue(a[key], formatDateTime);
     if (was === now) continue;
     changes.push({ field: fieldLabel(key), before: was ?? "-", after: now ?? "-" });
   }

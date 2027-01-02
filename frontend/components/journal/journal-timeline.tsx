@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { MotionConfig, motion, type Variants } from "framer-motion";
 import { GitMerge, NotebookPen } from "lucide-react";
 
@@ -33,12 +34,6 @@ interface JournalTimelineProps {
   entries: JournalEntry[];
 }
 
-const DATE_FORMAT: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-
-function formatShortDate(date: string): string {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, DATE_FORMAT);
-}
-
 interface DateGroup {
   date: string;
   entries: JournalEntry[];
@@ -55,6 +50,7 @@ function groupByDate(entries: JournalEntry[]): DateGroup[] {
 }
 
 export function JournalTimeline({ entries }: JournalTimelineProps) {
+  const { formatDate } = useI18n();
   const groups = groupByDate(entries);
   const merge = useJournalMerge(entries);
 
@@ -81,7 +77,7 @@ export function JournalTimeline({ entries }: JournalTimelineProps) {
               <div className="col-start-2 flex min-w-0 flex-col gap-2">
                 <div className="flex-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    {formatShortDate(group.date)}
+                    {formatDate(`${group.date}T00:00:00`, { month: "short", day: "numeric", timeZone: undefined })}
                   </span>
                   {mergeableCount >= 2 && (
                     <Button

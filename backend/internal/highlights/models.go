@@ -78,5 +78,12 @@ type AnalyticsEntry struct {
 	SourceType   string    `json:"source_type"`
 	ServeCount   int       `json:"serve_count"`
 	ModelUsed    string    `json:"model_used"`
-	CreatedAt    time.Time `json:"created_at"`
+	LastServedAt time.Time `json:"last_served_at"`
+}
+
+type AnalyticsGroup struct {
+	Key         string `json:"key"`
+	EntryCount  int    `json:"entry_count"`
+	TotalServed int    `json:"total_served"`
+	TopText     string `json:"top_text"`
 }

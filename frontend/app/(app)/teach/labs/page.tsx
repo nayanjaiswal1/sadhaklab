@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AlertTriangle, ArrowUpCircle, Blocks, LayoutGrid, Plus, Wrench } from "lucide-react";
@@ -12,6 +12,7 @@ import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
 export const metadata: Metadata = { title: "Labs" };
 
 export default async function DebugLabBuilderPage() {
+  const { formatDate } = await getI18n();
   await requireLabAuthor();
   const recipes = await getRecipes();
 

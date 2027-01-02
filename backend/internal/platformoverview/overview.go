@@ -13,6 +13,7 @@ import (
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/backuprun"
 	apimiddleware "github.com/mindforge/backend/internal/middleware"
+	"github.com/mindforge/backend/internal/platformpayments"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
 
@@ -39,6 +40,7 @@ type Growth struct {
 
 type Ops struct {
 	FailedJobs24h      int64      `json:"failed_jobs_24h"`
+	FailedWebhooks     int64      `json:"failed_webhooks"`
 	LastBackupAt       *time.Time `json:"last_backup_at"`
 	LastRestoreDrillAt *time.Time `json:"last_restore_drill_at"`
 	BackupStale        bool       `json:"backup_stale"`
@@ -88,6 +90,9 @@ func Load(ctx context.Context, pool *pgxpool.Pool, includeOps bool, backupStaleA
 		return nil, fmt.Errorf("platformoverview.Load: failed jobs: %w", err)
 	}
 	var err error
+	if o.Ops.FailedWebhooks, err = platformpayments.CountFailedEvents(ctx, pool); err != nil {
+		return nil, fmt.Errorf("platformoverview.Load: %w", err)
+	}
 	if o.Ops.LastBackupAt, err = backuprun.LastSuccess(ctx, pool, backuprun.KindBackup); err != nil {
 		return nil, fmt.Errorf("platformoverview.Load: %w", err)
 	}

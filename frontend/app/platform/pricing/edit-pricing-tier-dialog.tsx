@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { parseAsString, useQueryState } from "nuqs";
 import { useWatch, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -51,11 +53,12 @@ interface EditPricingTierDialogProps {
 }
 
 export function EditPricingTierDialog({ tier }: EditPricingTierDialogProps) {
+  const { t, text } = useI18n();
   const [openId, setOpenId] = useQueryState("edit-tier", parseAsString);
   const isOpen = openId === tier.id;
 
   const form = useForm<FormData>({
-    resolver: zodResolver(Schema),
+    resolver: withLocalizedErrors(zodResolver(Schema), text),
     defaultValues: toFormValues(tier),
   });
   const ctaEnabled = !useWatch({ control: form.control, name: "cta_disabled" });
@@ -73,10 +76,10 @@ export function EditPricingTierDialog({ tier }: EditPricingTierDialogProps) {
       highlighted: data.highlighted,
     });
     if (res.error) {
-      toast.error(res.error);
+      toast.error(text(res.error));
       return;
     }
-    toast.success(`${tier.name} updated. It is live on the landing page now.`);
+    toast.success(t("{name} updated. It is live on the landing page now.", { name: tier.name }));
     void setOpenId(null);
   };
 
@@ -94,28 +97,28 @@ export function EditPricingTierDialog({ tier }: EditPricingTierDialogProps) {
     >
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
-          Edit
+          {t("Edit")}
         </Button>
       </DialogTrigger>
       <DialogContent className="modal-responsive">
         <DialogHeader>
-          <DialogTitle>Edit {tier.name}</DialogTitle>
+          <DialogTitle>{t("Edit {name}", { name: tier.name })}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form className="form-stack" onSubmit={form.handleSubmit(onSubmit)}>
-            <FormInputField control={form.control} label="Name" name="name" />
+            <FormInputField control={form.control} label={t("Name")} name="name" />
             <div className="stack-sm">
-              <FormInputField control={form.control} label="Price" name="price" placeholder="₹299 or Custom" />
-              <FormInputField control={form.control} label="Billing note" name="billing_note" placeholder="/month, forever, custom…" />
+              <FormInputField control={form.control} label={t("Price")} name="price" placeholder={t("₹299 or Custom")} />
+              <FormInputField control={form.control} label={t("Billing note")} name="billing_note" placeholder="/month, forever, custom…" />
             </div>
-            <FormInputField control={form.control} label="Tagline" name="tagline" />
+            <FormInputField control={form.control} label={t("Tagline")} name="tagline" />
 
             <FormField
               control={form.control}
               name="features"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Features (one per line)</FormLabel>
+                  <FormLabel>{t("Features (one per line)")}</FormLabel>
                   <FormControl>
                     <Textarea rows={6} {...field} />
                   </FormControl>
@@ -126,23 +129,23 @@ export function EditPricingTierDialog({ tier }: EditPricingTierDialogProps) {
 
             <FormSwitchField
               control={form.control}
-              description="Marks the plan as not on sale until checkout exists for it. Its bullets show as planned, its button is disabled on /, and on /org it becomes a contact link."
-              label="CTA disabled (no billing yet)"
+              description={t("Marks the plan as not on sale until checkout exists for it. Its bullets show as planned, its button is disabled on /, and on /org it becomes a contact link.")}
+              label={t("CTA disabled (no billing yet)")}
               name="cta_disabled"
             />
-            <FormInputField control={form.control} label="CTA label" name="cta_label" placeholder="Start learning free / Coming soon" />
+            <FormInputField control={form.control} label={t("CTA label")} name="cta_label" placeholder={t("Start learning free / Coming soon")} />
             {ctaEnabled && (
-              <FormInputField control={form.control} label="CTA link" name="cta_href" placeholder="/register" />
+              <FormInputField control={form.control} label={t("CTA link")} name="cta_href" placeholder="/register" />
             )}
             <FormSwitchField
               control={form.control}
-              description={'Shows a "Most popular" badge on the landing page while the plan is on sale.'}
-              label="Highlighted"
+              description={t("Shows a \"Most popular\" badge on the landing page while the plan is on sale.")}
+              label={t("Highlighted")}
               name="highlighted"
             />
 
             <Button disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Saving…" : "Save changes"}
+              {form.formState.isSubmitting ? t("Saving…") : t("Save changes")}
             </Button>
           </form>
         </Form>

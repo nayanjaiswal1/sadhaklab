@@ -2,6 +2,7 @@ package orgs
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/mindforge/backend/internal/config"
@@ -19,6 +20,9 @@ func TestResendResetsEmailStatusAndQueuesEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := NewInviteService(pool, &config.Config{})
+	if _, _, err := svc.Create(ctx, org, owner, RoleOwner, CreateInviteRequest{Email: "a@x.com", Role: "student"}); !errors.Is(err, ErrInvalidRole) {
+		t.Fatalf("role the invites table rejects: err = %v, want ErrInvalidRole", err)
+	}
 	inv, _, err := svc.Create(ctx, org, owner, RoleOwner, CreateInviteRequest{Email: "a@x.com", Role: "learner"})
 	if err != nil {
 		t.Fatal(err)

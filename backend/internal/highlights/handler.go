@@ -22,6 +22,7 @@ func newHandler(service *Service) *Handler {
 var domainErrors = map[error]httputil.ErrSpec{
 	ErrNotFound:      {Status: http.StatusNotFound, Message: "Highlight not found."},
 	ErrNotOwner:      {Status: http.StatusForbidden, Message: "This highlight belongs to another user."},
+	ErrInvalidGroup:  {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"by": "must be one of: source_type, model_used"}},
 	ErrInvalidSource: {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"source_type": "must be one of: wiki_page, lesson, problem"}},
 	ErrTextTooShort:  {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"selected_text": "must be at least 3 characters"}},
 	ErrTextTooLong:   {Status: http.StatusUnprocessableEntity, Fields: map[string]string{"selected_text": "must not exceed 2000 characters"}},
@@ -118,4 +119,13 @@ func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, entries)
+}
+
+func (h *Handler) AnalyticsGroups(w http.ResponseWriter, r *http.Request) {
+	groups, err := h.service.ExplanationGroups(r.Context(), r.URL.Query().Get("by"))
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, groups)
 }

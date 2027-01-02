@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
@@ -7,7 +8,10 @@ import { requirePlatformOwner } from "@/lib/server/auth";
 import { PurchaseFilters } from "../purchase-filters";
 import { PurchasesTable } from "../purchases-table";
 
-export const metadata: Metadata = { title: "Payments · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Payments · Platform") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PlatformPurchasesPage({
@@ -15,6 +19,7 @@ export default async function PlatformPurchasesPage({
 }: {
   searchParams: Promise<{ search?: string; status?: string; provider?: string }>;
 }) {
+  const { t } = await getI18n();
   await requirePlatformOwner();
   const sp = await searchParams;
   const params = new URLSearchParams();
@@ -31,7 +36,7 @@ export default async function PlatformPurchasesPage({
       <section className="mt-6">
         {page.items.length === 0 ? (
           <div className="empty-state">
-            <p className="text-muted-foreground">{query ? "No purchases match these filters." : "No purchases yet."}</p>
+            <p className="text-muted-foreground">{query ? t("No purchases match these filters.") : t("No purchases yet.")}</p>
           </div>
         ) : (
           <PurchasesTable page={page} query={query} />

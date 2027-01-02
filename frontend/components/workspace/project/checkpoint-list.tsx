@@ -1,4 +1,6 @@
-import { formatDateTime } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { CheckpointDialog } from "@/components/workspace/project/checkpoint-dialog";
 import { DeleteCheckpointButton } from "@/components/workspace/project/delete-checkpoint-button";
@@ -26,6 +28,7 @@ export function CheckpointList({
   teamsById,
   proposalsByCheckpoint,
 }: CheckpointListProps) {
+  const { formatDateTime } = useI18n();
   return (
     <div className="flex flex-col gap-4">
       <div className="flex-between gap-4">

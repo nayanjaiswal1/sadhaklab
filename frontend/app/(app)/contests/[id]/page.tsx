@@ -1,11 +1,12 @@
+import { getCurrentUser } from "@/lib/server/auth";
+import { getI18n } from "@/lib/server/i18n";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
 import { ContestActions } from "@/components/contests/contest-actions";
 import { ContestLeaderboard } from "@/components/contests/contest-leaderboard";
 import { ContestPhaseBadge } from "@/components/contests/contest-phase-badge";
 import { ACCESS, PERMISSIONS } from "@/lib/auth/permission-codes";
-import { CONTEST_SCORING_OPTIONS, formatContestTime, problemLetter } from "@/lib/contests/types";
-import { getCurrentUser } from "@/lib/server/auth";
+import { CONTEST_SCORING_OPTIONS, problemLetter } from "@/lib/contests/types";
 import { getContest, getContestBoard } from "@/lib/server/contests";
 import { getMyPermissions, requireAnyPermission } from "@/lib/server/permissions";
 
@@ -20,20 +21,20 @@ export async function generateMetadata({ params }: ContestPageProps) {
 }
 
 export default async function ContestPage({ params }: ContestPageProps) {
+  const { formatDateTime } = await getI18n();
   await requireAnyPermission(ACCESS.CONTESTS);
   const { id } = await params;
   const [contest, perms, user] = await Promise.all([getContest(id).catch(() => null), getMyPermissions(), getCurrentUser()]);
   if (!contest) notFound();
   const canManage = perms.includes(PERMISSIONS.CONTESTS.MANAGE);
   const board = contest.phase === "running" || contest.phase === "ended" ? await getContestBoard(id) : null;
-  const tz = user?.timezone ?? null;
   const scoring = CONTEST_SCORING_OPTIONS.find((o) => o.value === contest.scoring);
 
   return (
     <div className="page-container space-y-6">
       <PageHeader
         badge={<ContestPhaseBadge phase={contest.phase} />}
-        description={`${formatContestTime(contest.starts_at, tz)} – ${formatContestTime(contest.ends_at, tz)} · ${contest.participants} registered`}
+        description={`${formatDateTime(contest.starts_at)} – ${formatDateTime(contest.ends_at)} · ${contest.participants} registered`}
         title={contest.title}
       >
         <ContestActions canManage={canManage} contest={contest} />

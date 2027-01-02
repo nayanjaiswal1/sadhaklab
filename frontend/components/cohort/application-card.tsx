@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -9,7 +10,6 @@ import { Textarea } from "@nayanjaiswal1/kit/ui/textarea";
 import { decideApplicationAction, scoreApplicationAction } from "@/lib/cohort/actions";
 import { APPLICATION_LABELS } from "@/lib/cohort/labels";
 import type { Application } from "@/lib/cohort/types";
-import { formatDate } from "@/lib/tickets/format";
 
 interface ApplicationCardProps {
   groupId: string;
@@ -22,6 +22,7 @@ interface Values {
 }
 
 export function ApplicationCard({ groupId, application: a }: ApplicationCardProps) {
+  const { formatDate } = useI18n();
   const { register, handleSubmit, getValues, formState } = useForm<Values>({
     defaultValues: { note: a.decision_note ?? "", points: Object.fromEntries(Object.entries(a.points).map(([k, v]) => [k, String(v)])) },
   });

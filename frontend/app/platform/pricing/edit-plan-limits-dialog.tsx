@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { parseAsString, useQueryState } from "nuqs";
 
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -14,6 +15,7 @@ interface EditPlanLimitsDialogProps {
 }
 
 export function EditPlanLimitsDialog({ tierId, tierName, limits }: EditPlanLimitsDialogProps) {
+  const { t } = useI18n();
   const [openId, setOpenId] = useQueryState("edit-limits", parseAsString);
   const isOpen = openId === tierId;
 
@@ -21,12 +23,12 @@ export function EditPlanLimitsDialog({ tierId, tierName, limits }: EditPlanLimit
     <Dialog open={isOpen} onOpenChange={(next) => void setOpenId(next ? tierId : null)}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
-          Limits
+          {t("Limits")}
         </Button>
       </DialogTrigger>
       <DialogContent className="modal-responsive">
         <DialogHeader>
-          <DialogTitle>{tierName} limits</DialogTitle>
+          <DialogTitle>{t("{tierName} limits", { tierName })}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col">
           {limits.map((limit) => (

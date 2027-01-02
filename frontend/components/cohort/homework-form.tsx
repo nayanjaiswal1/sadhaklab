@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -16,7 +17,7 @@ import { FormSwitchField } from "@nayanjaiswal1/kit/ui/form-switch-field";
 import { FormTextareaField } from "@nayanjaiswal1/kit/ui/form-textarea-field";
 import { saveHomeworkAction } from "@/lib/cohort/actions";
 import { HOMEWORK_KIND_LABEL, type Homework } from "@/lib/cohort/types";
-import { localToday, toLocalInput } from "@/lib/local-datetime";
+import { inputToIso, isoToInput, todayIn } from "@/lib/i18n/zoned";
 import ROUTES from "@/lib/routes";
 import { useIsTutorOrg } from "@/lib/terminology-context";
 import { FormDateField } from "@/components/shared/date-input";
@@ -46,6 +47,7 @@ interface HomeworkFormProps {
 }
 
 export function HomeworkForm({ groupId, homework, students }: HomeworkFormProps) {
+  const { timeZone } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(() => new Set(homework?.student_ids));
@@ -53,7 +55,7 @@ export function HomeworkForm({ groupId, homework, students }: HomeworkFormProps)
   const form = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
     defaultValues: homework
-      ? { ...homework, due_at: toLocalInput(homework.due_at) }
+      ? { ...homework, due_at: isoToInput(homework.due_at, timeZone) }
       : { title: "", instructions: "", kind: "assignment", max_points: 100, due_at: "", allow_late: false, late_penalty_percent: 20, peer_review_required: false, min_peer_reviews: 2 },
   });
   const allowLate = useWatch({ control: form.control, name: "allow_late" });
@@ -65,7 +67,7 @@ export function HomeworkForm({ groupId, homework, students }: HomeworkFormProps)
       form.setError("due_at", { message: "Choose a due date that hasn't passed." });
       return;
     }
-    const result = await saveHomeworkAction(groupId, homework?.id ?? null, { ...v, due_at: new Date(v.due_at).toISOString(), student_ids: [...chosen] });
+    const result = await saveHomeworkAction(groupId, homework?.id ?? null, { ...v, due_at: inputToIso(v.due_at, timeZone), student_ids: [...chosen] });
     if (result.error || !result.data) {
       toast.error(result.error ?? "Couldn't save the homework.");
       return;
@@ -85,7 +87,7 @@ export function HomeworkForm({ groupId, homework, students }: HomeworkFormProps)
         <div className="grid gap-4 sm:grid-cols-3">
           <FormSelectField control={form.control} label="Type" name="kind" options={tutor ? TUTOR_KINDS : KINDS} />
           {!material && <FormInputField control={form.control} label="Points" min={1} name="max_points" type="number" />}
-          <FormDateField control={form.control} label={material ? "Read or watch by" : "Due"} min={homework ? undefined : localToday()} name="due_at" type="datetime-local" />
+          <FormDateField control={form.control} label={material ? "Read or watch by" : "Due"} min={homework ? undefined : todayIn(timeZone)} name="due_at" type="datetime-local" />
         </div>
         {students && students.length > 0 && (
           <FormItem>

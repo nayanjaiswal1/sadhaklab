@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { InviteTable } from "./invite-table";
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
+import { SKIPPED_REASON_LABEL } from "@/lib/orgs/invite-emails";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import {
   batchInviteAction,
@@ -51,6 +53,7 @@ export function InviteManager({
   page,
   currentStatus,
 }: InviteManagerProps) {
+  const { t, text } = useI18n();
   const router = useRouter();
   const { items: invites, hasMore, loading, fetchNext, setItems: setInvites } = useInfinitePage(page, (cursor) =>
     loadMoreInvitesAction(orgId, currentStatus, cursor),
@@ -59,18 +62,18 @@ export function InviteManager({
 
   async function handleBatchSend(emails: string[], role: string) {
     const res = await batchInviteAction(orgId, emails, role);
-    if (res.error) {
-      toast.error(res.error);
-      return;
+    if (res.error || !res.data) {
+      toast.error(text(res.error ?? "Couldn't send the invites."));
+      return false;
     }
-    const d = res.data;
-    if (!d) return;
-    toast.success(`Queued ${plural(d.queued, "invite")} across ${plural(d.job_count, "job")}`);
-    if (d.skipped.length > 0) {
-      const reasons = d.skipped.map((s) => `${s.email} (${s.reason})`).join(", ");
-      toast.warning(`${d.skipped.length} skipped: ${reasons}`);
+    const { queued, skipped } = res.data;
+    if (queued > 0) toast.success(t("Sending {queued}.", { queued: plural(queued, "invite") }));
+    if (skipped.length > 0) {
+      const reasons = skipped.map((s) => `${s.email} (${SKIPPED_REASON_LABEL[s.reason] ?? s.reason})`).join(", ");
+      toast.warning(t("{length} skipped: {reasons}", { length: skipped.length, reasons }));
     }
     router.refresh();
+    return true;
   }
 
   async function handleRevoke(inviteId: string) {
@@ -79,11 +82,11 @@ export function InviteManager({
     setUi((u) => ({ ...u, confirmId: null }));
     const res = await revokeInviteAction(orgId, inviteId);
     if (res.error) {
-      toast.error(res.error);
+      toast.error(text(res.error));
       setInvites(() => before);
       return;
     }
-    toast.success("Invite revoked");
+    toast.success(t("Invite revoked"));
   }
 
   async function handleBatchRevoke() {
@@ -93,36 +96,36 @@ export function InviteManager({
     setUi((u) => ({ ...u, selected: new Set(), confirmBatch: false }));
     const res = await batchRevokeAction(orgId, ids);
     if (res.error) {
-      toast.error(res.error);
+      toast.error(text(res.error));
       setInvites(() => before);
       return;
     }
     const count = res.data?.revoked ?? ids.length;
-    toast.success(`Revoked ${plural(count, "invite")}`);
+    toast.success(t("Revoked {count}", { count: plural(count, "invite") }));
   }
 
   async function handleBatchResend() {
     const ids = Array.from(ui.selected);
     const res = await batchResendAction(orgId, ids);
     if (res.error) {
-      toast.error(res.error);
+      toast.error(text(res.error));
       return;
     }
     const count = res.data?.resent_count ?? ids.length;
-    toast.success(`Resent ${plural(count, "invite")}`);
+    toast.success(t("Resent {count}", { count: plural(count, "invite") }));
     setUi((u) => ({ ...u, selected: new Set() }));
   }
 
   async function handleResendOne(inviteId: string) {
     const res = await batchResendAction(orgId, [inviteId]);
     if (res.error) {
-      toast.error(res.error);
+      toast.error(text(res.error));
       return;
     }
     setInvites((list) =>
       list.map((i) => (i.id === inviteId ? { ...i, email_status: "pending", email_error: null } : i)),
     );
-    toast.success("Invite email queued");
+    toast.success(t("Invite email queued"));
   }
 
   const confirmInvite = ui.confirmId ? invites.find((i) => i.id === ui.confirmId) : undefined;
@@ -144,19 +147,19 @@ export function InviteManager({
 
       <ConfirmDialog
         destructive
-        confirmLabel="Revoke"
-        description={confirmInvite ? `This revokes the invite to ${confirmInvite.email}. They will no longer be able to join with this link.` : ""}
+        confirmLabel={t("Revoke")}
+        description={confirmInvite ? t("This revokes the invite to {email}. They will no longer be able to join with this link.", { email: confirmInvite.email }) : ""}
         open={ui.confirmId !== null}
-        title="Revoke invite?"
+        title={t("Revoke invite?")}
         onConfirm={() => ui.confirmId && handleRevoke(ui.confirmId)}
         onOpenChange={(open) => !open && setUi((u) => ({ ...u, confirmId: null }))}
       />
       <ConfirmDialog
         destructive
-        confirmLabel={`Revoke (${ui.selected.size})`}
-        description={`This revokes ${plural(ui.selected.size, "invite")}. They will no longer be able to join with their links.`}
+        confirmLabel={t("Revoke ({size})", { size: ui.selected.size })}
+        description={t("This revokes {size}. They will no longer be able to join with their links.", { size: plural(ui.selected.size, "invite") })}
         open={ui.confirmBatch}
-        title="Revoke selected invites?"
+        title={t("Revoke selected invites?")}
         onConfirm={handleBatchRevoke}
         onOpenChange={(open) => !open && setUi((u) => ({ ...u, confirmBatch: false }))}
       />

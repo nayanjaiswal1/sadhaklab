@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -25,6 +26,7 @@ interface RejectChangeRequestDialogProps {
 }
 
 export function RejectChangeRequestDialog({ request, disabled, onRejected }: RejectChangeRequestDialogProps) {
+  const { t, text } = useI18n();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -33,10 +35,10 @@ export function RejectChangeRequestDialog({ request, disabled, onRejected }: Rej
     startTransition(async () => {
       const result = await rejectChangeRequestAction(request.id, note);
       if (!result.ok) {
-        toast.error(result.error ?? "Couldn't reject this request.");
+        toast.error(text(result.error ?? "Couldn't reject this request."));
         return;
       }
-      toast.success("Request rejected.");
+      toast.success(t("Request rejected."));
       setOpen(false);
       onRejected();
     });
@@ -46,22 +48,22 @@ export function RejectChangeRequestDialog({ request, disabled, onRejected }: Rej
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button disabled={disabled} size="sm" variant="ghost">
-          Reject
+          {t("Reject")}
         </Button>
       </DialogTrigger>
       <DialogContent className="modal-responsive">
         <DialogHeader>
-          <DialogTitle>Reject request</DialogTitle>
+          <DialogTitle>{t("Reject request")}</DialogTitle>
           <DialogDescription>
-            {summarizeChangeRequest(request)} for {request.org_name}. The organization sees your note.
+            {t("{request} for {org}. The organization sees your note.", { request: summarizeChangeRequest(request), org: request.org_name })}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor={`reject-note-${request.id}`}>Reason</Label>
+          <Label htmlFor={`reject-note-${request.id}`}>{t("Reason")}</Label>
           <Textarea
             id={`reject-note-${request.id}`}
             maxLength={REJECT_NOTE_MAX}
-            placeholder="Explain what needs to change…"
+            placeholder={t("Explain what needs to change…")}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -71,10 +73,10 @@ export function RejectChangeRequestDialog({ request, disabled, onRejected }: Rej
         </div>
         <DialogFooter>
           <Button disabled={isPending} variant="ghost" onClick={() => setOpen(false)}>
-            Keep pending
+            {t("Keep pending")}
           </Button>
           <Button disabled={isPending || !note.trim()} variant="destructive" onClick={reject}>
-            {isPending ? "Rejecting…" : "Reject request"}
+            {isPending ? t("Rejecting…") : t("Reject request")}
           </Button>
         </DialogFooter>
       </DialogContent>

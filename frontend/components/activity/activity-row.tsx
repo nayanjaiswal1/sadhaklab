@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import {
   BookOpen,
@@ -48,11 +51,8 @@ function entryHref(entry: ActivityEntry): string | null {
   }
 }
 
-function formatTime(iso: string, timeZone: string | undefined): string {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
-}
-
-export function ActivityRow({ entry, timeZone }: { entry: ActivityEntry; timeZone?: string }) {
+export function ActivityRow({ entry }: { entry: ActivityEntry }) {
+  const { formatTime } = useI18n();
   const meta: { icon: LucideIcon; label: string; ai?: boolean } = KIND_META[entry.kind] ?? UNKNOWN_KIND;
   const Icon = meta.icon;
   const href = entryHref(entry);
@@ -71,7 +71,7 @@ export function ActivityRow({ entry, timeZone }: { entry: ActivityEntry; timeZon
           {entry.count && entry.count > 1 ? <span> ×{entry.count}</span> : null}
           {entry.summary && <span> · {entry.summary}</span>}
           {" · "}
-          {formatTime(entry.occurred_at, timeZone)}
+          {formatTime(entry.occurred_at)}
         </p>
       </div>
     </>

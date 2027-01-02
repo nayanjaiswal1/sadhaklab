@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import { ApplyInterestPanel } from "@/components/workspace/apply-interest-panel";
@@ -14,6 +14,7 @@ interface DiscoverListProps {
 }
 
 export function DiscoverList({ page }: DiscoverListProps) {
+  const { formatDate } = useI18n();
   const {
     items: workspaces,
     hasMore,

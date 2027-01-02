@@ -1,5 +1,8 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { translateOptions } from "@/lib/i18n/translate";
+import { useI18n } from "@/lib/i18n/context";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -45,8 +48,9 @@ interface RevenueSettingsFormProps {
 }
 
 export function RevenueSettingsForm({ initial: s, currency }: RevenueSettingsFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<FormInput, unknown, FormData>({
-    resolver: zodResolver(schema),
+    resolver: withLocalizedErrors(zodResolver(schema), text),
     defaultValues: {
       seller_name: s.seller.name,
       seller_address: s.seller.address,
@@ -79,34 +83,34 @@ export function RevenueSettingsForm({ initial: s, currency }: RevenueSettingsFor
       cookie_days: v.cookie_days,
       referral_hold_days: v.referral_hold_days,
     });
-    if (result.error) toast.error(result.error);
-    else toast.success("Revenue settings saved");
+    if (result.error) toast.error(text(result.error));
+    else toast.success(t("Revenue settings saved"));
   });
 
   return (
     <Form {...form}>
       <form noValidate className="form-stack" onSubmit={onSubmit}>
-        <FormInputField control={form.control} description="Printed on new invoices. Your organization name is used when this is empty." label="Legal name" name="seller_name" />
-        <FormTextareaField control={form.control} label="Address" name="seller_address" rows={2} />
-        <FormInputField control={form.control} label="GSTIN or VAT number" name="seller_tax_id" />
-        <FormInputField control={form.control} label={`Smallest payout (${currency})`} name="min_payout" step="any" type="number" />
-        <FormSwitchField control={form.control} description="Applies to sales from now on. Set a different split in each course's settings." label="Share course sales with instructors" name="share_enabled" />
+        <FormInputField control={form.control} description={t("Printed on new invoices. Your organization name is used when this is empty.")} label={t("Legal name")} name="seller_name" />
+        <FormTextareaField control={form.control} label={t("Address")} name="seller_address" rows={2} />
+        <FormInputField control={form.control} label={t("GSTIN or VAT number")} name="seller_tax_id" />
+        <FormInputField control={form.control} label={t("Smallest payout ({currency})", { currency })} name="min_payout" step="any" type="number" />
+        <FormSwitchField control={form.control} description={t("Applies to sales from now on. Set a different split in each course's settings.")} label={t("Share course sales with instructors")} name="share_enabled" />
         {share && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormInputField control={form.control} label="Instructor share (%)" name="share" step="any" type="number" />
-            <FormInputField control={form.control} label="Days on hold before a payout" name="hold_days" type="number" />
+            <FormInputField control={form.control} label={t("Instructor share (%)")} name="share" step="any" type="number" />
+            <FormInputField control={form.control} label={t("Days on hold before a payout")} name="hold_days" type="number" />
           </div>
         )}
-        <FormSwitchField control={form.control} description="Learners get a link and earn when someone buys through it." label="Referral program" name="referrals_enabled" />
+        <FormSwitchField control={form.control} description={t("Learners get a link and earn when someone buys through it.")} label={t("Referral program")} name="referrals_enabled" />
         {referrals && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormSelectField control={form.control} label="Reward" name="commission_type" options={COMMISSION_TYPES} />
-            <FormInputField control={form.control} label="Reward value" name="commission" step="any" type="number" />
-            <FormInputField control={form.control} label="Days a link counts" name="cookie_days" type="number" />
-            <FormInputField control={form.control} label="Days on hold" name="referral_hold_days" type="number" />
+            <FormSelectField control={form.control} label={t("Reward")} name="commission_type" options={translateOptions(COMMISSION_TYPES, text)} />
+            <FormInputField control={form.control} label={t("Reward value")} name="commission" step="any" type="number" />
+            <FormInputField control={form.control} label={t("Days a link counts")} name="cookie_days" type="number" />
+            <FormInputField control={form.control} label={t("Days on hold")} name="referral_hold_days" type="number" />
           </div>
         )}
-        <Button className="self-start" disabled={busy} type="submit">{busy ? "Saving…" : "Save"}</Button>
+        <Button className="self-start" disabled={busy} type="submit">{busy ? t("Saving…") : t("Save")}</Button>
       </form>
     </Form>
   );

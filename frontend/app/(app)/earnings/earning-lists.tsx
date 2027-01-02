@@ -1,15 +1,16 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import { formatMoney } from "@nayanjaiswal1/kit/lib/money";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import { loadMoreEntriesAction, loadMoreMyPayoutsAction } from "@/lib/billing/actions";
 import { PAYOUT_LABELS, percent, SOURCE_LABELS, type EarningEntry, type Payout } from "@/lib/billing/types";
-import { formatDateTime } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 
 export function PayoutList({ page }: { page: Page<Payout> }) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreMyPayoutsAction);
   if (items.length === 0) return null;
   return (
@@ -33,6 +34,7 @@ export function PayoutList({ page }: { page: Page<Payout> }) {
 }
 
 export function EntryList({ page }: { page: Page<EarningEntry> }) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreEntriesAction);
   return (
     <section className="flex flex-col gap-3">

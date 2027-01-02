@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { ArrowRight, UserCheck } from "lucide-react";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
@@ -11,10 +12,11 @@ import { LAST_OPENED_SCOPE } from "@/lib/paths/last-opened-scope";
 import type { Ticket } from "@/lib/server/tickets";
 import { loadMoreMyTicketsAction } from "@/lib/tickets/actions";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { categoryLabel, formatDate } from "@/lib/tickets/format";
+import { categoryLabel } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 
 export function MyTicketsList({ page }: { page: Page<Ticket> }) {
+  const { formatDate } = useI18n();
   const { items: tickets, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreMyTicketsAction);
 
   return (

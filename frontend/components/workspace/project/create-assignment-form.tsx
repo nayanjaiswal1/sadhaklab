@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso } from "@/lib/i18n/zoned";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,11 +22,6 @@ import ROUTES from "@/lib/routes";
 import { DateInput } from "@/components/shared/date-input";
 
 const DEFAULT_INSTALLATION_VALUE = "__default__";
-
-function localInputToIso(value: string): string | null {
-  if (!value) return null;
-  return new Date(value).toISOString();
-}
 
 const Schema = z
   .object({
@@ -55,6 +52,7 @@ interface CreateAssignmentFormProps {
 }
 
 export function CreateAssignmentForm({ groups, defaultGroupId, installations, allowInstallationOverride }: CreateAssignmentFormProps) {
+  const { timeZone } = useI18n();
   const router = useRouter();
   const form = useForm<FormData>({
     resolver: zodResolver(Schema),
@@ -85,8 +83,8 @@ export function CreateAssignmentForm({ groups, defaultGroupId, installations, al
       required_approvals: Number(data.required_approvals),
       protect_default_branch: data.protect_default_branch,
       default_branch: data.default_branch,
-      starts_at: localInputToIso(data.starts_at ?? ""),
-      due_at: localInputToIso(data.due_at ?? ""),
+      starts_at: (data.starts_at ? inputToIso(data.starts_at, timeZone) : null),
+      due_at: (data.due_at ? inputToIso(data.due_at, timeZone) : null),
     });
     if (res.error || !res.data) {
       toast.error(res.error ?? "Could not create the project.");

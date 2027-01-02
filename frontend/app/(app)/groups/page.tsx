@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -33,6 +34,7 @@ const ARCHIVED = "archived";
 type Filter = (typeof FILTERS)[number];
 
 export default async function GroupsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  const { formatNumber } = await getI18n();
   const { filter: rawFilter } = await searchParams;
   const filter = FILTERS.find((f) => f === rawFilter);
   await requireAnyPermission([PERMISSIONS.GROUPS.MANAGE, PERMISSIONS.MENTORING.MANAGE_BATCHES]);
@@ -77,7 +79,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
         icon={Users}
         label="Students"
         unit={activeGroups.length ? `avg ${avgSize} per ${t.class_.toLowerCase()}` : "none enrolled yet"}
-        value={totalStudents.toLocaleString()}
+        value={formatNumber(totalStudents)}
       />
       <StatCard
         highlighted={totalUnresolved > 0}

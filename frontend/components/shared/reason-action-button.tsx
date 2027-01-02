@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -15,6 +16,7 @@ import {
 } from "@nayanjaiswal1/kit/ui/alert-dialog";
 import { Button, buttonVariants } from "@nayanjaiswal1/kit/ui/button";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
+import { LabeledField } from "@/components/shared/labeled-field";
 import { ORG_REASON_MAX } from "@/lib/platform-orgs";
 import type { ActionResult } from "@/lib/server/api";
 import { cn } from "@/lib/utils";
@@ -38,6 +40,7 @@ export function ReasonActionButton({
   askReason = false,
   destructive = false,
 }: ReasonActionButtonProps) {
+  const { t, text } = useI18n();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -45,7 +48,7 @@ export function ReasonActionButton({
   const confirm = () =>
     startTransition(async () => {
       const result = await action(reason);
-      if (result.error) toast.error(result.error);
+      if (result.error) toast.error(text(result.error));
       else {
         toast.success(successMessage);
         setReason("");
@@ -65,16 +68,17 @@ export function ReasonActionButton({
             <AlertDialogDescription>{description}</AlertDialogDescription>
           </AlertDialogHeader>
           {askReason && (
-            <Input
-              aria-label="Reason (optional)"
-              maxLength={ORG_REASON_MAX}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Reason (optional, kept in the audit log)"
-              value={reason}
-            />
+            <LabeledField htmlFor="action-reason" label={t("Reason (optional, kept in the audit log)")}>
+              <Input
+                id="action-reason"
+                maxLength={ORG_REASON_MAX}
+                onChange={(e) => setReason(e.target.value)}
+                value={reason}
+              />
+            </LabeledField>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isPending}>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className={cn(destructive && buttonVariants({ variant: "destructive" }))}
               disabled={isPending}

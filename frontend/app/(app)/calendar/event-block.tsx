@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import type { CSSProperties } from "react";
 import { formatTimeLabel } from "@/app/(app)/calendar/calendar-math";
@@ -49,6 +50,7 @@ export function EventBlock({
   resizeHandlers,
   onToggleComplete,
 }: EventBlockProps) {
+  const { intlLocale } = useI18n();
   const meta = layerMetaFor(layer);
   const start = new Date(event.starts_at);
   const end = event.ends_at ? new Date(event.ends_at) : null;
@@ -56,7 +58,7 @@ export function EventBlock({
   const completed = Boolean(event.completed_at);
   const dimmed = cancelled || completed ? "opacity-60 line-through" : "";
   const priorityMeta = event.priority ? CALENDAR_PRIORITY_OPTIONS.find((p) => p.value === event.priority) : undefined;
-  const timeLabel = event.all_day ? "All day" : formatTimeLabel(start);
+  const timeLabel = event.all_day ? "All day" : formatTimeLabel(start, intlLocale);
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     onClick();
@@ -88,7 +90,7 @@ export function EventBlock({
         >
           <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground sm:w-20">
             {timeLabel}
-            {!event.all_day && end && <span className="block opacity-80">{formatTimeLabel(end)}</span>}
+            {!event.all_day && end && <span className="block opacity-80">{formatTimeLabel(end, intlLocale)}</span>}
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-medium text-foreground">{event.title}</span>
@@ -121,7 +123,7 @@ export function EventBlock({
       >
         <span aria-hidden className={cn("absolute inset-y-0 start-0 w-0.5", meta.swatchClassName)} />
         <span className="truncate">
-          {!event.all_day && <span className="tabular-nums opacity-80">{formatTimeLabel(start)} </span>}
+          {!event.all_day && <span className="tabular-nums opacity-80">{formatTimeLabel(start, intlLocale)} </span>}
           <span className="font-medium">{event.title}</span>
         </span>
       </Button>
@@ -148,8 +150,8 @@ export function EventBlock({
       >
         <span className="w-full shrink-0 truncate font-semibold">{event.title}</span>
         <span className="shrink-0 tabular-nums opacity-80">
-          {formatTimeLabel(start)}
-          {end && <span className="hidden sm:inline"> – {formatTimeLabel(end)}</span>}
+          {formatTimeLabel(start, intlLocale)}
+          {end && <span className="hidden sm:inline"> – {formatTimeLabel(end, intlLocale)}</span>}
         </span>
       </Button>
       {resizeHandlers && !cancelled && (

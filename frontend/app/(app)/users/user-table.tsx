@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Checkbox } from "@nayanjaiswal1/kit/ui/checkbox";
 import { UserLink } from "@/components/shared/user-link";
 import { useRowSelection } from "@nayanjaiswal1/kit/hooks/use-row-selection";
@@ -52,6 +53,7 @@ interface Props {
 }
 
 export function UserTable({ users, total, orgId, grantableOrgRoles }: Props) {
+  const { t } = useI18n();
   const selection = useRowSelection(users.filter((u) => u.manageable).map((u) => u.id));
   const selectedMemberIds = users
     .filter((u) => selection.isSelected(u.id))
@@ -60,7 +62,7 @@ export function UserTable({ users, total, orgId, grantableOrgRoles }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        {total} {total === 1 ? "user" : "users"}
+        {total} {total === 1 ? t("user") : t("users")}
       </p>
 
       <UserBulkActions
@@ -77,16 +79,16 @@ export function UserTable({ users, total, orgId, grantableOrgRoles }: Props) {
                 <th className="pb-2 pe-6 font-medium">
                   <span className="inline-flex items-center gap-3">
                     <Checkbox
-                      aria-label="Select all users"
+                      aria-label={t("Select all users")}
                       checked={selection.allSelected ? true : selection.someSelected ? "indeterminate" : false}
                       onCheckedChange={selection.toggleAll}
                     />
-                    Name
+                    {t("Name")}
                   </span>
                 </th>
                 <th className="pb-2 pe-6 font-medium">
                   <span className="inline-flex items-center gap-0.5">
-                    Roles
+                    {t("Roles")}
                     <RoleLegend />
                   </span>
                 </th>
@@ -99,7 +101,7 @@ export function UserTable({ users, total, orgId, grantableOrgRoles }: Props) {
                   <td className="py-3 pe-6">
                     <div className="flex items-center gap-3 min-w-0">
                       <Checkbox
-                        aria-label={`Select ${user.name}`}
+                        aria-label={t("Select {name}", { name: user.name })}
                         checked={selection.isSelected(user.id)}
                         className={user.manageable ? undefined : "invisible"}
                         disabled={!user.manageable}

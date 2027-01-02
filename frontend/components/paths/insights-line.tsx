@@ -1,12 +1,14 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import type { Insights } from "@/lib/paths/insights";
 
 const W = 600;
 const H = 160;
 const PAD = 8;
 
-const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
 export function InsightLine({ series }: { series: Insights["series"] }) {
+  const { formatDate } = useI18n();
   const peak = Math.max(1, ...series.map((p) => p.total));
   const x = (i: number) => PAD + (i / Math.max(1, series.length - 1)) * (W - PAD * 2);
   const y = (total: number) => H - PAD - (total / peak) * (H - PAD * 2);
@@ -23,7 +25,7 @@ export function InsightLine({ series }: { series: Insights["series"] }) {
         <circle className="fill-success stroke-card" cx={x(series.length - 1)} cy={y(end.total)} r={5} strokeWidth={2} />
       </svg>
       <figcaption className="flex justify-between text-xs text-muted-foreground">
-        <span>{dayLabel(series[0].date)}</span>
+        <span>{formatDate(`${series[0].date}T12:00:00`, { month: "short", day: "numeric", timeZone: undefined })}</span>
         <span className="font-medium tabular-nums text-foreground">{end.total} solved</span>
         <span>Today</span>
       </figcaption>

@@ -1,5 +1,8 @@
 "use client";
 
+import { firstWeekday } from "@/lib/i18n/region";
+import { toWall } from "@/lib/i18n/zoned";
+import { useI18n } from "@/lib/i18n/context";
 import { useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
@@ -11,7 +14,6 @@ import { getMonthGridDays, isSameDay } from "@/app/(app)/calendar/calendar-math"
 import { cn } from "@/lib/utils";
 
 const DEFAULT_TIME = "09:00";
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTH_STEPS = [
   { by: -12, label: "Previous year", Icon: ChevronsLeft },
   { by: -1, label: "Previous month", Icon: ChevronLeft },
@@ -33,8 +35,11 @@ interface DayGridProps {
 }
 
 export function DayGrid({ value, min, max, onPick }: DayGridProps) {
+  const { formatDate, intlLocale, timeZone } = useI18n();
   const selected = parseLocal(value);
-  const [month, setMonth] = useState(() => selected ?? parseLocal(min ?? "") ?? new Date());
+  const today = toWall(new Date(), timeZone);
+  const [month, setMonth] = useState(() => selected ?? parseLocal(min ?? "") ?? today);
+  const gridDays = getMonthGridDays(month, firstWeekday(intlLocale));
   const [back, previous, next, forward] = MONTH_STEPS.map(({ by, label, Icon }) => (
     <Button aria-label={label} key={label} size="sm" type="button" variant="ghost" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1))}>
       <Icon aria-hidden className="h-4 w-4" />
@@ -49,7 +54,7 @@ export function DayGrid({ value, min, max, onPick }: DayGridProps) {
           {previous}
         </div>
         <p aria-live="polite" className="text-sm font-medium">
-          {month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+          {formatDate(month, { month: "long", year: "numeric", timeZone: undefined })}
         </p>
         <div className="flex">
           {next}
@@ -57,22 +62,22 @@ export function DayGrid({ value, min, max, onPick }: DayGridProps) {
         </div>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS.map((day) => (
+        {gridDays.slice(0, 7).map((d) => formatDate(d, { weekday: "short", timeZone: undefined })).map((day) => (
           <span aria-hidden className="text-xs text-muted-foreground" key={day}>
             {day}
           </span>
         ))}
-        {getMonthGridDays(month).map((day) => {
+        {gridDays.map((day) => {
           const key = toDay(day);
           const isSelected = selected !== null && isSameDay(day, selected);
           return (
             <Button
-              aria-label={day.toLocaleDateString(undefined, { dateStyle: "full" })}
+              aria-label={formatDate(day, { dateStyle: "full", timeZone: undefined })}
               aria-pressed={isSelected}
               className={cn(
                 "h-8 rounded-md text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-30",
                 day.getMonth() !== month.getMonth() && "text-muted-foreground opacity-50",
-                isSameDay(day, new Date()) && "font-semibold text-primary",
+                isSameDay(day, today) && "font-semibold text-primary",
                 isSelected && "bg-primary text-primary-foreground hover:bg-primary",
               )}
               disabled={Boolean((min && key < min.slice(0, 10)) || (max && key > max.slice(0, 10)))}
@@ -121,6 +126,7 @@ export function DateInput({
   className,
   ...buttonProps
 }: DateInputProps) {
+  const { t, formatDateTime } = useI18n();
   const withTime = type === "datetime-local";
   const [open, setOpen] = useState(false);
   const [internal, setInternal] = useState(defaultValue);
@@ -154,8 +160,8 @@ export function DateInput({
         <Button {...buttonProps} className={cn("w-full min-w-0 justify-between gap-2 px-3 font-normal", className)} disabled={disabled} type="button" variant="outline">
           <span className={cn("truncate", !selected && "text-muted-foreground")}>
             {selected
-              ? selected.toLocaleString(undefined, withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" })
-              : (placeholder ?? (withTime ? "Pick date and time" : "Pick a date"))}
+              ? formatDateTime(selected, { ...withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }, timeZone: undefined })
+              : (placeholder ?? (withTime ? t("Pick date and time") : t("Pick a date")))}
           </span>
           <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
         </Button>
@@ -174,7 +180,7 @@ export function DateInput({
         <div className="mt-3 flex items-center gap-2">
           {withTime && (
             <Input
-              aria-label="Time"
+              aria-label={t("Time")}
               disabled={!selected}
               type="time"
               value={selected ? time : ""}
@@ -182,7 +188,7 @@ export function DateInput({
             />
           )}
           <Button className="ms-auto" disabled={!selected} size="sm" type="button" variant="ghost" onClick={() => set("")}>
-            Clear
+            {t("Clear")}
           </Button>
         </div>
       </PopoverContent>
