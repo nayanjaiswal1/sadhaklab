@@ -1,6 +1,3 @@
-/* Dark editor panel — terminal tokens from globals.css (always-dark IDE surface).
-   Lives in a CSS module because raw hex is banned in JSX classNames. */
-
 .editorWrap {
   background: hsl(var(--terminal-bg));
   flex: 1;

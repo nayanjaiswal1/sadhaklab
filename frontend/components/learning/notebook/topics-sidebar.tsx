@@ -15,7 +15,6 @@ function topicHref(topic?: string) {
   return topic ? `${ROUTES.LEARNING_SUBJECTS}?topic=${encodeURIComponent(topic)}` : ROUTES.LEARNING_SUBJECTS;
 }
 
-// Question-topics adapter over the shared explorer, for accounts without notes (no notes links, no new pages).
 export function TopicsSidebar({ topics, active }: { topics: Topic[]; active?: string }) {
   const pages = topics.map((t) => ({ subject: t.subject, concept: t.concept }));
   const bySubject = new Map<string, Topic[]>();
@@ -23,7 +22,6 @@ export function TopicsSidebar({ topics, active }: { topics: Topic[]; active?: st
   const folders: ExplorerFolder[] = [...bySubject].map(([subject, list]) => ({
     id: subject,
     label: subject,
-    // Questions filter by topic only, so a folder is not a link.
     open: list.some((t) => t.concept === active),
     items: list.map((t) => ({
       id: t.concept,

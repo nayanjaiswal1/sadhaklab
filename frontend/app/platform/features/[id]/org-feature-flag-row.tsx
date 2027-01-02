@@ -19,7 +19,6 @@ export interface OrgFeatureFlagData {
 interface Props {
   orgId: string;
   flag: OrgFeatureFlagData;
-  /** Preview control, for features that can be limited to a group. */
   preview?: ReactNode;
 }
 

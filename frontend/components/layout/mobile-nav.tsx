@@ -40,7 +40,6 @@ export function MobileNav({ user }: Props) {
     platform: user && isPlatformStaff(user) ? platformGroupsFor(user) : [],
     lead: useLeadView(),
   });
-  // Phones: the Learn tab opens My learning directly when the user has it.
   const myLearning = learnHub.flatMap((g) => g.items).find((i) => i.href === ROUTES.LEARNING);
   const { orgFeatures, entitlements } = useFeatureFlags();
   const searchable = useSearchablePages(user);
@@ -49,10 +48,8 @@ export function MobileNav({ user }: Props) {
     !feature || (orgFeatures.has(feature) && entitlements.has(feature));
 
   const ready = primary.filter((item) => isReady(item.feature));
-  // Courses and Paths share one tab on phones; a switch at the top of either page moves between them.
   const merged = ready.some((i) => i.href === ROUTES.COURSES) && ready.some((i) => i.href === ROUTES.PATHS);
   const bottomNavItems = ready
-    // The logo opens the dashboard, so it needs no tab.
     .filter((item) => item.href !== ROUTES.DASHBOARD && !(merged && item.href === ROUTES.PATHS))
     .map((item) => (item.href === ROUTES.LEARN && myLearning ? myLearning : item))
     .slice(0, BOTTOM_NAV_MAX_ITEMS);

@@ -1,34 +1,17 @@
 # frontend/lib/library
 
-Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
-Update the entry when you change the code it describes.
-
 ## actions.ts
 
-### `export async function listLibraryItemsAction(filter: LibraryListFilter): Promise<Action...`
+### `listLibraryItemsAction`
 
-Read through a server action (not apiGet in a server component) because
-the picker dialog searches interactively — same pattern
-lib/workspace/items-actions.ts's searchWorkItemsAction uses.
+A server action (not `apiGet`) because the picker searches interactively.
 
-### `export interface CoursePickerOption { id: string; title: string; slug: string }`
+### `CoursePickerOption`
 
-── "Add to course…" course/section pickers for the standalone /library page ──
-Fetched via server actions (not lib/courses/* — a cross-feature import the
-boundaries lint would flag) straight against the same backend endpoints
-the courses feature itself calls.
-
-## server.ts
-
-### `export async function getLibraryItems(): Promise<LibraryItemPage> {`
-
-Server Component read for app/(app)/library/page.tsx's initial render —
-interactive re-search from there on goes through listLibraryItemsAction
-(lib/library/actions.ts), same split as every other list+search page here.
+Course pickers call the backend directly: importing `lib/courses/*` is a boundaries-lint violation.
 
 ## types.ts
 
-### `export type LibraryKind = "lab" | "quiz" | "notes";`
+### `LibraryKind`
 
-Types mirroring backend/internal/library — see docs/courses.md "Course
-library ('Add from library')".
+Mirrors `backend/internal/library` (see `docs/learning/courses.md`).

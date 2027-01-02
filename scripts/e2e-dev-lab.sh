@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
-# End-to-end lab check against the local dev stack (run on the `make dev-k3s` box): API login -> start lab -> mint ws token
-# -> terminal websocket through labproxy -> run a command -> end lab. Uses the seeded dev student.
 set -uo pipefail
 API=http://127.0.0.1:8090; JAR=/tmp/e2e.jar; LABTITLE="${1:-Create and Inspect Pods}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DB=$(grep -m1 '^DATABASE_URL=' "$ROOT/backend/.env" | cut -d= -f2-)
 TSHOST=$(grep -m1 '^NEXT_ALLOWED_DEV_ORIGINS=' "$ROOT/frontend/.env.local" | cut -d= -f2-)
 WAIT_SECS="${WAIT_SECS:-240}"
-# One source for the dev password: the header comment of the seed that creates the accounts.
-SEED_PW=$(grep -m1 'Password for all dev users:' "$ROOT/backend/db/fixtures/dev_seed.sql" | sed 's/.*users: *//' | tr -d '[:cntrl:]')
+SEED_PW=$(grep -om1 "crypt('[^']*'" "$ROOT/backend/db/fixtures/dev_seed.sql" | head -1 | cut -d"'" -f2)
 [ -n "$SEED_PW" ] || { echo "cannot read the dev password from dev_seed.sql" >&2; exit 1; }
-# "Day 1" must not match "Day 11": lesson titles are "Day N: ...".
 [[ "$LABTITLE" =~ ^Day\ [0-9]+$ ]] && LABTITLE="$LABTITLE:"
 csrf() { awk '$6=="csrf_token"{print $7}' "$JAR"; }
 j() { python3 -c "import sys,json;d=json.load(sys.stdin);print(eval('d'+sys.argv[1]))" "$1"; }

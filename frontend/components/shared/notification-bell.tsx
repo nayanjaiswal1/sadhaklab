@@ -94,7 +94,6 @@ export function NotificationBell() {
     if (!open || list.status === "loading" || list.status === "loaded") return;
     setList((s) => ({ ...s, status: "loading" }));
     const res = await apiFetch<ListView>("/notifications");
-    // A failed request must not read as "all caught up"; reopening the menu retries.
     setList(res ? { status: "loaded", items: res.notifications ?? [] } : { status: "error", items: [] });
   }
 
@@ -205,7 +204,6 @@ export function NotificationBell() {
                   <span className="text-xs text-muted-foreground">{i18n.formatRelative(n.created_at)}</span>
                 </span>
               </DropdownMenuItem>
-              {/* Hidden until the row is hovered or focused; touch screens have no hover, so it stays. */}
               <DropdownMenuItem
                 aria-label={t("Delete notification: {title}", { title: n.title })}
                 className="absolute end-1.5 top-1.5 h-8 w-8 justify-center p-0 text-muted-foreground [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"

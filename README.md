@@ -10,7 +10,7 @@ Courses, real browser labs, coding practice and spaced-repetition revision in on
 
 [![CI](https://github.com/nayanjaiswal1/sadhaklab/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/nayanjaiswal1/sadhaklab/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/nayanjaiswal1/sadhaklab?label=release)](https://github.com/nayanjaiswal1/sadhaklab/releases)
-[![Status: beta](https://img.shields.io/badge/status-beta-f59e0b)](docs/release.md)
+[![Status: beta](https://img.shields.io/badge/status-beta-f59e0b)](docs/ops/release.md)
 [![License: proprietary](https://img.shields.io/badge/license-proprietary-b91c1c)](LICENSE)
 
 [**Open the app**](https://sadhaklab.in) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Report a security issue](SECURITY.md)
@@ -34,7 +34,7 @@ This is the code behind [sadhaklab.in](https://sadhaklab.in). **MindForge** is t
 | **Revision** | Flashcards on a spaced-repetition schedule, a notebook, a learning journal and a log of past mistakes |
 | **Teaching** | Groups, assignments, homework, mentoring, session booking and course analytics |
 | **Organizations** | Separate data per organization, permission-based roles, single sign-on (OpenID Connect, SAML), SCIM, webhooks and audit logs |
-| **AI** | Hints, feedback and course drafts, plus an [MCP connector](docs/ai-connector.md) for a learner's own assistant |
+| **AI** | Hints, feedback and course drafts, plus an [MCP connector](docs/integrations/ai-connector.md) for a learner's own assistant |
 
 ## How it fits together
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ## Development
 
-These steps are for people who have been given access. A build also needs two private repositories: [`kit`](docs/shared-kit.md) (shared code) and [`lms-content`](docs/content-repo.md) (courses, labs and lab images).
+These steps are for people who have been given access. A build also needs two private repositories: [`kit`](docs/dev/shared-kit.md) (shared code) and [`lms-content`](docs/content/content-repo.md) (courses, labs and lab images).
 
 **You need** Go 1.27.5+, Bun 1.3.14, Node.js 26, Docker, and a Linux machine running k3s.
 
@@ -77,7 +77,7 @@ bash scripts/setup-dev-box.sh         # once: tools, dev database, local setting
 make dev-k3s                          # backend and frontend with live reload
 ```
 
-Open <http://localhost:3000>. The API listens on port 8090. If something does not start, the [dev box runbook](docs/dev-box-runbook.md) lists the known problems and fixes.
+Open <http://localhost:3000>. The API listens on port 8090. If something does not start, the [dev box runbook](docs/dev/dev-box-runbook.md) lists the known problems and fixes.
 
 The development seed creates `admin@`, `orgadmin@`, `instructor@`, `mentor@` and `student@sadhaklab.in`, all with the password `Admin123!`. They are for local databases only; production does not load the seed.
 
@@ -107,10 +107,10 @@ make dev
 | `make test-backend` | Go tests |
 | `cd frontend && bun run test` | Frontend unit tests |
 | `cd frontend && bun run type-check && bun run lint` | Types and lint |
-| `make migrate-create name=add_something` | New database migration ([rules](docs/migrations.md)) |
+| `make migrate-create name=add_something` | New database migration ([rules](docs/dev/migrations.md)) |
 | `make code-index` | Refresh the code map in `docs/index/`; CI fails when it is out of date |
 
-All targets: [docs/make-targets.md](docs/make-targets.md). Browser tests: [e2e/README.md](e2e/README.md).
+All targets: [docs/dev/make-targets.md](docs/dev/make-targets.md). Browser tests: [e2e/README.md](e2e/README.md).
 
 ## Repository layout
 
@@ -134,9 +134,9 @@ docs/        Design docs, runbooks and the generated code index
 | Find where something lives in the code | [Code index](docs/index/README.md) |
 | Understand a feature | [Docs index](docs/README.md) |
 | Configure it | [ENV_VARS.md](ENV_VARS.md) |
-| Release, deploy or roll back | [Releases](docs/release.md), [Kubernetes](docs/deploy-kubernetes.md), [single server](docs/deploy-single-server.md) |
-| Restore data | [Backups and recovery](docs/backup-dr.md) |
-| Write or publish a course | [Content pipeline](docs/content-pipeline.md) |
+| Release, deploy or roll back | [Releases](docs/ops/release.md), [Kubernetes](docs/ops/deploy-kubernetes.md), [single server](docs/ops/deploy-single-server.md) |
+| Restore data | [Backups and recovery](docs/ops/backup-dr.md) |
+| Write or publish a course | [Content pipeline](docs/content/content-pipeline.md) |
 | Change the code | [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md) |
 
 ## License

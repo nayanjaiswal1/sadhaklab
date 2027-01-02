@@ -10,7 +10,7 @@ import (
 )
 
 func TestToolsDocumented(t *testing.T) {
-	doc, err := os.ReadFile("../../../docs/ai-connector.md")
+	doc, err := os.ReadFile("../../../docs/integrations/ai-connector.md")
 	if err != nil {
 		t.Fatalf("read doc: %v", err)
 	}
@@ -29,7 +29,7 @@ func TestToolsDocumented(t *testing.T) {
 				row = "| `" + s.Name + "` `" + a.Key + "` | `" + tl.Scope + "` | " + perm + " | `" + a.Op + "`: "
 			}
 			if !strings.Contains(string(doc), row) {
-				t.Errorf("docs/ai-connector.md tool table is missing or wrong for %s %s (want a row starting %q)", s.Name, a.Key, row)
+				t.Errorf("docs/integrations/ai-connector.md tool table is missing or wrong for %s %s (want a row starting %q)", s.Name, a.Key, row)
 			}
 		}
 	}

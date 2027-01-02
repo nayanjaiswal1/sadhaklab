@@ -204,13 +204,13 @@ func TestSignInRulesAreHiddenFromOtherOrgs(t *testing.T) {
 
 func TestOrgTablesAreProtectedOrListed(t *testing.T) {
 	f := setup(t)
-	doc, err := os.ReadFile("../../../docs/tenant-row-security.md")
+	doc, err := os.ReadFile("../../../docs/core/tenant-row-security.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, left, ok := strings.Cut(string(doc), "## Tables left out")
 	if !ok {
-		t.Fatal("docs/tenant-row-security.md has no \"Tables left out\" section")
+		t.Fatal("docs/core/tenant-row-security.md has no \"Tables left out\" section")
 	}
 	left, _, _ = strings.Cut(left, "\n## ")
 	rows, err := f.owner.Query(t.Context(), `SELECT c.relname::text, c.relrowsecurity AND (c.relforcerowsecurity OR c.relname IN ('webhook_endpoints', 'webhook_deliveries', 'product_events_daily'))

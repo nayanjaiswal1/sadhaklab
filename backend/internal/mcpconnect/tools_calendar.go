@@ -8,7 +8,6 @@ import (
 	"github.com/mindforge/backend/internal/calendar"
 )
 
-// calendar tools of the AI connector; assembled into tools in tools.go.
 var calendarTools = []mcpTool{
 	{
 		Name:        "list_calendar_events",

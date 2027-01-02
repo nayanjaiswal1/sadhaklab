@@ -27,7 +27,6 @@ API = "https://api.cloudflare.com/client/v4"
 TRAEFIK = "http://traefik.kube-system.svc.cluster.local:80"
 CATCH_ALL = {"service": "http_status:404"}
 
-
 def cf(method, path, body=None):
     req = urllib.request.Request(
         API + path,
@@ -44,12 +43,10 @@ def cf(method, path, body=None):
         raise RuntimeError(f"{method} {path}: {out.get('errors')}")
     return out["result"]
 
-
 def ensure_zone(account, domain):
     zones = cf("GET", f"/zones?name={domain}&account.id={account}")
     zone = zones[0] if zones else cf("POST", "/zones", {"name": domain, "account": {"id": account}, "type": "full"})
     return zone["id"], zone["status"], zone["name_servers"]
-
 
 def ensure_ingress(account, tunnel, hostnames):
     path = f"/accounts/{account}/cfd_tunnel/{tunnel}/configurations"
@@ -61,7 +58,6 @@ def ensure_ingress(account, tunnel, hostnames):
     config["ingress"] = list(have.values()) + [CATCH_ALL]
     cf("PUT", path, {"config": config})
 
-
 def ensure_cname(zone, name, target):
     body = {"type": "CNAME", "name": name, "content": target, "proxied": True, "ttl": 1}
     existing = cf("GET", f"/zones/{zone}/dns_records?name={name}")
@@ -70,12 +66,11 @@ def ensure_cname(zone, name, target):
     else:
         cf("POST", f"/zones/{zone}/dns_records", body)
 
-
 def ensure_www_redirect(zone, domain):
     phase = f"/zones/{zone}/rulesets/phases/http_request_dynamic_redirect/entrypoint"
     try:
         rules = [r for r in cf("GET", phase).get("rules", []) if r.get("description") != "www-to-apex"]
-    except RuntimeError:  # no entrypoint ruleset yet
+    except RuntimeError:
         rules = []
     rules.append({
         "description": "www-to-apex",
@@ -89,13 +84,11 @@ def ensure_www_redirect(zone, domain):
     })
     cf("PUT", phase, {"rules": rules})
 
-
 def ensure_turnstile_host(account, sitekey, domain):
     path = f"/accounts/{account}/challenges/widgets/{sitekey}"
     widget = cf("GET", path)
     domains = sorted(set(widget["domains"]) | {domain})
     cf("PUT", path, {"name": widget["name"], "mode": widget["mode"], "domains": domains})
-
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -126,7 +119,6 @@ Manual steps:
        Authorized redirect URI        https://{a.domain}/api/auth/google/callback
   3. GitHub OAuth app (only if GitHub sign-in is enabled): callback https://{a.domain}/api/auth/github/callback
   4. On the ideapad, from a clean checkout: bash scripts/deploy-by-hand.sh {a.domain}""")
-
 
 if __name__ == "__main__":
     main()

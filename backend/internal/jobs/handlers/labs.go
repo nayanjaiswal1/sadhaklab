@@ -86,7 +86,6 @@ func (h *LabExpireHandler) closeSessions(ctx context.Context, sessions []session
 		loaded[s.id] = full
 	}
 
-	// Only rows this call really moved are killed, snapshotted and billed; rows that lost the race are skipped.
 	rows, err := h.pool.Query(ctx,
 		`UPDATE lab_sessions
 		 SET status = CASE WHEN required_passed_at IS NOT NULL THEN $4 ELSE $2 END,
@@ -281,7 +280,6 @@ func (h *LabExpireHandler) reapStuckProvisioning(ctx context.Context) error {
 	affectedLabs := map[string]string{}
 
 	for _, s := range stuck {
-		// Kill first: if it fails the row stays 'provisioning' and the next tick retries, so the pod cannot leak.
 		if s.containerID != nil && *s.containerID != "" {
 			if rmErr := h.runtime.Kill(ctx, *s.containerID); rmErr != nil {
 				slog.Error("lab.expire_sessions: kill stuck-provisioning sandbox failed, will retry",

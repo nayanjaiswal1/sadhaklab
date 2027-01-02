@@ -3,10 +3,6 @@
 {{- if not (has .Values.piston.sandbox (list "privileged" "sysbox")) }}
 {{- fail "piston.sandbox must be privileged or sysbox" }}
 {{- end }}
-# Runs untrusted student code in Isolate jails, which need to mount, create namespaces and write cgroups.
-# piston.sandbox picks where those rights come from: `privileged` (host root, upstream's documented way) or `sysbox`
-# (root only inside a user namespace, with a cgroup tree of its own). See docs/labs.md "Piston sandbox".
-# Clusters that forbid privileged Pods and have no sysbox: piston.enabled=false and an external config.PISTON_URL.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -56,28 +52,18 @@ spec:
         - name: piston
           image: {{ .Values.piston.image }}
           imagePullPolicy: IfNotPresent
-          # The image entrypoint does `mkdir /sys/fs/cgroup/isolate`; a privileged pod shares the
-          # host cgroup tree, so the dir survives a container restart and the next start dies with
-          # "File exists". The previous run's processes can also outlive the container inside that
-          # cgroup, which makes rmdir fail. cgroup.kill (cgroup v2) ends them without needing the
-          # host PID namespace, then the leftover cgroups are removed children first.
           command: ["bash", "-c", "echo 1 > /sys/fs/cgroup/isolate/cgroup.kill 2>/dev/null; sleep 1; find /sys/fs/cgroup/isolate -depth -type d -exec rmdir {} + 2>/dev/null; exec /piston_api/src/docker-entrypoint.sh"]
           securityContext:
             {{- if $sysbox }}
-            # The API runs as user piston and starts the setuid-root isolate binary, which "no new privileges" would break.
-            # That root is an unprivileged user on the host.
             allowPrivilegeEscalation: true
             seccompProfile:
               type: RuntimeDefault
             {{- else }}
             privileged: true
             {{- end }}
-          # Piston sets no memory limit of its own, and a privileged one runs student code outside the Pod's cgroup, where
-          # the limits below do not count.
           env:
             - { name: PISTON_RUN_MEMORY_LIMIT, value: "512000000" }
             - { name: PISTON_COMPILE_MEMORY_LIMIT, value: "1000000000" }
-            # Java compiles inside the run step and needs over 2 s of CPU: Piston's own 3 s kills it on a busy node.
             - { name: PISTON_RUN_TIMEOUT, value: "8000" }
             - { name: PISTON_RUN_CPU_TIME, value: "8000" }
           ports:
@@ -104,8 +90,6 @@ spec:
           resources:
             requests: { cpu: "250m", memory: "512Mi" }
             limits: { cpu: "2", memory: "2Gi" }
-        # Installs the runtimes in .Values.piston.languages. Piston crashes on a failed package
-        # download (GitHub CDN timeouts), so this retries every minute and waits out the restart.
         - name: runtime-installer
           image: {{ .Values.piston.image }}
           securityContext:

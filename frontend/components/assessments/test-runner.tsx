@@ -440,7 +440,7 @@ export function TestRunner({ payload }: TestRunnerProps) {
                   isCoding
                     ? "flex h-full flex-col px-3 pb-3 pt-4 sm:px-4 lg:px-6"
                     :
-                      // eslint-disable-next-line no-restricted-syntax -- see comment above
+                      // eslint-disable-next-line no-restricted-syntax
                       "page-container py-6"
                 }
               >

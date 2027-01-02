@@ -1,35 +1,21 @@
 # backend/internal/errtext
 
-Keyed by file and declaration. Update the entry when you change the code it describes.
-
 ## errtext.go
 
-### `package`
+### package
 
-The one place an error becomes text for a client. kit's `httputil.DomainErrorWriter`
-sends `err.Error()` when an `ErrSpec` has no `Message`, which put text such as
-"coupons: invalid input: ..." on screen. A package whose specs leave `Message` empty
-must use `errtext.DomainErrorWriter` (or `WriteDomainError`) instead.
+The one place an error becomes client text. kit's `httputil.DomainErrorWriter` sends `err.Error()` when an `ErrSpec`
+has no `Message`; such packages must use `errtext.DomainErrorWriter` or `WriteDomainError`.
 
-### `func Client`
+### `Client`, `WriteDomainError`
 
-Text safe for an MCP client: argument, scope and permission errors stay readable so the
-model can correct itself; database, network and timeout errors collapse to a generic
-message. They are already logged server-side.
+Argument, scope and permission errors stay readable; database, network and timeout errors collapse to a generic
+message (logged server-side).
 
-### `func Message`
+### `Message`
 
-Message is the sentence after the sentinel, so wrapping context in front of it never
-shows. Category sentinels ("invalid ...", "forbidden", "conflict") show only their detail;
-a sentinel that already reads as a reason is shown itself. Write `%w: reason`, not
-`reason: %w`: text before the sentinel is dropped.
+Text before the sentinel is dropped: write `%w: reason`, not `reason: %w`.
 
-### `func WriteDomainError`
+### `internalPrefixes`
 
-When a client sentinel wraps a database, network or timeout cause, the fallback message is
-sent and the cause is logged.
-
-### `var internalPrefixes`
-
-Package names stripped from the text. `mcpconnect` has a test that fails when a package it
-imports is missing here.
+Package names stripped from text; an `mcpconnect` test fails when an imported package is missing here.

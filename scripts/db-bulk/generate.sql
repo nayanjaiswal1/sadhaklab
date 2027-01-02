@@ -1,6 +1,3 @@
--- Adds dummy rows to every table, reading columns and allowed values from the schema itself.
--- Run through scripts/db-bulk-fill.sh, on a throwaway database only: it drops CHECK constraints.
--- Row i of a table has the id 0000000i-..., so foreign keys point at rows that exist.
 CREATE TABLE _lits(tbl oid, col text, lits text[]);
 INSERT INTO _lits SELECT c.conrelid, a.attname, (SELECT array_agg(DISTINCT m[1]) FROM regexp_matches(pg_get_constraintdef(c.oid), '''([a-z0-9_ .:-]+)''::text','g') m)
 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1]

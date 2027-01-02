@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# scripts/staging.sh <up|strict|test|load|down|check> — a throwaway copy of the app in its own namespaces (mindforge-stage*),
-# to try a release or a chart change before the live site gets it. Guide: docs/staging.md.
-#   up [helm args]    deploy IMAGE_TAG (default: this checkout's commit; its images must already be in k3s)
-#   test              smoke test: pages, sign-in, an assessment attempt, isolation; exits 1 when the release is not fit
-#   load              one minute of steady traffic, then probe failures, restarts and CPU throttling
-#   down              delete the copy with its data
-#   strict            the live site's limited database users and encrypted connections; run up again to apply
-#   check             up + strict + up + test + down, the gate scripts/deploy-by-hand.sh runs before it touches the live site
-# It holds only generated demo data and made-up secrets, sends no email (ENV=development) and has no public address.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -16,7 +7,6 @@ HOST=stage.sadhaklab.in
 SECRETS=k8s/secrets.stage.env
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 K6_IMAGE=grafana/k6:1.8.3
-# The demo accounts' password, from the one place that already states it.
 DEMO_PASSWORD="$(sed -nE 's/^ *E2E_LEARNER_PASSWORD: *//p' .github/workflows/e2e.yml | head -1)"
 die() { echo "staging: $*" >&2; exit 1; }
 secret() { grep -m1 "^$1=" "$SECRETS" | cut -d= -f2-; }
@@ -40,7 +30,6 @@ make_secrets() {
       echo "$k=$(openssl rand -hex 32)"
     done
   } > "$SECRETS")
-  # Everything else in the example (outside services) stays empty: staging must not reach a real account.
   comm -23 <(grep -oE '^[A-Z_][A-Z0-9_]*' k8s/secrets.env.example | sort -u) <(grep -oE '^[A-Z_][A-Z0-9_]*' "$SECRETS" | sort -u) | sed 's/$/=/' >> "$SECRETS"
 }
 
@@ -50,11 +39,8 @@ up() {
   (( free >= 2000 )) || die "only ${free} MB of memory is free; a copy needs 2000 MB to leave the live site alone"
   kubectl -n "$NS" get deploy backend >/dev/null 2>&1 || bash scripts/cpu-room.sh 400
   make_secrets
-  # A new copy starts with plain URLs; after `harden-datastores.sh stage tls` it is as strict as the live site.
   local plaintext=true; [[ "$(secret DATABASE_URL)" != *sslmode=verify-full* ]] || plaintext=false
   local minio; minio="$(sed -nE '/^minio:/,/^[^ ]/ s/^  image: *//p' k8s/chart/mindforge/values-ideapad.yaml)"
-  # The live chart and images; only names, size and outside services differ. No Piston: a second privileged pod would
-  # share the host's cgroup tree with the live one.
   IMAGE_TAG="$tag" LOCAL_IMAGES=1 DOMAIN=mindforge-stage.local PUBLIC_HOST="$HOST" bash scripts/deploy-k8s.sh stage \
     --set postgres.inCluster=true --set "minio.image=$minio" --set gateway.httpPort=8000 --set gateway.httpsPort=8443 --set preview.enabled=false \
     --set datastoreTLS.enabled=true --set datastoreTLS.plaintext="$plaintext" --set networkPolicy.defaultDeny.enabled=true \
@@ -87,7 +73,6 @@ smoke() {
 /api/auth/me 401
 /lab-ws/health 200
 PATHS
-  # The data stores must be closed to every other namespace. The cluster API is open to all pods, so seeing it proves the check can tell.
   local probe='for t in kubernetes.default:443 postgres.'"$NS"':5432 redis.'"$NS"':6379 redis.'"$NS"':6380 minio.'"$NS"':9000; do nc -z -w 3 ${t%:*} ${t#*:} 2>/dev/null && echo "open $t"; done; true'
   got="$(kubectl -n default run "stage-probe-$RANDOM" --rm -i --quiet --restart=Never --image=postgres:16-alpine --image-pull-policy=IfNotPresent --command -- sh -c "$probe" 2>/dev/null || echo "probe did not run")"
   [[ "$got" == "open kubernetes.default:443" ]] || bad "from another namespace, want only the cluster API reachable, got: ${got:-nothing}"
@@ -101,15 +86,11 @@ PATHS
   echo "staging smoke test passed"
 }
 
-# The limited database users and verified TLS of the live site (docs/server-hardening.md); needs a running copy, applies with the next up.
 strict() {
   bash scripts/harden-datastores.sh stage users; bash scripts/harden-datastores.sh stage tls
-  # The next up starts these again. Old and new pods side by side do not fit next to the live site's CPU requests, and
-  # Postgres would stay Pending.
   kubectl -n "$NS" scale deploy --all --replicas=0
 }
 
-# cpu.stat counters of one pod: periods, throttled periods
 cpu_stat() { kubectl -n "$NS" exec "deploy/$1" -- cat /sys/fs/cgroup/cpu.stat 2>/dev/null | awk '/^nr_periods/ {p=$2} /^nr_throttled/ {t=$2} END {print p+0, t+0}'; }
 
 load() {

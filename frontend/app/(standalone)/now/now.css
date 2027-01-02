@@ -1,24 +1,12 @@
-/* What Now? — scene tokens + component styles.
-   Everything is prefixed .wn- and scoped so nothing leaks into the shell.
-   Scenes: dawn / day / evening follow the clock; focus is its own overlay. */
-
 .wn-root {
-  /* Serif titles fall back to the app sans (Plus Jakarta) — no custom stacks. */
   --wn-serif: var(--font-sans), system-ui, sans-serif;
   --wn-sans: var(--font-sans), system-ui, sans-serif;
   --wn-mono: var(--font-mono), ui-monospace, monospace;
 }
 
-/* ── Scenes ─────────────────────────────────────────────────────────── */
-/* All scenes pull from the app's own design tokens (globals.css) so the
-   room always matches MindForge's palette and follows
-   light/dark automatically — only the greeting copy varies by time of day,
-   not the palette. */
-
 .wn-scope {
   position: relative;
   border-radius: 20px;
-  /* Standalone route: only the slim site header above, no bottom-nav. */
   min-height: calc(100dvh - var(--header-height));
   padding: clamp(24px, 4vw, 56px) clamp(16px, 3vw, 40px);
   font-family: var(--wn-sans);
@@ -38,8 +26,6 @@
 }
 
 .wn-scope[data-wn-scene="focus"] {
-  /* Focus is a deliberate always-dark spotlight (like the app's terminal
-     panel), not a theme — it dims the room regardless of light/dark. */
   --wn-bg: hsl(var(--terminal-bg));
   --wn-card: hsl(var(--terminal-chrome));
   --wn-ink: hsl(var(--terminal-foreground));
@@ -49,8 +35,6 @@
   --wn-accent-ink: hsl(var(--primary-foreground));
   --wn-shadow: var(--shadow-modal);
 }
-
-/* ── Layout ─────────────────────────────────────────────────────────── */
 
 .wn-column {
   max-width: 520px;
@@ -89,8 +73,6 @@
   flex-shrink: 0;
 }
 
-/* ── Energy dial (shadcn Button radios) + shelf button ────────────────── */
-
 .wn-energy {
   display: inline-flex;
   border: 1px solid var(--wn-hairline);
@@ -98,8 +80,6 @@
   padding: 3px;
   background: color-mix(in oklab, var(--wn-card) 60%, transparent);
 }
-
-/* ── The stage ──────────────────────────────────────────────────────── */
 
 .wn-stage {
   flex: 1;
@@ -215,10 +195,6 @@
 .wn-alt-or { font-style: italic; font-size: var(--text-xs); flex-shrink: 0; }
 .wn-alt-title { flex: 1; }
 .wn-alt-min { font-family: var(--wn-mono); font-size: var(--text-xs); }
-
-/* ── Capture ────────────────────────────────────────────────────────── */
-
-/* ── Focus overlay — the world extinguishes ─────────────────────────── */
 
 .wn-focus {
   position: fixed;
@@ -353,8 +329,6 @@
   margin: 0;
 }
 
-/* ── Shelf ──────────────────────────────────────────────────────────── */
-
 .wn-shelf-backdrop {
   position: fixed;
   inset: 0;
@@ -459,8 +433,6 @@
 
 .wn-shelf-empty { font-size: var(--text-sm); color: var(--wn-dim); font-style: italic; margin: 0; }
 
-/* ── Toast ──────────────────────────────────────────────────────────── */
-
 .wn-toast {
   position: fixed;
   bottom: 28px;
@@ -482,8 +454,6 @@
   from { transform: translate(-50%, 12px); opacity: 0; }
   to   { transform: translate(-50%, 0); opacity: 1; }
 }
-
-/* ── Motion preferences ─────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
   .wn-scope, .wn-focus, .wn-shelf, .wn-toast {

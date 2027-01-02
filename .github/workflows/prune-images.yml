@@ -1,10 +1,5 @@
 name: prune-images
 
-# Every release build pushes a sha-tagged image per package (deploy.yml, which also adds the vX.Y.Z tag), so GHCR grows
-# without bound. scripts/prune-ghcr.sh keeps release and latest tags plus the 3 newest other versions. deploy.yml pushes
-# the packages with GITHUB_TOKEN, so the same token manages them; this repo needs the Admin role in each package's
-# settings. A manual run only lists, unless "apply" is ticked.
-
 on:
   schedule:
     - cron: "0 4 * * 0"

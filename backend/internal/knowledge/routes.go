@@ -202,7 +202,6 @@ func (s *Service) handleAddSection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Subject is set when the explorer creates a new page inside a folder; empty keeps the topic's own.
 	var body struct {
 		Section
 		Subject string

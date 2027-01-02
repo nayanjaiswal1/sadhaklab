@@ -1,6 +1,5 @@
 name: pr-title
 
-# PRs are squash-merged, so the title becomes the commit release-please reads: it must be a Conventional Commit.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

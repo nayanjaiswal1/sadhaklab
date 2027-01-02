@@ -1,14 +1,11 @@
 .PHONY: dev dev-k3s dev-up dev-down dev-reset migrate migrate-create seed seed-courses backend frontend \
         test-backend lint-frontend build-backend build-frontend docker-build logs psql redis-cli \
-        prod-deploy prod-down prod-logs flowmap-drift code-index \
+        prod-deploy prod-down prod-logs code-index \
         prod-update prod-backup prod-backup-full prod-restore prod-migrate
-
-# ─── Dev containers ──────────────────────────────────────────────────────────
 
 dev:
 	@docker compose -f docker-compose.dev.yml up
 
-# Hot-reload backend + UI natively, infra (redis/minio/piston/labproxy) from k3s.
 dev-k3s:
 	@bash scripts/dev-k3s.sh
 
@@ -27,8 +24,6 @@ dev-reset: dev-down
 	@bash scripts/db-seed.sh
 	@MF_BLOCKS_VERIFIED=1 bash scripts/db-seed-courses.sh
 
-# ─── Database ────────────────────────────────────────────────────────────────
-
 migrate:
 	@bash scripts/db-migrate.sh
 
@@ -38,13 +33,8 @@ migrate-create:
 seed:
 	@bash scripts/db-seed.sh
 
-# Courses: `mf verify` every content/bundles/<slug> (needs Docker), then `mf publish --all --bootstrap` inside the dev
-# backend, then the roadmap/plan/icon fixtures. MF_BLOCKS_VERIFIED=1 attests the checked-out commit's platform lab blocks
-# passed CI's `coursegen blocks verify`; unset it to refuse bundles that have recipe/code labs.
 seed-courses:
 	@MF_BLOCKS_VERIFIED=1 bash scripts/db-seed-courses.sh
-
-# ─── Run services ────────────────────────────────────────────────────────────
 
 backend:
 	@cd backend && go run ./cmd/server
@@ -52,15 +42,11 @@ backend:
 frontend:
 	@cd frontend && bun run dev
 
-# ─── Testing & linting ───────────────────────────────────────────────────────
-
 test-backend:
 	@cd backend && go test -p $${MF_CPUS:-2} ./...
 
 lint-frontend:
 	@cd frontend && bun run lint:strict
-
-# ─── Build ───────────────────────────────────────────────────────────────────
 
 build-backend:
 	@mkdir -p backend/bin
@@ -73,8 +59,6 @@ docker-build:
 	@docker build -t mindforge-backend:latest ./backend
 	@docker build -t mindforge-frontend:latest ./frontend
 
-# ─── Utilities ───────────────────────────────────────────────────────────────
-
 logs:
 	@docker compose -f docker-compose.dev.yml logs -f
 
@@ -86,15 +70,9 @@ psql:
 redis-cli:
 	@docker exec -it mindforge_redis_dev redis-cli
 
-# ─── Docs ────────────────────────────────────────────────────────────────────
-
-flowmap-drift:
-	@python3 scripts/check-flowmap-drift.py
 
 code-index:
 	@python3 scripts/gen-code-index.py
-
-# ─── Production ──────────────────────────────────────────────────────────────
 
 prod-deploy:
 	@bash scripts/deploy-prod.sh

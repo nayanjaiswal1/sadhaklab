@@ -109,8 +109,6 @@ var statusDerivationCTE = fmt.Sprintf(`
 	       END AS status
 	FROM ordered`, MasteredIntervalDays)
 
-// spotSQL names what a weak spot is about: its point, else its topic, else the category within its subject,
-// so "wrong concept" stops lumping unrelated topics together.
 func spotSQL(prefix string) string {
 	if prefix != "" {
 		return "COALESCE(NULLIF(" + prefix + "meta->>'sub_topic', ''), NULLIF(" + prefix + "meta->>'topic_tag', ''), " + prefix + "meta->>'category' || ' in ' || NULLIF(" + prefix + "meta->>'subject', ''), " + prefix + "meta->>'category')"

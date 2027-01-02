@@ -33,7 +33,6 @@ export function ImportanceBadge({ importance }: { importance: Importance }) {
   return <Badge className={cn("capitalize", IMPORTANCE_CLASS[importance])} variant="outline">{importance}</Badge>;
 }
 
-/** Answer text under a "Show answer" toggle, so the learner tries first. A leading "Answer" heading is dropped: the toggle already says it. */
 export function HiddenAnswer({ answer, takeaways = [] }: { answer: string; takeaways?: string[] }) {
   const body = answer.replace(/^\s*(#{1,6}\s*|\*\*)answer:?(\*\*)?\s*\n+/i, "");
   return (

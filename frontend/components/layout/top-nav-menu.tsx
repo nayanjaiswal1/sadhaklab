@@ -14,9 +14,7 @@ import { useI18n } from "@/lib/i18n/context";
 
 type Item = NavGroup["items"][number];
 
-/** Short areas share a column until it holds this many links. */
 const COLUMN_ITEMS = 13;
-/** An area split into more groups than this is listed under its own name, so headings don't outnumber links. */
 const MAX_GROUP_HEADINGS = 3;
 
 const groupsOf = (menu: StripMenu): NavGroup[] =>

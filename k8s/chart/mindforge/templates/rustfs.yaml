@@ -15,7 +15,6 @@ spec:
     - { name: s3, port: 9000, targetPort: 9000 }
 ---
 {{- if .Values.minio.enabled }}
-# The MinIO pod under a name that does not follow objectStore.engine, for scripts/move-object-store.sh.
 apiVersion: v1
 kind: Service
 metadata:
@@ -97,7 +96,6 @@ spec:
             requests: { cpu: {{ include "mindforge.cpuRequest" (list . 100) }}, memory: "256Mi" }
             limits: { cpu: "1", memory: "1Gi" }
       volumes:
-        # Holds one object at a time while scripts/move-object-store.sh copies.
         - name: tmp
           emptyDir: {}
   volumeClaimTemplates:

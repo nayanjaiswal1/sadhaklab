@@ -23,11 +23,9 @@ const MONTH_STEPS = [
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-// A bare "YYYY-MM-DD" parses as UTC and shows the previous day west of Greenwich.
 const parseLocal = (value: string) => (value ? new Date(value.length === 10 ? `${value}T00:00` : value) : null);
 
 interface DayGridProps {
-  /** "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm"; "" when unset. */
   value: string;
   min?: string;
   max?: string;
@@ -101,7 +99,6 @@ interface DateInputProps extends Omit<ButtonProps, "type" | "value" | "defaultVa
   type?: "date" | "datetime-local";
   value?: string;
   defaultValue?: string;
-  /** Shaped like an input change event, so it drops into `{...field}` and `e.target.value` handlers. */
   onChange?: (event: { target: { value: string; name?: string } }) => void;
   onBlur?: () => void;
   name?: string;
@@ -111,7 +108,6 @@ interface DateInputProps extends Omit<ButtonProps, "type" | "value" | "defaultVa
   ref?: Ref<HTMLButtonElement>;
 }
 
-/** Replaces `<input type="date|datetime-local">`, keeping the same value format. */
 export function DateInput({
   type = "date",
   value,
@@ -135,7 +131,6 @@ export function DateInput({
   const time = current.slice(11, 16) || DEFAULT_TIME;
   const hidden = useRef<HTMLInputElement>(null);
 
-  // A native form reset does not reach React state, so restore the default ourselves.
   useEffect(() => {
     const form = hidden.current?.form;
     if (!form) return;
@@ -206,7 +201,6 @@ interface FormDateFieldProps<TValues extends FieldValues> {
   max?: string;
 }
 
-/** `FormInputField` for dates. */
 export function FormDateField<TValues extends FieldValues>({ control, name, label, description, ...input }: FormDateFieldProps<TValues>) {
   return (
     <FormField

@@ -9,10 +9,6 @@ import (
 	"github.com/mindforge/backend/internal/knowledge"
 )
 
-// AI clients bulk-importing notes from another tool (e.g. the Smriti vault) once split
-// big files by size into "X from Smriti (2/6)" entries, filed them under "... archive"
-// topics and dated them all today. These guards reject that shape at the MCP boundary;
-// the UI is not checked, a person may name things as they like.
 var (
 	partSuffix   = regexp.MustCompile(`\(\s*\d+\s*(?:[-–]\s*\d+\s*)?/\s*\d+\s*\)`)
 	importSource = regexp.MustCompile(`(?i)\b(?:from|imported from|via)\s+(?:smriti|notion|obsidian|evernote|onenote|google keep|apple notes|the vault)\b`)
@@ -21,8 +17,6 @@ var (
 
 const noteDateLayout = "2006-01-02"
 
-// checkNoteTitle rejects a title that says where a note came from or which chunk it
-// is, instead of what it is about.
 func checkNoteTitle(title string) error {
 	switch {
 	case partSuffix.MatchString(title):
@@ -33,8 +27,6 @@ func checkNoteTitle(title string) error {
 	return nil
 }
 
-// checkTopicNames also rejects "archive" buckets as a subject or topic ("archive" in a
-// title is fine: "tar archive flags").
 func checkTopicNames(names ...string) error {
 	for _, n := range names {
 		if err := checkNoteTitle(n); err != nil {
@@ -47,8 +39,6 @@ func checkTopicNames(names ...string) error {
 	return nil
 }
 
-// checkNoteDate accepts an empty date (the server uses today) or a real past day.
-// A day ahead is allowed for time zones.
 func checkNoteDate(d string, now time.Time) error {
 	if d == "" {
 		return nil

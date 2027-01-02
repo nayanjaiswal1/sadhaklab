@@ -1,39 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/push-lab-images.sh — Build every lab-images/* Dockerfile and push it
-# to a registry, so the Kubernetes runtime pulls lab sandbox images normally
-# instead of needing a manual `docker save | k3s ctr images import` after
-# every build (the fragile step that broke when mindforge/lab-k8s:1.31 was
-# added but never wired into that import loop — see docs/local-k3s-dev.md).
-#
-# Usage:
-#   VERIFIED_IMAGES_FILE=<record> bash scripts/push-lab-images.sh   # push what the labs were verified on
-#   bash scripts/push-lab-images.sh --bootstrap          # fresh host: push only the tags the registry does not serve yet
-#   bash scripts/push-lab-images.sh --unverified         # dev box: build this checkout and OVERWRITE every tag
-#   REGISTRY=ghcr.io/youruser bash scripts/push-lab-images.sh       # another registry: build and push every image
-#
-# REGISTRY   Optional. Any registry the cluster's nodes can pull from
-#            (a private registry, ghcr.io/youruser, docker.io/youruser, ...).
-#            Defaults to "localhost:5000" — a throwaway `registry:2` container
-#            this script starts itself (idempotent) — for local k3s dev with
-#            zero external account/credentials needed.
-#
-# localhost:5000 is what students' labs are pulled from on the production host, so nothing unverified reaches it by
-# default: without a record the script refuses unless --bootstrap (never overwrites a tag) or --unverified is given.
-#
-# After this, set LABS_IMAGE_REGISTRY="$REGISTRY" wherever the backend runs
-# (backend/.env for native hybrid dev, or the k8s overlay's ConfigMap patch
-# for an in-cluster backend) — see ENV_VARS.md "LABS_IMAGE_REGISTRY". The
-# backend classifies against the bare image name (LABS_IMAGE_PROFILES,
-# content frontmatter) regardless of registry; only the Pod's pulled image
-# gains the "<registry>/" prefix (runtime_kubernetes.go, qualifyImage).
-#
-# VERIFIED_IMAGES_FILE  The record scripts/ci-bundle-verify.sh wrote after every bundle passed; it must belong to this
-#            commit's lab-images/ and content/bundles trees. A listed image is never built here: the recorded id is
-#            pushed and the registry must then serve exactly it. An unlisted image (no lab verifies it) keeps its
-#            served tag unless its inputs changed since that tag was pushed (LAB_IMAGE_STATE_DIR); a tag served
-#            before that state existed is adopted as it is.
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,9 +41,6 @@ if [[ "$USING_LOCAL_DEFAULT" == true ]]; then
   if docker ps --format '{{.Names}}' | grep -qx mindforge-local-registry; then
     info "Local registry container already running."
   elif systemctl is-enabled mindforge-local-registry &>/dev/null; then
-    # setup-k3s-local.sh installed the systemd unit — it owns this container
-    # (recreates it on crash/removal/reboot). Start it rather than racing it
-    # with a second, unmanaged `docker run` of the same name.
     info "Starting mindforge-local-registry via systemd..."
     sudo systemctl start mindforge-local-registry
   elif docker ps -a --format '{{.Names}}' | grep -qx mindforge-local-registry; then
@@ -90,12 +52,6 @@ if [[ "$USING_LOCAL_DEFAULT" == true ]]; then
   fi
   success "Local registry ready at ${REGISTRY}."
 
-  # k3s's containerd refuses plain-HTTP registries unless told to trust one —
-  # scripts/setup-k3s-local.sh writes this; just verify it's in place so a
-  # push here doesn't silently produce images the cluster can't pull.
-  # world-readable (root:root 644 under a 755 dir) — plain test, no sudo
-  # needed, and sudo here would block forever on a password prompt when run
-  # non-interactively (no TTY to answer it).
   if command -v k3s &>/dev/null && [[ ! -f /etc/rancher/k3s/registries.yaml ]]; then
     warn "k3s has no /etc/rancher/k3s/registries.yaml — pulls from ${REGISTRY} will fail with an HTTPS error until scripts/setup-k3s-local.sh has been (re-)run."
   fi
@@ -115,7 +71,6 @@ fi
 
 pushed=0
 
-# push_id <id> <target> <served now>: makes <target> (local tag and registry) the image <id>.
 push_id() {
   if docker image inspect "$1" &>/dev/null; then
     docker tag "$1" "$2"
@@ -125,7 +80,6 @@ push_id() {
       pushed=$((pushed + 1))
     fi
   elif [[ "$3" == "$1" ]]; then
-    # Pruned locally but served: later stages read the lab-debug stamp through this local tag, so pull it back.
     docker pull -q "$2" >/dev/null
   else
     error "$2 serves ${3:-nothing}, but the labs were verified on $1, which is not in local docker: run scripts/ci-bundle-verify.sh again."
@@ -173,7 +127,6 @@ for spec in "${LAB_IMAGE_SPECS[@]}"; do
   success "${target} done."
 done
 
-# The labs-prepull DaemonSet (chart value labs.prepullImages) holds the old digests until it pulls again.
 PREPULL_NS="${LABS_K8S_NAMESPACE:-mindforge-labs}"
 if ((pushed > 0)) && command -v kubectl &>/dev/null &&
   kubectl -n "$PREPULL_NS" get daemonset lab-image-prepull &>/dev/null; then

@@ -1,22 +1,10 @@
 #!/usr/bin/env bash
-# scripts/ci-lab-artifacts.sh — render + verify every platform lab recipe, by hand (docs/release.md, "Labs and
-# course content"). Needs Docker only; Go is fetched on demand. Run from the repo root. Only recipes missing from the
-# verify cache (<recipe_hash>-<runtime_id>-<checker_id>) are verified. Outputs:
-#   lab-cache-new/  every live cache entry (graders + overlays: never share it)
-#   lab-reports/    verify.json + runtime-id (safe to share)
-# This script never builds the lab image: recipes are verified only on the image the k3s host serves, identified by
-# LAB_DEBUG_LAYERS (the `layers=` line of scripts/ci-lab-runtime.sh).
-# GHCR (only when LAB_STATE_REGISTRY is set and docker is logged in; best effort, never fails the build): a wiped
-# machine restores the verify cache (mindforge-lab-cache, PRIVATE package: it holds graders) from ghcr.io instead of
-# re-verifying; it is pushed back only after it changed.
-# Env: LAB_DEBUG_LAYERS (required), LAB_STATE_REGISTRY, LAB_CACHE_DIR (default ~/.cache/mindforge-lab-verify), LAB_VERIFY_PARALLEL, GIT_COMMIT, BUILD_NUMBER.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/kit-env.sh"
 
 command -v docker >/dev/null || { echo "Lab artifacts: 'docker' is not installed on $(hostname)" >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "Lab artifacts: the docker daemon is not reachable by $(id -un) on $(hostname)" >&2; exit 1; }
 
-# Go is fetched (sha256-checked) into ~/.cache/mindforge-go when the one on PATH is older than backend/go.mod.
 PATH="$(bash scripts/ensure-go.sh):$PATH"
 export PATH
 
@@ -47,8 +35,6 @@ checker="$(bash scripts/checker-id.sh)"
   --cache "$cache" --prune --runtime-id "$rid" --checker-id "$checker" --report ../lab-reports/verify.json \
   --git-sha "${GIT_COMMIT:-}" --ci-build "${BUILD_NUMBER:-}")
 
-# Every live entry, not just new ones: --prune leaves only this runtime's recipes, and entries written by an earlier
-# (failed) build are cache hits now but may be missing from the cache an import on another machine reads (--merge-cache).
 ls "$cache" | grep -v '[.]tmp-' | while read -r e; do cp -a "$cache/$e" lab-cache-new/; done
 if [ -n "$reg" ] && [ "$(ls "$cache" | sort | sha256sum)" != "$before" ]; then
   ctx="$(mktemp -d)"

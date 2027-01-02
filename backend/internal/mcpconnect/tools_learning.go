@@ -14,7 +14,6 @@ import (
 	"github.com/mindforge/backend/internal/srs"
 )
 
-// learning tools of the AI connector; assembled into tools in tools.go.
 var learningTools = []mcpTool{
 	{
 		Name:        "list_my_courses",

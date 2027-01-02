@@ -1,13 +1,10 @@
-# embedcache
+# backend/internal/embedcache
 
-Shared read-through cache for embeddings in `content_embeddings`, used by course recommendations and the AI
-connector (`mcpconnect/related.go`, which keeps its own candidate query but uses `ContentHash` and `Cosine` here).
+Used by course recommendations and `mcpconnect/related.go` (own candidate query, shares `ContentHash`/`Cosine`).
 
 ## embedcache.go
 
-### `func (Cache) Vectors`
+### `Cache.Vectors`
 
-Reads the stored rows for all items in one query, embeds only those whose hash (model, dims, text) changed, in
-batches of 100, and upserts them. A nil cache or nil embedder returns `ErrUnavailable` so callers can fall back
-without a config check of their own. Cosine and the hash are generic maths; they live here instead of the shared
-kit only because the cache is tied to this app's table.
+Only rows whose (model, dims, text) hash changed are embedded. A nil cache or embedder returns `ErrUnavailable` so
+callers fall back without their own config check.

@@ -3,18 +3,22 @@ name: create-course
 description: "Reference for authoring a MindForge course as a bundle folder (content/bundles/<slug>/): course.yaml, lesson markdown, quiz yaml, lab folders, stable_key rules, and the mf build/verify/publish workflow plus tenant import. Use whenever asked to create, seed, or author a course, a lab, a quiz, or course content."
 ---
 
-# Authoring a MindForge Course
+# Authoring a MindForge course
 
-Release checklist (build, verify, lint, review/approval, publish): [docs/course-recipe.md](../../../docs/course-recipe.md).
+First-party courses are readable folders in the private `lms-content` repo. `mf` turns a folder into an immutable,
+digest-addressed bundle; the platform serves releases of it.
 
-First-party courses are readable folders under `content/bundles/<slug>/`. `mf` turns a folder into an
-immutable, digest-addressed bundle; the platform serves releases of it. Full architecture and release
-lifecycle: `docs/content-pipeline.md`. Folder format (source of truth):
-`backend/internal/contentpipeline/bundle/bundle.go` package doc. Working examples: `content/bundles/git`
-(lessons with labs, quizzes), `content/bundles/fast-kubernetes`, `content/bundles/production-debugging` (recipe labs).
+**Never edit `content/`, `lab-images/` or `scripts/cheats/` in this checkout**: they are git-ignored copies that
+`scripts/content-sync.sh` deletes and replaces. Edit `content/bundles/<slug>/` in an lms-content checkout and open the PR there
+([docs/content/content-repo.md](../../../docs/content/content-repo.md)). Paths below are relative to that checkout's root, or
+to this one after a sync.
 
-The legacy markdown pipeline (`coursegen generate`, `content/courses/`) is deleted; git tag
-`pre-content-cutover` has it. Never reintroduce it.
+- Release checklist (lint, review, approval, tenant upload): [docs/content/course-recipe.md](../../../docs/content/course-recipe.md)
+- Architecture, `mf` commands, publishing: [docs/content/content-pipeline.md](../../../docs/content/content-pipeline.md)
+- Folder format, source of truth: `backend/internal/contentpipeline/bundle/bundle.go`, `canonical/types.go`, `validate.go`
+- Examples: `content/bundles/git` (lessons with labs, quizzes), `fast-kubernetes`, `production-debugging` (recipe labs)
+
+The old markdown pipeline (`coursegen generate`, `content/courses/`) is deleted. Never reintroduce it.
 
 ## Layout
 
@@ -42,9 +46,8 @@ content/bundles/<slug>/
 
 ## Identity rules (never break)
 
-- Every entity (course, section content, lesson, quiz, question, lab, task) has a `stable_key` (formerly
-  `id_key`). All row ids derive from it (UUIDv5, `canonical/ids.go`). Never change a published key and
-  never reuse one for different content, or progress, enrollments and sessions detach.
+- Every entity (course, section content, lesson, quiz, question, lab, task) has a `stable_key`. All row ids derive
+  from it (UUIDv5, `canonical/ids.go`). Never change a published key and never reuse one for different content, or progress, enrollments and sessions detach.
 - Renaming = new `stable_key` plus `aliases: [{from_key: old, to_key: new}]` in `course.yaml` so progress follows.
 - Removing content soft-deletes it; ingest never deletes rows that hold progress.
 - A `<key>` folder name is the key with characters outside `[A-Za-z0-9._-]` replaced by `-`; two keys
@@ -64,13 +67,13 @@ Quiz (`.quiz.yaml`): common fields as above plus `pass_percentage`, `duration_mi
 `beginner|intermediate|advanced|expert`, not easy/medium/hard.
 `fill_blank`: write `___` in `prompt` once per blank and list `blanks[{answers,case_sensitive,tolerance}]` in the
 same order (`tolerance` only with numeric answers). `code_order`: `blocks` (2-40 code lines or chunks in the correct
-order), optional `language`. Both take `explanation`. Practice quizzes only, coding questions: `editorial`
-(markdown), `hints` (ordered list), `hint_penalty_pct` (0-50 per hint).
+order), optional `language`. Both take `explanation`. Coding questions of a practice quiz (`practice: true`,
+at most 100 problems) also take `editorial` (markdown), `hints` (ordered list), `hint_penalty_pct` (0-50 per hint).
 
 Output questions (`output-questions.yaml`, strict): `questions[]` with `stable_key, topic, language
 (javascript|typescript|python|go|java|sql|bash), difficulty, prompt` (one line), `code`, `output` (exact
 stdout), `options` (2-6 distinct, exactly one equal to `output`), `explanation`. Run every snippet and paste
-its real output; see docs/courses.md "Output questions".
+its real output; see docs/learning/courses.md "Output questions".
 
 Lab fields: [references/labs.md](references/labs.md). Special images: [references/lab-images.md](references/lab-images.md).
 
@@ -78,22 +81,18 @@ Lab fields: [references/labs.md](references/labs.md). Special images: [reference
 
 ```bash
 cd backend
-go run ./cmd/mf build  --in ../content/bundles/<slug> --out /tmp/mf-out   # validate + write .bundle.tgz + manifest, prints digest
-go run ./cmd/mf verify --in ../content/bundles/<slug> --out /tmp/<slug>.json   # container labs in sandboxes; needs Docker + lab images
+go run ./cmd/mf build  --in <lms-content>/content/bundles/<slug> --out /tmp/mf-out           # validate, lint, print digest
+go run ./cmd/mf verify --in <lms-content>/content/bundles/<slug> --out /tmp/<slug>.json      # needs Docker + lab images
 ```
 
-1. Edit files in the bundle folder.
-2. `mf build` (fails on any validation error; the generator's checks run).
-3. `mf verify`: solution must pass, untouched starter and empty sandbox must fail, over 3 seeds. Recipe and
-   code labs are skipped (platform CI covers recipes via `coursegen blocks verify`).
-4. Local DB: `make seed-courses` (verifies every bundle, then `mf publish --all --bootstrap` in the dev backend).
-5. `mf publish` of a first-party release needs a passing verify result for its exact digest. CI does this
-   (`Publish content`); `mf drift` guards against hand edits. See `docs/content-pipeline.md`.
-6. Tenants (instructor orgs) upload the `.tgz` from `mf build` to `POST /api/orgs/{id}/content/imports`
-   (`content.import`), then verify, pin or yank releases. Tenant bundles must verify with no skipped labs and no recipe labs.
+1. Edit the bundle folder in lms-content.
+2. `mf build`: fails on any validation or lint error.
+3. `mf verify`: over 3 seeds the solution must pass, the untouched starter and an empty sandbox must fail. Recipe and code labs are
+   skipped; recipes are proven by `coursegen blocks verify`. An unverified lab is unshipped: never commit a lab you have not run
+   on its real image, and never change a lab image and content in the same PR.
+4. Local DB (ask the user first): `LMS_CONTENT_LOCAL=<lms-content> bash scripts/content-sync.sh`, then `make seed-courses`.
+5. Publishing needs the user's go-ahead and a passing verify result for the exact digest: content-pipeline.md, "Publishing".
+6. Tenants upload the `.tgz` from `mf build` to `POST /api/orgs/{id}/content/imports` (`content.import`). Tenant bundles must verify
+   with no skipped labs and may not contain recipe labs.
 
-Also never create modules by SQL. `POST /api/sections/{id}/modules` (UI wizard) rejects `type=lab`; labs
-come only from bundles or the lab library.
-
-Before committing a lab, test it against the real image; an unrun lab is unverified. Never change a lab image and
-content in the same PR.
+Never create modules by SQL. `POST /api/sections/{id}/modules` rejects `type=lab`: labs come only from bundles or the lab library.

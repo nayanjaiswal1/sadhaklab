@@ -48,17 +48,9 @@ spec:
                 name: mindforge-config
             - secretRef:
                 name: {{ .Values.secret.name }}
-          # mindforge-config's PORT=8080 is for the backend — envFrom pulls it
-          # into every container sharing that ConfigMap, and Next.js's server
-          # reads the bare PORT var directly, so without this override the
-          # frontend listens on 8080 while the Service/probes above still
-          # target 3000, and it never becomes Ready. An explicit `env` entry
-          # takes precedence over `envFrom` for the same key.
           env:
             - name: PORT
               value: "3000"
-          # /healthz (frontend/app/healthz) renders nothing and calls no backend,
-          # unlike "/", which is server-rendered from API data.
           readinessProbe:
             httpGet:
               path: /healthz

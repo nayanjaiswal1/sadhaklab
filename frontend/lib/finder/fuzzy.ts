@@ -1,6 +1,5 @@
 const EXACT = 100;
 const WORD_START = 90;
-/** Lowest score of a query found as written; typo and scattered-letter matches score below it. */
 export const LITERAL_MATCH = EXACT - 20;
 const TYPO = 60;
 const TYPO_STEP = 15;

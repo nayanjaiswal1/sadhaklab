@@ -17,12 +17,6 @@ const STOP = new Set(["about", "after", "also", "because", "before", "being", "b
 const terms = (c: OptionCard) =>
   new Set(`${c.front ?? ""} ${c.back}`.toLowerCase().match(/[a-z0-9_+#.]{4,}/g)?.filter((w) => !STOP.has(w)) ?? []);
 
-/**
- * Correct answer plus wrong choices from related cards, or null to fall back to self-rating.
- * A wrong choice must share a key term with the card (same topic, in practice) and be of similar
- * length, so the odd one out does not give the answer away.
- * ponytail: term overlap stands in for "same topic"; pass the card's concept if cards ever carry it.
- */
 export function buildOptions(card: OptionCard, pool: OptionCard[]): string[] | null {
   const correct = card.back.trim();
   const mine = terms(card);

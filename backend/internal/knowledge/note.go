@@ -24,8 +24,6 @@ func Fingerprint(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// genericCategories name the kind of slip, not what it was about, so they make
-// poor notebook titles ("wrong concept: X" should just read "X").
 var genericCategories = map[string]bool{
 	"wrong concept": true, "missed key point": true, "concept gap": true, "interview gap": true,
 	"code bug": true, "bug": true, "concept": true, "mistake": true, "other": true, "gap": true,
@@ -52,14 +50,10 @@ func mistakeLabel(category, subTopic, text string) string {
 	return TruncateRunes(label, MaxLabelRunes)
 }
 
-// Mistake is where a logged mistake came from.
 type Mistake struct {
 	TopicTag, Subject, Category, SubTopic, Text string
 }
 
-// PlaceMistake files a mistake in the notebook. A tagged mistake goes where the
-// earlier ones with that tag live, else under the problem or lesson title; an untagged one joins the same point if the subject
-// already has it, else the subject's own page.
 func (s *Service) PlaceMistake(ctx context.Context, userID string, m Mistake) (concept, subject, label string, err error) {
 	label = mistakeLabel(m.Category, m.SubTopic, m.Text)
 	subject = TruncateRunes(strings.TrimSpace(m.Subject), MaxConceptRunes)
@@ -126,7 +120,6 @@ func (s *Service) RecordCardReview(ctx context.Context, userID, cardID string, q
 		m                     Mistake
 		reviewedMs            int64
 	)
-	// The mistake's own attempt says where its point lives now, even after a move.
 	err := s.pool.QueryRow(ctx, `
 		SELECT COALESCE(la.org_id::text, ''),
 		       COALESCE(la.meta->>'topic_tag', ''), COALESCE(la.meta->>'subject', ''),

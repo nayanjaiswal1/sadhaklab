@@ -32,8 +32,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       {{- if .Values.datastoreTLS.enabled }}
-      # Postgres refuses a key other users can read, and an fsGroup would also change the data directory's mode, which
-      # it refuses too. So the certificate is copied with the right owner instead of being mounted directly.
       initContainers:
         - name: tls
           image: {{ .Values.postgres.image }}
@@ -85,10 +83,6 @@ spec:
             {{- if .Values.datastoreTLS.enabled }}
             - { name: tls, mountPath: /tls, readOnly: true }
             {{- end }}
-          # Probe exec commands are NOT subject to Kubernetes' $(VAR) command/args
-          # substitution (that only applies to Container.command/args) — running
-          # through `sh -c` lets the shell expand $POSTGRES_USER from the
-          # container's own env instead.
           readinessProbe:
             exec:
               command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]

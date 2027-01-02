@@ -6,13 +6,13 @@ Real control plane with kwok-simulated nodes. Objects, scheduling and controller
 DaemonSets, StatefulSets, Jobs, CronJobs, PV binding, PDB-aware drains, NoExecute eviction, HPA
 objects) behave for real. No container process exists: no `exec`/`logs`/`port-forward`, probes never
 run, images are never pulled. `helm` is installed (local charts only). Extra nodes: apply a Node
-manifest annotated `kwok.x-k8s.io/node: fake`. Controller list and gaps: `docs/content-pipeline.md`
+manifest annotated `kwok.x-k8s.io/node: fake`. Controller list and gaps: `docs/content/content-pipeline.md`
 "Known Constraints When Authoring Lab Tasks". Example of every pattern: `content/bundles/fast-kubernetes/`.
 
 ## Nested Docker: `environment: mindforge/lab-docker:27`
 
 The only image that runs a real Docker daemon inside the student's sandbox. Operator- and org-gated,
-off by default; security model in `docs/labs.md` "Nested Docker labs" (`LABS_IMAGE_PROFILES` ->
+off by default; security model in `docs/labs/labs.md` "Nested Docker labs" (`LABS_IMAGE_PROFILES` ->
 "nested-docker" profile, `lab_org_config.allowed_images`, isolated `mindforge-labs-dind` network).
 Everything below was learned by running the image and tasks against the real flags `container.go` emits.
 

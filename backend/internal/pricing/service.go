@@ -77,7 +77,6 @@ func (s *Service) Update(ctx context.Context, id string, t Tier, updatedBy strin
 	return s.repo.Update(ctx, id, t, updatedBy)
 }
 
-// safeCTAHref allows a site path or an http(s) URL; it refuses javascript:, data: and protocol-relative links.
 func safeCTAHref(h string) bool {
 	if strings.HasPrefix(h, "/") {
 		return !strings.HasPrefix(h, "//") && !strings.HasPrefix(h, "/\\")

@@ -39,7 +39,7 @@ export async function selectOrgAction(
       "/api/orgs/switch",
       { org_id: orgId },
       {
-        // eslint-disable-next-line no-restricted-syntax -- see comment above; raw Response required for forwardSetCookies.
+        // eslint-disable-next-line no-restricted-syntax -- raw Response required for forwardSetCookies.
         headers: { Cookie: `access_token=${accessToken}` },
       },
     );

@@ -83,7 +83,6 @@ func TestRestructure_RenameSubjectDeleteTopic(t *testing.T) {
 	}
 }
 
-// "_" is a LIKE wildcard: deleting binary_search must not delete binary-search SRS items.
 func TestRestructure_DeleteTopicKeepsLookalikeSRS(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()

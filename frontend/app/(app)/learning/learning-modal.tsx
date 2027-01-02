@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent } from "@nayanjaiswal1/kit/ui/dialog";
 
-// Route modal for My learning (revision, overview). Closing goes back to the page it opened over.
 export function LearningModal({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   return (

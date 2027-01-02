@@ -1,4 +1,3 @@
-# Added on top of the kps release by scripts/setup-monitoring.sh once alert mail is turned on (ALERTMANAGER=1).
 alertmanager:
   enabled: true
   alertmanagerSpec:

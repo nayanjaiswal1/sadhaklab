@@ -1,14 +1,6 @@
 # frontend/app/platform/lab-economics
 
-Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
-Update the entry when you change the code it describes.
-
 ## page.tsx
 
-### `const rupees = (paise: number) => formatMoney(paise, "INR", "en-IN");`
-
-the backend fields are explicitly paise
-
 ### `started`
-
-With no lab session in the window the API sends 0 seconds. The page shows "No data yet", because 0.0s reads as a perfect result.
+With no sessions the API sends 0 seconds; show "No data yet", since 0.0s reads as a perfect result.

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/db-seed.sh — Load dev fixture data
-# Runs backend/db/fixtures/dev_seed.sql inside the Postgres container.
-# Idempotent — the SQL uses ON CONFLICT DO NOTHING throughout.
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,7 +15,6 @@ info()    { echo -e "${BLUE}[seed]${NC}   $*"; }
 success() { echo -e "${GREEN}[seed]${NC}   $*"; }
 error()   { echo -e "${RED}[seed]${NC}   $*" >&2; exit 1; }
 
-# Load .env from project root if available
 if [[ -f "${PROJECT_ROOT}/.env" ]]; then
   set -a
   # shellcheck disable=SC1091
@@ -31,7 +25,6 @@ fi
 POSTGRES_USER="${POSTGRES_USER:-mindforge}"
 POSTGRES_DB="${POSTGRES_DB:-mindforge_dev}"
 
-# Verify the container is running
 if ! docker inspect "$CONTAINER" &>/dev/null; then
   error "Container '$CONTAINER' is not running. Start it with: make dev-up"
 fi
@@ -41,9 +34,6 @@ if [[ ! -f "$SEED_FILE" ]]; then
 fi
 
 info "Loading seed file: backend/db/fixtures/dev_seed.sql"
-# Pipe over stdin instead of `docker cp` + `-f <in-container path>` — see the
-# same note in db-seed-courses.sh: Git Bash on Windows rewrites the
-# in-container /tmp/... argument into a host path before docker sees it.
 docker exec -i "$CONTAINER" psql \
   -U "$POSTGRES_USER" \
   -d "$POSTGRES_DB" \

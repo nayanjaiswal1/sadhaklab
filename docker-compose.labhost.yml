@@ -1,17 +1,3 @@
-# Lab host stack: runs on a DEDICATED machine, never on the app host that runs
-# Postgres/Redis/MinIO. This host owns /var/run/docker.sock; the app backend
-# reaches it only through labagent (typed API, mTLS, image allowlist).
-#
-# One-time host setup (see docs/labs-audit.md "Remediation"):
-#   - /var/lib/docker on its own XFS volume mounted with pquota (disk quota)
-#   - /etc/docker/daemon.json: {"default-address-pools":[{"base":"172.28.0.0/14","size":24}]}
-#   - sudo LAB_POOL=172.28.0.0/14 scripts/labhost-egress.sh   (egress filtering, persist it)
-#   - docker network create --subnet 172.28.0.0/24 mindforge-labs
-#     docker network create --subnet 172.28.1.0/24 mindforge-labs-dind
-#   - ./agent-certs/{server.pem,server.key,client-ca.pem} (server cert for the
-#     agent, CA that signed the backend's client cert) and ./.env.labhost
-#
-# Start: docker compose -f docker-compose.labhost.yml --env-file .env.labhost up -d
 version: "3.9"
 
 networks:
@@ -42,15 +28,12 @@ services:
       LABS_NETWORK_PER_SESSION: "true"
       LABS_NETWORK_INTERNAL: ${LABS_NETWORK_INTERNAL:-false}
       LABS_PROXY_CONTAINER: mindforge_labproxy
-      # Startup fails if the host cannot enforce disk quotas (needs XFS pquota).
       LABS_STORAGE_QUOTA_ENABLED: ${LABS_STORAGE_QUOTA_ENABLED:-true}
-    # Bind to the private interface only (WireGuard / VPC address of this host).
     ports:
       - "${LABHOST_PRIVATE_IP}:8443:8443"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./agent-certs:/run/agent-certs:ro
-    # Docker socket group id on this host: `stat -c %g /var/run/docker.sock`
     group_add:
       - "${LABHOST_DOCKER_GID}"
     cap_drop: [ALL]
@@ -63,9 +46,6 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # labproxy must live here: it dials lab containers by container hostname on
-  # the lab bridges, which are not routable from the app host. Caddy on the app
-  # host proxies to it via LABPROXY_UPSTREAM (private address, port 8081).
   labproxy:
     build:
       context: ./backend
@@ -98,8 +78,6 @@ services:
         max-size: "10m"
         max-file: "3"
 
-# Read-only deploy key for the private shared kit, passed to image builds as a BuildKit secret
-# (docs/shared-kit.md). Never baked into an image.
 secrets:
   kit_deploy_key:
     file: ${KIT_DEPLOY_KEY_FILE:-${HOME}/.ssh/kit_deploy_key}

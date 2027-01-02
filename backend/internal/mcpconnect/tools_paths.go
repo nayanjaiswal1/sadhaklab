@@ -12,7 +12,6 @@ import (
 	"github.com/mindforge/backend/internal/topics"
 )
 
-// paths tools of the AI connector; assembled into tools in tools.go.
 var pathsTools = []mcpTool{
 	{
 		Name:        "get_today_plan",

@@ -41,7 +41,6 @@ export function buildNavStrip({ main, learn, platform, lead }: StripInput): NavS
   const pool = [...items(main), ...items(learn)];
   const candidates = pick(pool, PINNED_HREFS);
   const pinnedHrefs = new Set(candidates.map((i) => i.href));
-  // An item the Learn menu already lists is not pinned beside it as well.
   const inLearn = new Set(items(learn).map((i) => i.href));
   const pinned = candidates.filter((i) => !inLearn.has(i.href));
 

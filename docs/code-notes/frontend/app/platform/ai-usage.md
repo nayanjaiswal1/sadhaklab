@@ -1,42 +1,18 @@
 # frontend/app/platform/ai-usage
 
-Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
-Update the entry when you change the code it describes.
-
-## actions.ts
-
-### `export async function setAiBudgetAction(orgId: string, monthlyBudgetUsd: number | null)...`
-
-Sets an org's monthly AI budget in USD, or removes it (null) so the org is unlimited.
-
-## budget-form.tsx
-
-### `export function BudgetForm({ orgId, orgName, budgetUsd }: { orgId: string; orgName: str...`
-
-Owner-only: set or clear one org's monthly AI budget (USD).
-
 ## (tabs)/page.tsx
 
-The overview lists dead `llm.task` jobs (owner only, since /api/admin/jobs is
-super-admin) with each job's last error and a Retry button, reusing the Jobs
-table. A failing AI provider therefore shows up here with its reason, not only
-as a "failed" count. Errors of synchronous AI calls (HTTP requests) are counted
-but carry no reason: `llm.UsageEvent` in the shared kit has no error field yet.
+### dead jobs list
+Dead `llm.task` jobs (owner only: `/api/admin/jobs` is super-admin) show why background AI calls fail.
+Known limit: synchronous call failures are counted without a reason (`llm.UsageEvent` has no error field).
 
 ## (tabs)/orgs/page.tsx
 
-Shows a "Failed" column and a "No organization" row for calls recorded without
-an org, so the per-org table adds up to the overview.
-
-## slice-table.tsx
-
-### `export function SliceTable({ label, rows }: { label: string; rows: AiUsageSlice[] }) {`
-
-Spend grouped by one dimension (model or feature), biggest first.
+### table
+The "No organization" row keeps per-org totals equal to the overview.
 
 ## (tabs)/settings/page.tsx
 
-The site's AI keys. The page body is `components/ai-settings/ai-settings-panel.tsx`, shared with `/org/settings/ai`
-and `/settings/ai`; `scope` picks the API. `showSaveResult` (`lib/ai-settings/schemas.ts`) tells "saved, but the
-test call did not work" apart from a refusal, which shows on the field. The task form sends every assignment in one
-request.
+### `scope`
+`ai-settings-panel.tsx` is shared with `/org/settings/ai` and `/settings/ai`. `showSaveResult` separates "saved
+but test call failed" from a refused save.

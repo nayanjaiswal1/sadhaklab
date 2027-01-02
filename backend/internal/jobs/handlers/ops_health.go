@@ -52,7 +52,6 @@ func (h *OpsHealthHandler) Handle(ctx context.Context, _ jobs.Job) error {
 	return firstErr
 }
 
-// healthLinks opens the list each alert is about; other conditions open the jobs page.
 var healthLinks = map[string]string{
 	"queue_stale":     opsalert.AdminJobsLink + "?status=queued",
 	"email_dead_rate": opsalert.AdminJobsLink + "?status=dead&handler=email.send",
@@ -172,7 +171,7 @@ func (h *OpsHealthHandler) checkBackupAge(ctx context.Context) error {
 		}
 		if err := h.raise(ctx, "backup_stale",
 			fmt.Sprintf("No successful backup in %d h", h.cfg.OpsBackupStaleHours),
-			fmt.Sprintf("Last good backup: %s. See docs/backup-dr.md.", since)); err != nil {
+			fmt.Sprintf("Last good backup: %s. See docs/ops/backup-dr.md.", since)); err != nil {
 			return err
 		}
 	}
@@ -189,7 +188,7 @@ func (h *OpsHealthHandler) checkBackupAge(ctx context.Context) error {
 		return nil
 	}
 	return h.raise(ctx, "drill_failed", "Backup restore drill failed",
-		"The latest restore-to-scratch drill failed, so the backups may not be restorable. See docs/backup-dr.md.")
+		"The latest restore-to-scratch drill failed, so the backups may not be restorable. See docs/ops/backup-dr.md.")
 }
 
 func (h *OpsHealthHandler) checkStuckRunning(ctx context.Context) error {

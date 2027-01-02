@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# scripts/promote-release-images.sh — Give the images CI already built for a commit a release tag, without
-# rebuilding: the image that passed the tests is the image that ships.
-#   IMAGE_REGISTRY=ghcr.io/<user> bash scripts/promote-release-images.sh <from-tag> <to-tag>
-# e.g. <from-tag> = commit sha, <to-tag> = v1.4.0. Needs docker already logged in to the registry.
 set -euo pipefail
 
 FROM="${1:-}"; TO="${2:-}"

@@ -12,11 +12,6 @@ import (
 	"testing"
 )
 
-// TestEveryArgumentAToolReadsIsAdvertised checks, for every op, that each
-// argument its Call and BeforeState read is in the schema it advertises. The
-// action dispatcher rejects any key that is not, so a missing one would make
-// the op unusable through its published tool. Reads are followed into the
-// package's helper functions, and string constants are resolved.
 func TestEveryArgumentAToolReadsIsAdvertised(t *testing.T) {
 	pkg := parsePackage(t)
 	checked := 0
@@ -49,8 +44,6 @@ func TestEveryArgumentAToolReadsIsAdvertised(t *testing.T) {
 	}
 }
 
-// TestArgScannerFollowsHelpers guards the scanner itself: a key read only
-// inside a helper, or through a constant, must still be found.
 func TestArgScannerFollowsHelpers(t *testing.T) {
 	pkg := parsePackage(t)
 	for _, name := range []string{"recordKnowledge", "pageArgs"} {
@@ -122,8 +115,6 @@ func parsePackage(t *testing.T) parsedPackage {
 	return pkg
 }
 
-// toolNameAndFuncs returns an mcpTool literal's Name and the expressions given
-// for its Call and BeforeState fields.
 func toolNameAndFuncs(lit *ast.CompositeLit) (string, []ast.Expr) {
 	var name string
 	var fns []ast.Expr
@@ -148,8 +139,6 @@ func toolNameAndFuncs(lit *ast.CompositeLit) (string, []ast.Expr) {
 	return name, fns
 }
 
-// argKeysRead lists the literal argument keys read by the given function
-// expressions: function literals, named functions, or calls that build one.
 func (p parsedPackage) argKeysRead(fns []ast.Expr) []string {
 	s := argScan{pkg: p, seen: map[string]bool{}}
 	for _, fn := range fns {
@@ -176,7 +165,6 @@ func (s *argScan) expr(e ast.Expr) {
 	case *ast.SelectorExpr:
 		s.named(x.Sel.Name)
 	case *ast.CallExpr:
-		// A call that builds the function, like beforeItems(updateItemIDs).
 		s.expr(x.Fun)
 		for _, a := range x.Args {
 			s.expr(a)
@@ -197,7 +185,6 @@ func (s *argScan) named(name string) {
 			s.body(d.Body, param)
 			continue
 		}
-		// A factory that returns a function literal reading the args.
 		ast.Inspect(d.Body, func(n ast.Node) bool {
 			if fl, ok := n.(*ast.FuncLit); ok {
 				s.expr(fl)
@@ -239,7 +226,6 @@ func (s *argScan) body(body *ast.BlockStmt, argsName string) {
 	})
 }
 
-// call follows a helper that receives the args at position pos.
 func (s *argScan) call(fun ast.Expr, pos int) {
 	var name string
 	switch f := fun.(type) {
@@ -247,7 +233,7 @@ func (s *argScan) call(fun ast.Expr, pos int) {
 		name = f.Name
 	case *ast.SelectorExpr:
 		name = f.Sel.Name
-	case *ast.IndexExpr: // generic instantiation, like argBatch[T]
+	case *ast.IndexExpr:
 		if id, ok := f.X.(*ast.Ident); ok {
 			name = id.Name
 		}
@@ -284,7 +270,6 @@ func (s *argScan) key(e ast.Expr) {
 	}
 }
 
-// mapParam returns the name of a function's map[string]any parameter.
 func mapParam(ft *ast.FuncType) string {
 	for _, f := range ft.Params.List {
 		m, ok := f.Type.(*ast.MapType)

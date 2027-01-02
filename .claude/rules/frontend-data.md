@@ -5,14 +5,19 @@ paths:
   - "frontend/components/**/*.tsx"
 ---
 
-## Data & Mutations
+## Data and mutations
 
-Fetch in Server Components, pass props. Loading/error: `<Suspense>` + `error.tsx` + hand-authored `<Skeleton>` in `loading.tsx`; no `isLoading` booleans/spinners. Mutations: server actions only, `<verb><Noun>Action`, errors returned not thrown, consumed by `useActionState`.
+- Fetch in Server Components and pass props. Loading and errors: `<Suspense>`, `error.tsx` and a hand-authored `<Skeleton>` in
+  `loading.tsx`; no `isLoading` booleans or spinners.
+- Mutations: server actions only, named `<verb><Noun>Action`, errors returned (not thrown), consumed by `useActionState`.
 
-`lib/server/api.ts` (never raw `fetch()` with manual auth headers):
-- `apiGet<T>(path)`, `apiPost<T>(path, payload)`: throw to `error.tsx`
-- `apiAction<T>(method, path, payload?, extraHeaders?)`: returns `ActionResult<T>`, never throws. One-off headers (`Idempotency-Key`) go in `extraHeaders`, not new params
-- `apiUpload<T>(path, formData)`: multipart, returns `ActionResult<T>`
-- Client components: `apiFetch<T>()` from `lib/client/api.ts`; never redeclare
-- Hand-built `Cookie` header is ESLint-flagged; exceptions (pre-session bootstrap, `forwardSetCookies`, Edge middleware) need inline `eslint-disable-next-line` + reason (see `lib/server/api.ts`, `middleware.ts`, `app/login/actions.ts`)
-- Never `export type { ActionResult }` in a `"use server"` file (type erases, server reference missing, page crashes). Import from `@/lib/server/api`
+Server calls go through `lib/server/api.ts`, never raw `fetch()` with manual auth headers:
+
+- `apiGet`, `apiGetPage`, `apiPost` throw to `error.tsx`. `apiGetPublic` is for signed-out pages (Data Cache, no cookies).
+- `apiAction(method, path, payload?, extraHeaders?)` returns `ActionResult<T>` and never throws. One-off headers
+  (`Idempotency-Key`) go in `extraHeaders`, not in new parameters. Signed-out variant: `apiActionPublic`. Files: `apiUpload`.
+- Client components: `apiFetch<T>()` from `lib/client/api.ts` (returns `null` on any failure); never redeclare it.
+- Never build a `Cookie` header by hand. Only session bootstrap and refresh do (`proxy.ts`, `app/org-select/actions.ts`,
+  `app/actions/logout-action.ts`, `lib/server/api.ts`). No lint rule checks this.
+- Never `export type { ActionResult }` from a `"use server"` file: the type erases, the server reference goes missing and the
+  page crashes. Import it from `@/lib/server/api`.

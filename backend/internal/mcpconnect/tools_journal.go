@@ -10,7 +10,6 @@ import (
 	"github.com/mindforge/backend/internal/habit"
 )
 
-// journal tools of the AI connector; assembled into tools in tools.go.
 var journalTools = []mcpTool{
 	{
 		Name:        "list_journal_entries",

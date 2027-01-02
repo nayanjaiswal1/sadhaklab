@@ -1,7 +1,3 @@
--- Read-only report: pairs of live paths one user owns whose titles look alike (pg_trgm >= 0.6, the
--- threshold paths.CreatePathUnique blocks at) or that share many item titles, so they can be merged by hand
--- (combine_paths, then delete_path). Changes nothing. Safe to re-run:
---   psql "$DATABASE_URL" -f scripts/similar-paths-report.sql
 WITH owned AS (
   SELECT us.user_id, s.id, s.name, s.slug, s.created_at,
          (SELECT COUNT(*) FROM path_items si WHERE si.path_id = s.id) AS items

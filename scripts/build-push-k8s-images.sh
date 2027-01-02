@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# ══════════════════════════════════════════════════════════════════════════════
-# scripts/build-push-k8s-images.sh — Build, tag, and push the three MindForge
-# images (same Dockerfiles as the VPS deploy) for a Kubernetes deploy, then
-# print the deploy command for the new tag.
-#
-# Usage: REGISTRY=ghcr.io/youruser bash scripts/build-push-k8s-images.sh [tag]
-#   REGISTRY  Required — e.g. ghcr.io/youruser, docker.io/youruser, a private
-#             registry your cluster's nodes can pull from.
-#   tag       Optional — defaults to the current git short SHA.
-# ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,8 +26,6 @@ if [[ "$DOMAIN" == *yourdomain.com* ]]; then
   error "$VALUES still has the placeholder domain — set it (or pass DOMAIN=...) first."
 fi
 
-# NEXT_PUBLIC_* values are inlined into the frontend bundle at build time;
-# derived from the same domain the chart's ConfigMap uses.
 NEXT_PUBLIC_API_URL="https://${DOMAIN}"
 NEXT_PUBLIC_APP_URL="https://${DOMAIN}"
 NEXT_PUBLIC_MEDIA_URL="https://${DOMAIN}"

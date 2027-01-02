@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# CPU cost of one request, per service: sends REQUESTS sequential requests to each endpoint and reads the CPU time every
-# pod's cgroup used meanwhile, plus hardware instructions and cycles when `perf` can count them. Run on the k3s node:
-#   sudo bash scripts/cpu-per-request.sh > docs/qa/cpu-per-request-$(date +%F).md
-# Env: REQUESTS (100) per endpoint, PAUSE (60) seconds between endpoints, COOKIE (Cookie header of a signed-in browser, adds
-# the signed-in page), NAMESPACES. The defaults stay inside the public rate limit (120 a minute, PUBLIC_RATE_LIMIT_MAX).
-# It talks to the Services directly, so Cloudflare and Traefik are not measured. Other traffic during the run counts too:
-# use a quiet moment. A run with failed requests prints them and exits 1.
 set -euo pipefail
 REQUESTS="${REQUESTS:-100}"
 PAUSE="${PAUSE:-60}"
@@ -18,7 +11,6 @@ names=(); groups=()
 for ns in $NAMESPACES; do
   while read -r name uid; do
     [[ -n "$uid" ]] || continue
-    # the cgroupfs driver names the directory pod<uid>, the systemd driver ...pod<uid with underscores>.slice
     dir="$(find "$CGROUP_ROOT" -type d \( -name "pod$uid" -o -name "*pod${uid//-/_}.slice" \) -print -quit)"
     [[ -n "$dir" ]] || { echo "no cgroup for $ns/$name" >&2; continue; }
     names+=("$ns/$name"); groups+=("$dir")

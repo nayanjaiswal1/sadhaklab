@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# scripts/deploy-by-hand.sh [public-host] — build the checked-out commit on the ideapad and deploy it there
-# (docs/release.md, "Deploy by hand"). Run on the ideapad, from a clean checkout of the commit to ship:
-#   git fetch origin && git checkout origin/master && bash scripts/deploy-by-hand.sh
-# Needs k8s/secrets.ideapad.env and the synced course content in the checkout (both git-ignored). A failed helm upgrade rolls itself back; a failed smoke
-# test does not, so the script says how to. It verifies and publishes no labs or course content.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 HOST="${1:-sadhaklab.in}"
@@ -21,7 +16,6 @@ bash scripts/disk-guard.sh
 bash scripts/backup-db.sh
 bash scripts/ensure-infra-images.sh
 bash scripts/build-k3s-local-images.sh all
-# The same images on a throwaway copy first (docs/staging.md). SKIP_STAGING=1 is for an urgent fix or a full machine.
 if [[ "${SKIP_STAGING:-}" != 1 ]]; then
   bash scripts/staging.sh check || { echo "the release failed on staging; the live site was not touched" >&2; exit 1; }
 fi

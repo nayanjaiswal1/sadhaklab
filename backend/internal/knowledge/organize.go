@@ -16,7 +16,6 @@ const (
 	maxNotebookPoints = 2000
 )
 
-// Notebook is every point of a learner, compact: subject -> concept -> [ref, label, status].
 type Notebook struct {
 	Subjects        map[string]map[string][][3]any `json:"subjects"`
 	Points          int                            `json:"points"`
@@ -26,7 +25,6 @@ type Notebook struct {
 	SimilarSubjects [][]string                     `json:"similar_subjects,omitempty"`
 }
 
-// Notebook returns the whole notebook, or one subject of it.
 func (s *Service) Notebook(ctx context.Context, userID, subject string) (Notebook, error) {
 	out := Notebook{Subjects: map[string]map[string][][3]any{}}
 	rows, err := s.pool.Query(ctx,
@@ -81,7 +79,6 @@ func (s *Service) Notebook(ctx context.Context, userID, subject string) (Noteboo
 	return out, nil
 }
 
-// Move changes where one point lives or what it is called; empty fields stay.
 type Move struct {
 	Ref     int    `json:"r"`
 	Subject string `json:"subject,omitempty"`
@@ -96,8 +93,6 @@ type Organized struct {
 
 type placed struct{ concept, point, subject, label string }
 
-// Organize applies every move in one transaction. History, review schedule and
-// saved questions follow the point; a point that lands on its twin is merged.
 func (s *Service) Organize(ctx context.Context, userID string, moves []Move) (Organized, error) {
 	var out Organized
 	if userID == "" || len(moves) == 0 || len(moves) > MaxMoves {
@@ -125,7 +120,6 @@ func (s *Service) Organize(ctx context.Context, userID string, moves []Move) (Or
 	return out, nil
 }
 
-// organizeIn applies validated moves inside the caller's transaction.
 func (s *Service) organizeIn(ctx context.Context, tx pgx.Tx, userID string, moves []Move) (Organized, error) {
 	var out Organized
 	from := make([]placed, len(moves))
@@ -190,7 +184,6 @@ func (s *Service) organizeIn(ctx context.Context, tx pgx.Tx, userID string, move
 				return out, fmt.Errorf("relabel: %w", err)
 			}
 		}
-		// A concept has one subject, so the change covers all of it.
 		if subject != "" {
 			for _, q := range []string{
 				`UPDATE user_concept_state SET cluster_key = $3, version = version + 1, updated_at = now()
@@ -229,7 +222,6 @@ func (s *Service) movePoint(ctx context.Context, tx pgx.Tx, userID string, p pla
 	if into != "" {
 		return into, true, s.mergeInto(ctx, tx, userID, p, concept, into)
 	}
-	// learning_questions follows user_concept_state by ON UPDATE CASCADE.
 	for _, q := range []struct {
 		sql  string
 		args []any
@@ -258,7 +250,6 @@ func (s *Service) mergeInto(ctx context.Context, tx pgx.Tx, userID string, p pla
 	return s.recompute(ctx, tx, userID, concept, into)
 }
 
-// followConcept moves notes and course links once a concept has no points left.
 func (r *Repo) followConcept(ctx context.Context, tx pgx.Tx, userID, old, into string) error {
 	const empty = ` AND NOT EXISTS (SELECT 1 FROM user_concept_state WHERE user_id = $1 AND concept_key = $2)`
 	for _, q := range []string{

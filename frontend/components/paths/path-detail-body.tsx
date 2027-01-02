@@ -118,7 +118,6 @@ function Content({ path, items, tracked, isOwner, saved, medianProgress, header,
   const notes = useNotesPanel();
   const canEdit = tracked && isOwner;
   const editing = canEdit && edit === "1";
-  // Phones: the wide table does not fit, so the list replaces it.
   const phone = useMediaQuery("(max-width: 639px)");
   const views: readonly PathViewMode[] = [...(generated ? GENERATED_VIEWS : LIST_VIEWS), ...(tracked ? (["notes"] as const) : [])].filter(
     (v) => (phone ? v !== "table" : v !== "list" || listOn || editing),

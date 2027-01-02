@@ -23,7 +23,7 @@ function dismissedFor(): string {
   try {
     return window.localStorage.getItem(DISMISS_KEY) ?? "";
   } catch {
-    return ""; // storage blocked (private mode)
+    return "";
   }
 }
 
@@ -40,7 +40,6 @@ export function TimezoneMismatchNotice({ savedTimezone }: { savedTimezone: strin
     try {
       window.localStorage.setItem(DISMISS_KEY, device);
     } catch {
-      // storage blocked: the notice only hides for this page view
     }
     setHidden(true);
   };

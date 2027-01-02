@@ -1,16 +1,3 @@
-# Brings MindForge dev up with frontend + backend running natively on Windows (hot reload) and
-# everything else on the ideapad dev box: a dev database, a throwaway Redis, the cluster's MinIO and
-# Piston, labproxy, and the k3s API that the backend uses to start lab Pods. Nothing here touches the
-# live release: the backend gets a namespace-scoped kubeconfig (mindforge-labs only) and its own database.
-#
-# One-time setup:
-#   - `ssh ideapad` works non-interactively (key auth).
-#   - C:\Users\jaisw\OneDrive\Documents\secrets\MF_IDEAPAD_KUBECONFIG holds the kubeconfig for the
-#     mindforge-backend service account (30-day token; recreate with `kubectl create token`).
-#
-# Usage: powershell -ExecutionPolicy Bypass -File scripts\start-dev-ideapad.ps1
-# (scripts\start-dev-native.ps1 is the WSL-cluster variant of the same idea.)
-
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $boxHost = "ideapad"
@@ -53,7 +40,6 @@ Invoke-Box "cd ~/$boxState && mv -f labproxy.new labproxy && chmod 700 labproxy"
 Remove-Item $labproxyBin -Force
 
 Write-Host "-- Starting dev services on the box (database, Redis, forwards, labproxy) --" -ForegroundColor Cyan
-# cmd's redirect feeds the script to ssh byte for byte; piping through PowerShell 5.1 would add a BOM.
 cmd /c "ssh -o BatchMode=yes $boxHost ""APP_ORIGIN=$appOrigin bash -s"" < ""$repoRoot\scripts\ideapad-dev-services.sh"""
 if ($LASTEXITCODE -ne 0) { throw "box services failed to start" }
 
@@ -75,9 +61,6 @@ foreach ($p in 16443, 15432, 16379, 19000, 12000, 18081) {
     if (-not $ok) { Write-Warning "Port $p is not reachable yet - check ~/$boxState/*.log on the box" }
 }
 
-# backend/.env supplies everything the box does not (JWT, AI keys, ...); the box's values win for
-# infrastructure. godotenv never overrides variables already in the environment, so setting them here
-# means a stale backend/.env line can't point this run at the shared production database.
 Get-Content "$repoRoot\backend\.env" | ForEach-Object {
     if ($_ -match '^([A-Z_][A-Z0-9_]*)=(.*)$') { Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2] }
 }
@@ -85,13 +68,11 @@ foreach ($k in $boxEnv.Keys) { Set-Item -Path "Env:$k" -Value $boxEnv[$k] }
 $env:LABS_RUNTIME = "kubernetes"
 $env:LABS_K8S_NAMESPACE = "mindforge-labs"
 if (-not $env:PRESENCE_ID_SECRET) {
-    # Signs guest ids on public pages; random per run is fine for dev (guests just get new ids).
     $bytes = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $env:PRESENCE_ID_SECRET = -join ($bytes | ForEach-Object { $_.ToString("x2") })
 }
 if (-not $env:DIGEST_UNSUBSCRIBE_SECRET) {
-    # Signs the recap unsubscribe links; random per run is fine for dev (old dev links just stop working).
     $bytes = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $env:DIGEST_UNSUBSCRIBE_SECRET = -join ($bytes | ForEach-Object { $_.ToString("x2") })
@@ -106,8 +87,6 @@ Write-Host "-- Starting backend (air hot-reload) in a new window --" -Foreground
 $airPath = Join-Path (go env GOPATH) "bin\air.exe"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$repoRoot\backend'; & '$airPath' 2>&1 | Tee-Object -FilePath tmp\backend.log" -WindowStyle Normal   # tmp/ is air's gitignored build dir
 
-# Process env outranks frontend/.env*.local, so these win over a stale .env.development.local.
-# Next reads PORT too, so the backend's value must not leak into the frontend window.
 $env:PORT = "3000"
 $env:BACKEND_URL = "http://localhost:$backendPort"
 $env:NEXT_PUBLIC_API_URL = "http://localhost:$backendPort"

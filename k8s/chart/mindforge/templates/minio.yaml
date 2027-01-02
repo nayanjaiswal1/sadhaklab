@@ -1,4 +1,3 @@
-# The app, the HTTPRoute and MINIO_ENDPOINT always use this Service; objectStore.engine decides which store answers.
 apiVersion: v1
 kind: Service
 metadata:

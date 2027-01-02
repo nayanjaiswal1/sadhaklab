@@ -21,9 +21,6 @@ const (
 	maxSessionMinutes  = 120
 )
 
-// Behavior is how the learner studies, measured from concept_attempts (no AI, no new
-// writes): when, how often, how long, how accurately and where they slip. Every number
-// is over the last 28 days so it keeps following them.
 type Behavior struct {
 	ActiveDays  int    `json:"active_days"`
 	PeakHour    *int   `json:"peak_hour,omitempty"`
@@ -34,12 +31,9 @@ type Behavior struct {
 	TopErrShare int    `json:"top_err_pct,omitempty"`
 }
 
-// Learner is the compact profile handed to the AI at session start.
 type Learner struct {
 	Behavior Behavior `json:"behavior"`
 	Notes    []string `json:"notes"`
-	// Insights are rule-derived from Behavior on every read, so the profile stays
-	// useful even when the AI never writes a note.
 	Insights []string `json:"insights"`
 }
 
@@ -178,8 +172,6 @@ func (s *Service) LearnerNotes(ctx context.Context, userID string) ([]string, er
 	return out, nil
 }
 
-// SetLearnerNotes replaces the whole list: the AI sends the full, current picture so
-// stale notes drop out instead of piling up.
 func (s *Service) SetLearnerNotes(ctx context.Context, userID string, notes []string) ([]string, error) {
 	clean := make([]string, 0, len(notes))
 	for _, n := range notes {

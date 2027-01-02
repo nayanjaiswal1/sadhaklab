@@ -16,7 +16,6 @@ import (
 
 const undoWindow = 15 * time.Minute
 
-// undoDepth is how many restructures a user can step back through.
 const undoDepth = 5
 
 const (
@@ -128,7 +127,7 @@ func (s *Service) restructureIn(ctx context.Context, tx pgx.Tx, userID string, r
 	if len(concepts) == 0 {
 		return out, fmt.Errorf("%w: nothing under that name", ErrNotFound)
 	}
-	sort.Strings(concepts) // same order as UndoRestructure, so two operations cannot deadlock
+	sort.Strings(concepts)
 	for _, c := range concepts {
 		if err := lockConcept(ctx, tx, userID, c); err != nil {
 			return out, err
@@ -273,7 +272,6 @@ func (s *Service) saveUndo(ctx context.Context, tx pgx.Tx, userID, label string,
 		userID, concepts, label); err != nil {
 		return fmt.Errorf("save undo: %w", err)
 	}
-	// Keep a short stack: the newest undoDepth snapshots per user.
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM notebook_undo WHERE user_id = $1 AND id NOT IN
 		   (SELECT id FROM notebook_undo WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2)`,

@@ -65,8 +65,6 @@ const components: Components = {
       {children}
     </code>
   ),
-  // Notes can come from the AI connector, so a remote image URL could carry data out or track the
-  // reader. Show a link the user must click instead of loading the image on render.
   img: ({ src, alt }) =>
     typeof src === "string" && src.startsWith("https://") ? (
       <a

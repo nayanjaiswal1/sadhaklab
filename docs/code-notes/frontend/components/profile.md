@@ -1,90 +1,16 @@
 # frontend/components/profile
-
-Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
-Update the entry when you change the code it describes.
-
 ## Two "solved" counts
-
-The profile overview's "Test questions solved" (and this chart) is `solved_total`: distinct coding
-questions answered correctly in assessments (`GetDifficultyBreakdown`). The Activity tab's
-"Path Items Done" is `stats.problems_solved`: done topics on paths the user tracks (`GetStats`).
-They measure different things, so they carry different labels (issue #794: "0 solved" vs 3).
-
-## difficulty-solved-chart.tsx
-
-### `const segments = difficulty`
-
-Each arc starts where the ones before it end.
-
-## form-save-footer.tsx
-
-### `export function FormSaveFooter({ label, hint }: Props) {`
-
-Save bar for a form that is the last child of a <SettingsSection>. Bleeds to
-the card edges and sticks to the viewport bottom on lg+ so long forms keep
-their save button in reach (mobile has the bottom-nav there instead).
-
-## profile-completion.tsx
-
-### `return (`
-
-Native <details>: the checklist stays one tap away without pushing the
-forms below the fold on mobile.
-
-## profile-header.tsx
-
-### `const RING_RADIUS = 54`
-
-Ring sits 8px outside the 96px avatar: 112px box, 4px stroke.
-
-## profile-visibility-form.tsx
-
-### `export function ProfileVisibilityForm({ profile }: { profile: Profile }) {`
-
-Public-profile visibility toggles. Lives on Settings → Privacy alongside
-data export and account deletion.
-
-## public-profile-card.tsx
-
-### `function CopyButton({ url }: { url: string }) {`
-
-Inline client sub-component — only interactive piece in this file
-
-### `{certificates && certificates.length > 0 && (`
-
-Certificates — each one independently verifiable at its own cert_uuid link
-
-## settings-section.tsx
-
-### `action?: React.ReactNode`
-
-Right-aligned header slot (count, status chip, secondary button).
-
-### `export function SettingsSection({ id, title, description, action, className, children }...`
-
-One section card for every settings surface: heading + description on the
-left, optional action on the right, content below. A trailing
-<FormSaveFooter> bleeds to the card edges.
-
+Overview "Test questions solved" is `solved_total` (distinct coding questions right in assessments,
+`GetDifficultyBreakdown`); Activity "Path Items Done" is `problems_solved` (done topics on tracked paths). They measure
+different things, so keep different labels (issue #794).
 ## scroll-to-hash.tsx
-
-Settings pages stream in after `loading.tsx`, so on a full page load the browser looks for `#section` before the
-section exists and stays at the top. Each `SettingsSection` scrolls to itself once mounted, unless the reader already scrolled.
-
+Settings pages stream after `loading.tsx`, so the browser finds no `#section` on full load; each `SettingsSection` scrolls
+to itself once mounted unless the reader already scrolled.
 ## submission-activity-calendar.tsx
-
-### `const labels = monthLabels(weeks)`
-
-Month labels come from lib/profile/activity-calendar.ts. A week takes its
-month from its last day (the leading week is padded back to Sunday and can
-span two months). A label needs three week columns of room: when the next
-month starts sooner, the earlier (partial) month's label is dropped, so the
-labels never overlap on a phone.
-
+Month labels (lib/profile/activity-calendar.ts): a week takes its month from its last day, and a label needs 3 week
+columns or it is dropped, so labels never overlap on a phone.
 ## save-action-form.tsx
-
-### `onReset={(e) => e.preventDefault()}`
-
-React resets an uncontrolled form after its action ends, even when the action returned an error, which wiped what the person
-typed. Forms that close, navigate or keep the saved values cancel the reset always; forms that stay open for another entry
-cancel it only when there is an error. Same pattern in every `useActionState` form with uncontrolled fields.
+### `onReset`
+React resets an uncontrolled form after its action even on error, wiping input. Forms that close or keep saved values
+always prevent reset; forms that stay open for another entry prevent it only on error. Same in every `useActionState`
+form with uncontrolled fields.

@@ -15,17 +15,14 @@ import type { AuthUser } from "@/lib/server/auth";
 
 type Item = { label: string; href: string; icon: typeof Files; modal?: boolean; view?: string };
 
-/** VS Code-style activity bar: one icon per learning view, left of the topic explorer. */
 export function ActivityBar({ canRevise, user }: { canRevise: boolean; user: AuthUser | null }) {
   const path = usePathname();
   const current = useSearchParams().get("view") ?? "";
   const timelineOn = useIsEntitled(FEATURES.NOTEBOOK_TIMELINE);
   const boardsOn = useIsOrgFeatureEnabled(FEATURES.SYSTEM_DESIGN);
-  // The bar is vertical from lg up: tips go to the right there, below on small screens.
   const wide = useMediaQuery("(min-width: 1024px)");
   const items: Item[] = [
     { label: "Notebook", href: ROUTES.LEARNING_SUBJECTS, icon: Files, view: "" },
-    // Notebook history, git-log style: what you studied day by day.
     { label: "By day", href: `${ROUTES.LEARNING_SUBJECTS}?view=days`, icon: GitCommitVertical, view: "days" },
     ...(timelineOn ? [{ label: "Timeline", href: `${ROUTES.LEARNING_SUBJECTS}?view=timeline`, icon: GitBranch, view: "timeline" }] : []),
     { label: "Overview", href: ROUTES.LEARNING_OVERVIEW, icon: LayoutDashboard, modal: true },

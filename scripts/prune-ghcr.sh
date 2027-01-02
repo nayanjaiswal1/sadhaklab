@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# scripts/prune-ghcr.sh — delete old app images from ghcr: keeps every version tagged vX.Y.Z or latest, and the KEEP
-# newest of the others. Needs gh with a token that is admin on the packages. Lists only, unless --apply is given.
-#   PACKAGE_OWNER=<user> bash scripts/prune-ghcr.sh [--apply] <package>...
-# ponytail: untagged versions are left alone, they can be parts of a kept multi-part image; resolve the image indexes
-# first if they ever take real space.
 set -euo pipefail
 
 apply=""

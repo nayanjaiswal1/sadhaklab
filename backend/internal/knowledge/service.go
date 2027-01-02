@@ -174,7 +174,6 @@ func (s *Service) RecordTx(ctx context.Context, tx pgx.Tx, in RecordInput) (Reco
 func (s *Service) recordTx(ctx context.Context, tx pgx.Tx, in RecordInput) (RecordResult, error) {
 	recorded := s.now()
 	label := strings.TrimSpace(in.Point)
-	// A concept keeps the subject it already has; a new one takes the caller's.
 	cluster, err := s.placeConcept(ctx, tx, in.UserID, in.Concept, in.Cluster)
 	if err != nil {
 		return RecordResult{}, err
@@ -319,11 +318,8 @@ func (s *Service) mergeTx(ctx context.Context, tx pgx.Tx, userID, concept, from,
 
 func ValidErrType(t string) bool { return slices.Contains(validErr, t) }
 
-// slugPath matches a file-path or slug name such as "frontend/react-hooks-rules".
-// A topic name shows to the student as is (notebook, Learn with AI path), so it must read like a title.
 var slugPath = regexp.MustCompile(`^[a-z0-9]+(?:[-_][a-z0-9]+)*(?:/[a-z0-9]+(?:[-_][a-z0-9]+)*)+$`)
 
-// checkTopicName rejects a slug path with a message an AI can act on.
 func checkTopicName(name string) error {
 	if slugPath.MatchString(strings.TrimSpace(name)) {
 		return fmt.Errorf("%w: %q is a path, not a topic name: send a readable name such as \"React hooks rules\" and put the area in subject", ErrInvalid, name)

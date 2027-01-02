@@ -1,9 +1,6 @@
 @echo off
 cd /d "%~dp0.."
 
-rem Postgres (Neon) and Redis (Upstash) are the same remote services every
-rem dev entry point uses now - see root .env - so nothing to point at here.
-
 echo Starting backend (remote Postgres + Redis - no local db/cache/piston/minio) + Caddy...
 docker compose -f docker-compose.dev.yml up -d --no-deps backend
 docker compose -f docker-compose.dev.yml up -d --no-deps caddy

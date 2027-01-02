@@ -1,4 +1,3 @@
-# Copied from nayanjaiswal1/kit@c783446 (.github/actions/access): a public repo cannot use an action from a private one.
 name: kit access
 description: >-
   Gives the rest of this job read access to the private kit repo (Go module and npm git dependency)
@@ -28,7 +27,6 @@ runs:
         dir="$RUNNER_TEMP/kit-access"
         mkdir -p "$dir" && chmod 700 "$dir"
         printf '%s\n' "$KEY" > "$dir/key" && chmod 600 "$dir/key"
-        # GitHub's published host key, so the first connection cannot be intercepted.
         echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$dir/known_hosts"
         {
           echo "GOPRIVATE=github.com/nayanjaiswal1/*"

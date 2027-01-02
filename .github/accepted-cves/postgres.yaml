@@ -1,5 +1,5 @@
 # No fixed postgres:16-alpine is published. All but one are in gosu, which only drops root when the container starts and opens no connection.
-# Rules: docs/release.md, "Nightly image scan".
+# Rules: docs/ops/release.md, "Nightly image scan".
 vulnerabilities:
   - id: CVE-2025-61726
     expired_at: 2027-03-31

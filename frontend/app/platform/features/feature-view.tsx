@@ -18,7 +18,6 @@ import { OrgSearch } from "./org-search";
 import { PreviewControl } from "./preview-control";
 
 interface Props {
-  /** Organization whose switches are shown; the first one when omitted. */
   orgId?: string;
   search?: string;
 }
@@ -33,7 +32,6 @@ export async function FeatureView({ orgId, search }: Props) {
     getPublicPricingTiers("org"),
     orgId ? apiGet<Page<AdminOrgSummary>>(`/api/admin/orgs?search=${encodeURIComponent(orgId)}`) : null,
   ]);
-  // A search only filters the organization picker, so the default org must not depend on it.
   const org = byId
     ? byId.items.find((o) => o.id === orgId)
     : searchTerm

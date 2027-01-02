@@ -9,7 +9,6 @@ interface PageProps {
   params: Promise<{ labId: string }>
 }
 
-// Many stored titles start "Lab: ", which repeats the "Labs" breadcrumb above them.
 const labName = (title: string) => title.replace(/^Lab:\s*/i, "")
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

@@ -73,8 +73,6 @@ func Enqueue(ctx context.Context, pool *pgxpool.Pool, registry *Registry, params
 		return Job{}, fmt.Errorf("jobs.Enqueue: marshal payload: %w", err)
 	}
 
-	// No RunAt means "now" on the database clock: stamping it with this server's clock makes a job
-	// unclaimable for as long as the app clock runs ahead of the database's.
 	var runAt *time.Time
 	status := StatusQueued
 	if params.RunAt != nil {

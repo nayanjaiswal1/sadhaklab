@@ -153,7 +153,6 @@ func (s *Service) MergeQuestions(ctx context.Context, userID string, merges []Qu
 		}
 		ids = append(append(ids, m.Keep), m.Drop...)
 	}
-	// An id may appear once: a row that is both dropped and kept, or dropped twice, makes a chained merge fold a deleted row.
 	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
 		if _, dup := seen[id]; dup {

@@ -188,7 +188,6 @@ describe("sidebar per role", () => {
     expect(labels(sidebar("member"))).toEqual(["Dashboard", "Calendar", "Learn", "Paths"]);
     const l = hub("member", LEARN_HUB_GROUPS);
     expect(l).toEqual(expect.arrayContaining(["Paths", "My learning", "Workspaces"]));
-    // Revision, Notebook, Highlights and the journal are tabs and views of My learning, not menu items.
     expect(l).not.toEqual(expect.arrayContaining(["Revision"]));
     expect(l).not.toContain("Saved highlights");
     expect(l).not.toContain("Journal");

@@ -543,8 +543,6 @@ func (r *Repo) CreatePackPurchase(ctx context.Context, p PackPurchase) (PackPurc
 	return p, nil
 }
 
-// CreateFreePackPurchase creates a pending purchase for a zero-price pack, once per user and pack.
-// The per-user credit lock serialises concurrent claims.
 func (r *Repo) CreateFreePackPurchase(ctx context.Context, p PackPurchase) (PackPurchase, error) {
 	err := r.tx(ctx, func(tx pgx.Tx) error {
 		if err := r.lockUserCredits(ctx, tx, p.OrgID, p.UserID); err != nil {

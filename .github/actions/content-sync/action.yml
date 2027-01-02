@@ -1,7 +1,7 @@
 name: content sync
 description: >-
   Checks the private lms-content repo (course bundles, lab blocks, lab images, graders) out over content/, lab-images/,
-  backend/db/fixtures/lab-blocks.generated.sql and scripts/cheats/ (docs/content-repo.md). Run it after checkout. Uses its
+  backend/db/fixtures/lab-blocks.generated.sql and scripts/cheats/ (docs/content/content-repo.md). Run it after checkout. Uses its
   own read-only deploy key, separate from the kit one; the key lives in $RUNNER_TEMP and is gone with the job.
 inputs:
   deploy-key:

@@ -4,12 +4,18 @@ paths:
   - "frontend/**/*.tsx"
 ---
 
-## Feature Gating
+## Feature gating
 
-Gated feature uses `<AccessGate>` from day 1. Two server-resolved axes: org toggle and user entitlement, via `<FeatureFlagProvider>`, `useIsEntitled()`, `useIsOrgFeatureEnabled()`, `useLockedInfo()`. Modes: `lock` (org ON, not entitled; default; blur + lock + CTA from `lockedInfo`), `badge` (nav item user lacks), `hide` (must stay unknown; rare). Org OFF renders nothing. CTA text only from `lockedInfo.unlock_via`.
-Also guard `page.tsx` server-side (UI gate is UX, not security): `requireAccess(FEATURES.X)` / `requireEntitlement()`.
-Call sites: single-feature component → `withFeature(Base, FEATURES.X)`; nav → `feature`/`mode` on nav-item config; whole page → server guard only; mixed section → inline `<AccessGate>`.
-Banned: `user.plan === 'pro'` in components, hardcoded plan/feature strings (use `PLANS.*`/`FEATURES.*`), client-side CTA text, client-side feature-config fetch (root layout fetches once).
+Gate a feature from day 1. Two server-resolved axes: the org toggle and the user's entitlement (`lib/feature-context.tsx`).
+The root layout fetches them once; never fetch feature config on the client.
+
+- Server guard first, because the UI gate is UX, not security: `await requireAccess(FEATURES.X)` (`lib/server/features.ts`) in
+  the `page.tsx` or `layout.tsx`.
+- Part of a page: `<AccessGate feature={FEATURES.X}>` (`components/shared/access-gate.tsx`). `mode`: `lock` (default: blur, lock
+  and CTA), `badge` (nav item the user lacks), `hide` (the user must not learn it exists; rare). Org toggle off renders nothing.
+- Nav item: `feature` and `mode` on its entry in `lib/nav.ts`.
+- CTA text comes only from the server's `lockedInfo`, never hardcoded.
+- Never compare plans in components (`user.plan === 'pro'`) or hardcode feature strings: use `FEATURES.*` (`lib/features.ts`).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
@@ -20,11 +26,3 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
-
-<!--VITE PLUS START-->
-
-# Vite+
-
-Toolchain CLI is `vp` (`vp help`). `vp <name>` is a built-in; `vp run <name>` runs a `package.json` script / `vite.config.ts` task. Run `vp install` after pulling, then `vp check` and `vp test`. Docs: `node_modules/vite-plus/docs`.
-
-<!--VITE PLUS END-->

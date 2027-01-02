@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs promtool test rules on the PrometheusRule files and amtool check-config on the Alertmanager config.
-# Uses local binaries, else the prom/* images; skips when neither exists.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../k8s/local-cluster-setup/monitoring"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

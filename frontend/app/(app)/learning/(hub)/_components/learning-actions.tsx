@@ -5,7 +5,6 @@ import { Button } from "@nayanjaiswal1/kit/ui/button";
 
 import ROUTES from "@/lib/routes";
 
-/** Overview and Start revision, for the header when there is no activity bar. */
 export function LearningActions({ overview, canRevise }: { overview: boolean; canRevise: boolean }) {
   return (
     <div className="flex shrink-0 items-center gap-2">

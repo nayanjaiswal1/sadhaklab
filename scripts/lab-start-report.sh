@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# How long labs take to start, per lab type and image, over the last DAYS days. Run on the k3s node, before and after a
-# change (docs/labs.md, "Where the start time goes"):
-#   bash scripts/lab-start-report.sh [DAYS]     # default 30
-# Read-only: one SELECT in a read-only session, then the backend's "sandbox started" log lines from Loki, which keeps
-# about 7 days, for the time per step. Prints no user or session. Env: NAMESPACE (mindforge), DB (mindforge), KUBECTL.
 set -euo pipefail
 DAYS="${1:-30}"
 [[ "$DAYS" =~ ^[1-9][0-9]{0,3}$ ]] || { echo "usage: $0 [days]" >&2; exit 2; }

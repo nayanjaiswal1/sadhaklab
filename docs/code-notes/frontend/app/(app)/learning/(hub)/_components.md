@@ -1,10 +1,7 @@
 # frontend/app/(app)/learning/(hub)/_components
 
-Design notes moved out of code comments. Keyed by file and the line of code each note sat above.
-Update the entry when you change the code it describes.
-
 ## weak-spot-list.tsx
 
-### `export async function WeakSpotList({ view, basePath, offset }: { view: WeakSpotView; ba...`
+### `WeakSpotList`
 
-The Mistakes tab body: the user's mistakes grouped by kind, one page at a time. basePath may already carry ?view=.
+`basePath` may already carry `?view=`.

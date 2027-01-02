@@ -219,9 +219,6 @@ var learnerNotesTool = mcpTool{
 	},
 }
 
-// applyDone marks path items done when a record_knowledge op carries done:[{topic_tag,
-// path_id}]. It goes through callOp, so the paths scope, permission and activity log
-// apply exactly as for an explicit problem_progress op.
 func (rt *Router) applyDone(ctx context.Context, id mcpIdentity, args map[string]any) error {
 	raw, _ := args["done"].([]any)
 	if len(raw) == 0 {

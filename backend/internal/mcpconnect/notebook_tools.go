@@ -97,7 +97,6 @@ func init() {
 				if len(plan.Restructure) > 50 {
 					return nil, fmt.Errorf("restructure takes at most 50 changes")
 				}
-				// ponytail: each change is its own transaction with its own undo step; one shared tx if partial runs bite.
 				for i, rq := range plan.Restructure {
 					if rq.Op == knowledge.OpDeleteTopic {
 						return nil, fmt.Errorf("restructure %d: delete_topic is not allowed here", i)

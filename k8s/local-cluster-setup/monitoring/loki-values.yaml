@@ -1,5 +1,3 @@
-# Single-binary Loki on a filesystem PVC: keeps pod logs after a deploy replaces the pod.
-# ponytail: one replica, local disk, 7-day retention; move to object storage (minio) if logs outgrow the PVC.
 deploymentMode: SingleBinary
 loki:
   auth_enabled: false
