@@ -10,6 +10,7 @@ import (
 	"github.com/nayanjaiswal1/kit/httputil"
 
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/geo"
 )
 
@@ -205,7 +206,7 @@ func (h *Handler) PutGeoRules(w http.ResponseWriter, r *http.Request) {
 	}
 	rules, err := geo.NormalizeRules(req)
 	if err != nil {
-		httputil.WriteError(w, http.StatusBadRequest, err.Error())
+		httputil.WriteError(w, http.StatusBadRequest, errtext.Message(err, geo.ErrInvalidCode))
 		return
 	}
 	if err := h.repo.SetGeoRules(r.Context(), claims.OrgID, courseID, rules); err != nil {

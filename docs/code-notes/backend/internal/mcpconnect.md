@@ -336,12 +336,7 @@ An unauthenticated GET /mcp must be challenged (401), not answered 405, so a pro
 
 ## mcp_server.go
 
-### `func clientErrorText`
-
-clientErrorText is the error text safe to hand an MCP client: tool argument,
-scope and permission errors stay readable so the model can self-correct, while
-database, network and timeout errors collapse to a generic message (they are
-already logged server-side).
+Tool errors are cleaned by `errtext.Client` (see errtext.md).
 
 ### `const jsonRPCVersion`
 

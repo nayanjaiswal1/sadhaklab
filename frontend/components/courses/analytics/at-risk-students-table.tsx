@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { LoadMoreButton } from "@/components/shared/load-more-button";
 import { UserLink } from "@/components/shared/user-link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -12,6 +14,7 @@ import {
 import type { CourseStudents } from "@/lib/server/course-analytics";
 
 export function AtRiskStudentsTable({ data }: { data: CourseStudents }) {
+  const { formatDate } = useI18n();
   if (data.students.length === 0) {
     return (
       <div className="empty-state py-10">

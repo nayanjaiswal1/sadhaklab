@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -11,6 +12,7 @@ interface ExperimentToggleProps {
 }
 
 export function ExperimentToggle({ experimentKey, running }: ExperimentToggleProps) {
+  const { t, text } = useI18n();
   const [pending, start] = useTransition();
   return (
     <Button
@@ -20,11 +22,11 @@ export function ExperimentToggle({ experimentKey, running }: ExperimentTogglePro
       onClick={() =>
         start(async () => {
           const { error } = await setExperimentRunningAction(experimentKey, !running);
-          if (error) toast.error(error);
+          if (error) toast.error(text(error));
         })
       }
     >
-      {running ? "Stop" : "Start"}
+      {running ? t("Stop") : t("Start")}
     </Button>
   );
 }

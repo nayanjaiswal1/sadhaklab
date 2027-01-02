@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 
-import { ROLE_COLUMNS, ROLE_MATRIX } from "@/components/landing/org-landing-content";
+import { OTHER_ROLES, ROLE_COLUMNS, ROLE_MATRIX, roleLabel } from "@/components/landing/org-landing-content";
 
 export function OrgRolesMock() {
   const reduce = useReducedMotion();
@@ -12,19 +12,19 @@ export function OrgRolesMock() {
       <table className="w-full table-fixed text-sm">
         <caption className="sr-only">What each role can do</caption>
         <colgroup>
-          <col className="w-[36%]" />
+          <col className="w-[30%] sm:w-[36%]" />
           {ROLE_COLUMNS.map((role) => (
             <col key={role} />
           ))}
         </colgroup>
         <thead className="border-b border-border bg-muted text-xs text-muted-foreground">
           <tr>
-            <th className="px-4 py-3 text-start font-normal sm:px-6" scope="col">
+            <th className="pe-1 ps-3 py-3 text-start font-normal sm:px-6" scope="col">
               Can they
             </th>
             {ROLE_COLUMNS.map((role) => (
-              <th className="px-1 py-3 text-center font-normal" key={role} scope="col">
-                {role}
+              <th className="py-3 text-center font-normal tracking-tighter sm:px-1 sm:tracking-normal" key={role} scope="col">
+                {roleLabel(role)}
               </th>
             ))}
           </tr>
@@ -32,7 +32,7 @@ export function OrgRolesMock() {
         <tbody className="divide-y divide-border">
           {ROLE_MATRIX.map(({ label, roles }, row) => (
             <tr key={label}>
-              <th className="px-4 py-3.5 text-start font-medium sm:px-6" scope="row">
+              <th className="pe-1 ps-3 py-3.5 text-start font-medium sm:px-6" scope="row">
                 {label}
               </th>
               {ROLE_COLUMNS.map((role) => {
@@ -63,6 +63,9 @@ export function OrgRolesMock() {
           ))}
         </tbody>
       </table>
+      <p className="border-t border-border px-3 py-3 text-xs text-muted-foreground sm:px-6">
+        Also built in: {OTHER_ROLES.map(roleLabel).join(", ")}.
+      </p>
     </div>
   );
 }

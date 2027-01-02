@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -9,6 +10,9 @@ import type { ActionResult } from "@/lib/server/api";
 
 interface ConfirmActionButtonProps {
   label: string;
+  ariaLabel?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
   title: string;
   description: string;
   successMessage: string;
@@ -19,6 +23,9 @@ interface ConfirmActionButtonProps {
 
 export function ConfirmActionButton({
   label,
+  ariaLabel,
+  confirmLabel = label,
+  cancelLabel,
   title,
   description,
   successMessage,
@@ -26,24 +33,32 @@ export function ConfirmActionButton({
   destructive = false,
   size = "sm",
 }: ConfirmActionButtonProps) {
+  const { text } = useI18n();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const confirm = () =>
     startTransition(async () => {
       const result = await action();
-      if (result.error) toast.error(result.error);
+      if (result.error) toast.error(text(result.error));
       else toast.success(successMessage);
       setOpen(false);
     });
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} size={size} variant="outline">
+      <Button
+        aria-label={ariaLabel}
+        className={destructive ? "text-destructive hover:text-destructive" : undefined}
+        size={size}
+        variant="outline"
+        onClick={() => setOpen(true)}
+      >
         {label}
       </Button>
       <ConfirmDialog
-        confirmLabel={label}
+        cancelLabel={cancelLabel}
+        confirmLabel={confirmLabel}
         description={description}
         destructive={destructive}
         onConfirm={confirm}

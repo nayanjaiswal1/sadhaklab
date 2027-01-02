@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import { formatMoney } from "@nayanjaiswal1/kit/lib/money";
@@ -7,10 +8,10 @@ import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import { loadMoreInvoicesAction } from "@/lib/billing/actions";
 import type { Invoice } from "@/lib/billing/types";
 import ROUTES from "@/lib/routes";
-import { formatDateTime } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 
 export function InvoiceList({ page }: { page: Page<Invoice> }) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(page, loadMoreInvoicesAction);
   if (items.length === 0) return <p className="text-sm text-muted-foreground">You have no invoices yet.</p>;
   return (

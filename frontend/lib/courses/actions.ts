@@ -248,6 +248,10 @@ export async function archiveCourseAction(courseId: string): Promise<ActionResul
   return result;
 }
 
+export async function deleteCourseAction(courseId: string): Promise<ActionResult> {
+  return apiAction("DELETE", `/api/courses/${courseId}/permanent`);
+}
+
 export async function restoreCourseAction(courseId: string): Promise<ActionResult> {
   const result = await apiAction("POST", `/api/courses/${courseId}/restore`);
   if (result.ok) revalidatePath("/", "layout");

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BadgeCheck } from "lucide-react";
@@ -11,11 +12,13 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import ROUTES from "@/lib/routes";
 import type { ContentApprovalMode, PendingApproval } from "@/lib/content-approval";
 
-export const metadata: Metadata = {
-  title: "Content approval · Organization settings",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Content approval · Organization settings") };
+}
 
 export default async function ContentApprovalPage() {
+  const { t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.CONTENT.APPROVE)) permissionDenied();
 
@@ -35,15 +38,15 @@ export default async function ContentApprovalPage() {
       {setting && (
         <div className="card-base">
           <SectionHeader
-            description="Decide whether imported courses go live on their own or wait for an admin."
+            description={t("Decide whether imported courses go live on their own or wait for an admin.")}
             icon={BadgeCheck}
-            title="Content approval"
+            title={t("Content approval")}
           />
           <ApprovalModeForm mode={setting.content_approval} />
         </div>
       )}
       <div className="flex flex-col gap-4">
-        <h2 className="section-title">Waiting for approval</h2>
+        <h2 className="section-title">{t("Waiting for approval")}</h2>
         <PendingApprovals page={pending} />
       </div>
     </div>

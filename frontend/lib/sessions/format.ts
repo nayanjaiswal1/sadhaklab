@@ -1,34 +1,20 @@
-export function formatSessionRange(
-  startsAt: string,
-  endsAt: string,
-  dateStyle: "medium" | "full" = "medium",
-  timeZone?: string,
-): string {
-  const start = new Date(startsAt);
-  const end = new Date(endsAt);
-  const date = new Intl.DateTimeFormat(undefined, { dateStyle, timeZone }).format(start);
-  const startTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone }).format(start);
-  const endTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone }).format(end);
-  return `${date} · ${startTime}–${endTime}`;
+import type { I18n } from "@/lib/i18n/translate";
+
+type DateFormats = Pick<I18n, "formatDate" | "formatTime">;
+
+export function formatSessionRange(startsAt: string, endsAt: string, { formatDate, formatTime }: DateFormats, dateStyle: "medium" | "full" = "medium"): string {
+  return `${formatDate(startsAt, { dateStyle })} · ${formatTime(startsAt)} – ${formatTime(endsAt)}`;
 }
 
-export function formatSessionDateTile(startsAt: string, timeZone?: string): { month: string; day: string; weekday: string } {
-  const start = new Date(startsAt);
+export function formatSessionDateTile(startsAt: string, { formatDate }: DateFormats): { month: string; day: string; weekday: string } {
   return {
-    month: new Intl.DateTimeFormat(undefined, { month: "short", timeZone }).format(start),
-    day: new Intl.DateTimeFormat(undefined, { day: "numeric", timeZone }).format(start),
-    weekday: new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone }).format(start),
+    month: formatDate(startsAt, { month: "short" }),
+    day: formatDate(startsAt, { day: "numeric" }),
+    weekday: formatDate(startsAt, { weekday: "short" }),
   };
 }
 
-export function formatSessionTimeSpan(startsAt: string, endsAt: string, timeZone?: string): string {
-  const start = new Date(startsAt);
-  const end = new Date(endsAt);
-  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone });
-  const minutes = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
-  return `${time.format(start)} – ${time.format(end)} · ${minutes} min`;
-}
-
-export function formatTime(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone }).format(new Date(iso));
+export function formatSessionTimeSpan(startsAt: string, endsAt: string, { formatTime }: DateFormats): string {
+  const minutes = Math.max(0, Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60000));
+  return `${formatTime(startsAt)} – ${formatTime(endsAt)} · ${minutes} min`;
 }

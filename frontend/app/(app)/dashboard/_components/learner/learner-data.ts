@@ -29,7 +29,6 @@ import { getI18n } from "@/lib/server/i18n";
 import { getDueCards } from "@/lib/server/srs";
 import { isDone } from "@/lib/paths/status";
 
-const TRACK_ROWS_PER_KIND = 3;
 const REVISION_SCAN_LIMIT = 8;
 const UPCOMING_EVENTS_WINDOW_DAYS = 7;
 const UPCOMING_LIMIT = 5;
@@ -141,8 +140,8 @@ export const loadTracks = cache(async () => {
   const items = (s: UserPathSummary) => itemsBySlug.get(s.slug) ?? null;
 
   const rows = [
-    ...relevant.filter(isGenerated).slice(0, TRACK_ROWS_PER_KIND).map((r) => roadmapRow(r, items(r), i18n.t)),
-    ...relevant.filter((s) => !isGenerated(s) && s.solved_count < s.item_count).slice(0, TRACK_ROWS_PER_KIND).map((s) => listRow(s, items(s), i18n)),
+    ...relevant.filter(isGenerated).map((r) => roadmapRow(r, items(r), i18n.t)),
+    ...relevant.filter((s) => !isGenerated(s) && s.solved_count < s.item_count).map((s) => listRow(s, items(s), i18n)),
   ];
   const revisions: RevisionDue[] = scanned
     .map((s) => ({ slug: s.slug, name: s.name, count: revisionsDue(items(s) ?? [], today) }))

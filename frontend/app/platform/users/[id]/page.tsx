@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -9,27 +10,28 @@ import type { PlatformUserDetail } from "@/lib/platform-users";
 import ROUTES from "@/lib/routes";
 import { apiGet, nullIfMissing } from "@/lib/server/api";
 import { requirePlatformOwner } from "@/lib/server/auth";
-import { formatDateTime } from "@/lib/tickets/format";
 import {
   removeUserPasskeyAction,
   resendUserVerificationAction,
   resetUserMfaAction,
   revokeUserSessionsAction,
 } from "./actions";
-import { ConfirmActionButton } from "./confirm-action-button";
+import { ConfirmActionButton } from "@/components/shared/confirm-action-button";
 import { StatusControl } from "./status-control";
 import { ViewAsButton } from "./view-as-button";
 import { EmailText } from "@/components/shared/email-text";
+import { LocalTime } from "@/components/shared/local-time";
 import { humanizeKey } from "@/lib/humanize";
 
-export const metadata: Metadata = { title: "User · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("User · Platform") };
+}
 export const dynamic = "force-dynamic";
 
-function when(iso: string | null): string {
-  return iso ? formatDateTime(iso) : "Never";
-}
-
 export default async function PlatformUserPage({ params }: { params: Promise<{ id: string }> }) {
+  const { rich, t, text, formatDateTime, plural } = await getI18n();
+  const when = (iso: string | null, key?: string) => (iso ? <LocalTime iso={iso} key={key} /> : t("Never"));
   const viewer = await requirePlatformOwner();
   const { id } = await params;
   const user = await apiGet<PlatformUserDetail>(`/api/admin/platform/users/${id}`).catch(nullIfMissing);
@@ -46,44 +48,44 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
         title={user.name}
       >
         <Link className="text-sm text-muted-foreground hover:underline" href={ROUTES.PLATFORM_USERS}>
-          Back to users
+          {t("Back to users")}
         </Link>
       </PageHeader>
 
       <section className="card-base mt-6 grid gap-3 sm:grid-cols-2">
         <p className="text-sm">
-          <span className="text-muted-foreground">Email: </span>
-          {user.email_verified ? "verified" : "not verified"}
+          <span className="text-muted-foreground">{t("Email:")}{" "}</span>
+          {user.email_verified ? t("Verified") : t("Not verified")}
         </p>
         <p className="text-sm">
-          <span className="text-muted-foreground">Plan: </span>
+          <span className="text-muted-foreground">{t("Plan:")}{" "}</span>
           {user.tier_name}
         </p>
         <p className="text-sm">
-          <span className="text-muted-foreground">Joined: </span>
+          <span className="text-muted-foreground">{t("Joined:")}{" "}</span>
           {when(user.created_at)}
         </p>
         <p className="text-sm">
-          <span className="text-muted-foreground">Last active: </span>
+          <span className="text-muted-foreground">{t("Last active:")}{" "}</span>
           {when(user.last_active_at)}
         </p>
         <p className="text-sm">
-          <span className="text-muted-foreground">Signed-in devices: </span>
+          <span className="text-muted-foreground">{t("Signed-in devices:")}{" "}</span>
           {user.active_sessions}
         </p>
         {suspended && (
           <p className="break-words text-sm">
-            <span className="text-muted-foreground">Status since {when(user.status_changed_at)}: </span>
-            {user.status_reason ?? "no reason recorded"}
+            <span className="text-muted-foreground">{rich("Status since {statusChanged}:", { statusChanged: when(user.status_changed_at, "since") })}{" "}</span>
+            {user.status_reason ?? t("no reason recorded")}
           </p>
         )}
       </section>
 
       <section className="mt-8">
-        <h2 className="section-title">Account actions</h2>
+        <h2 className="section-title">{t("Account actions")}</h2>
         {isOwnerRow ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            Your own account and other platform owners cannot be changed from here. To remove another owner, use Remove in the Platform staff list.
+            {t("Your own account and other platform owners cannot be changed from here. To remove another owner, use Remove in the Platform staff list.")}
           </p>
         ) : (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -91,28 +93,28 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
             <StatusControl name={user.name} suspended={suspended} userId={user.id} />
             <ConfirmActionButton
               action={revokeUserSessionsAction.bind(null, user.id)}
-              description="They are signed out on every device and need to sign in again."
-              label="Sign out everywhere"
-              successMessage="Signed out everywhere."
-              title="Sign this user out everywhere?"
+              description={t("They are signed out on every device and need to sign in again.")}
+              label={t("Sign out everywhere")}
+              successMessage={t("Signed out everywhere.")}
+              title={t("Sign this user out everywhere?")}
             />
             {user.mfa.enabled && (
               <ConfirmActionButton
                 action={resetUserMfaAction.bind(null, user.id)}
-                description="Removes their authenticator app and recovery codes, so anyone with the password can sign in without a second step until they set it up again. Passkeys stay. Check who they are first."
+                description={t("Removes their authenticator app and recovery codes, so anyone with the password can sign in without a second step until they set it up again. Passkeys stay. Check who they are first.")}
                 destructive
-                label="Reset two-factor"
-                successMessage="Two-factor reset."
-                title="Reset two-factor authentication?"
+                label={t("Reset two-factor")}
+                successMessage={t("Two-factor reset.")}
+                title={t("Reset two-factor authentication?")}
               />
             )}
             {!user.email_verified && user.status === "active" && (
               <ConfirmActionButton
                 action={resendUserVerificationAction.bind(null, user.id)}
-                description={`A new verification link is emailed to ${user.email}.`}
-                label="Resend verification"
-                successMessage="Verification email queued."
-                title="Resend the verification email?"
+                description={t("A new verification link is emailed to {email}.", { email: user.email })}
+                label={t("Resend verification")}
+                successMessage={t("Verification email queued.")}
+                title={t("Resend the verification email?")}
               />
             )}
           </div>
@@ -120,13 +122,14 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
       </section>
 
       <section className="mt-8">
-        <h2 className="section-title">Sign-in security</h2>
+        <h2 className="section-title">{t("Sign-in security")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Authenticator app:{" "}
-          {user.mfa.enabled ? `on, ${user.mfa.recovery_codes_remaining} recovery codes left` : "not set up"}
+          {user.mfa.enabled
+            ? plural({ one: "Authenticator app: on, {count} recovery code left", other: "Authenticator app: on, {count} recovery codes left" }, user.mfa.recovery_codes_remaining)
+            : t("Authenticator app: not set up")}
         </p>
         {user.passkeys.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">No passkeys.</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("No passkeys.")}</p>
         ) : (
           <ul className="list-stack mt-3">
             {user.passkeys.map((p) => (
@@ -134,17 +137,17 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
                 <div className="min-w-0">
                   <p className="truncate font-medium">{p.nickname}</p>
                   <p className="text-sm text-muted-foreground">
-                    Added {formatDateTime(p.created_at)} · last used {when(p.last_used_at)}
+                    {rich("Added {created} · last used {lastUsed}", { created: formatDateTime(p.created_at), lastUsed: when(p.last_used_at, "used") })}
                   </p>
                 </div>
                 {!isOwnerRow && (
                   <ConfirmActionButton
                     action={removeUserPasskeyAction.bind(null, user.id, p.id)}
-                    description="They can no longer sign in with this passkey."
+                    description={t("They can no longer sign in with this passkey.")}
                     destructive
-                    label="Remove"
-                    successMessage="Passkey removed."
-                    title={`Remove ${p.nickname}?`}
+                    label={t("Remove")}
+                    successMessage={t("Passkey removed.")}
+                    title={t("Remove {nickname}?", { nickname: p.nickname })}
                   />
                 )}
               </li>
@@ -154,26 +157,26 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
       </section>
 
       <section className="mt-8">
-        <h2 className="section-title">Organizations</h2>
+        <h2 className="section-title">{t("Organizations")}</h2>
         {user.memberships.length === 0 ? (
-          <p className="empty-state mt-3">Not a member of any organization.</p>
+          <p className="empty-state mt-3">{t("Not a member of any organization.")}</p>
         ) : (
           <ResponsiveTable>
             <table className="mt-3 w-full text-sm">
               <thead>
                 <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-                  <th className="pb-2 pe-6 font-medium">Organization</th>
-                  <th className="pb-2 pe-6 font-medium">Role</th>
-                  <th className="pb-2 pe-6 font-medium">Status</th>
-                  <th className="pb-2 font-medium">Joined</th>
+                  <th className="pb-2 pe-6 font-medium">{t("Organization")}</th>
+                  <th className="pb-2 pe-6 font-medium">{t("Role")}</th>
+                  <th className="pb-2 pe-6 font-medium">{t("Status")}</th>
+                  <th className="pb-2 font-medium">{t("Joined")}</th>
                 </tr>
               </thead>
               <tbody>
                 {user.memberships.map((m) => (
                   <tr className="whitespace-nowrap border-b border-border last:border-0" key={m.org_id}>
                     <td className="py-3 pe-6 font-medium">{m.org_name}</td>
-                    <td className="py-3 pe-6">{m.role}</td>
-                    <td className="py-3 pe-6">{m.status}</td>
+                    <td className="py-3 pe-6">{text(humanizeKey(m.role))}</td>
+                    <td className="py-3 pe-6"><StatusBadge status={m.status} /></td>
                     <td className="py-3 text-muted-foreground">{formatDateTime(m.joined_at)}</td>
                   </tr>
                 ))}
@@ -184,9 +187,9 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
       </section>
 
       <section className="mt-8">
-        <h2 className="section-title">Plan history</h2>
+        <h2 className="section-title">{t("Plan history")}</h2>
         {user.tier_history.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">No plan changes yet.</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("No plan changes yet.")}</p>
         ) : (
           <ul className="list-stack mt-3">
             {user.tier_history.map((c) => (
@@ -205,14 +208,14 @@ export default async function PlatformUserPage({ params }: { params: Promise<{ i
       </section>
 
       <section className="mt-8">
-        <h2 className="section-title">Recent sign-in activity</h2>
+        <h2 className="section-title">{t("Recent sign-in activity")}</h2>
         {user.auth_events.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">No recorded activity.</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("No recorded activity.")}</p>
         ) : (
           <ul className="list-stack mt-3">
             {user.auth_events.map((e) => (
               <li className="card-base flex flex-wrap justify-between gap-2 p-4 text-sm" key={`${e.ts}-${e.event}`}>
-                <span className="font-medium">{humanizeKey(e.event)}</span>
+                <span className="font-medium">{text(humanizeKey(e.event))}</span>
                 <span className="text-muted-foreground">
                   {e.ip ? `${e.ip} · ` : ""}
                   {formatDateTime(e.ts)}

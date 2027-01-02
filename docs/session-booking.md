@@ -17,7 +17,8 @@ what happened afterwards.
 |---|---|
 | Org toggle | `org_settings.session_booking.enabled`, surfaced as the `session_booking` feature key |
 | Entitlement | None — every member of an enabled org is entitled |
-| Admin surface | RBAC permission `mentoring.manage_session_booking` (default: `org_admin`, `instructor`) |
+| Org-wide settings (policy, credit packs, grants, recorded payments) | RBAC permission `mentoring.manage_booking_policy` (default: `tenant_admin`). Migration 040 split it out and also gave it to every custom role that held `manage_session_booking`; the system instructor role does not get it |
+| Group sessions | RBAC permission `mentoring.manage_session_booking` (default: `tenant_admin`, `instructor`) |
 
 `enabled` **defaults to true**: session scheduling already worked for every org
 before the booking domain existed, so shipping it off would silently withdraw a
@@ -321,12 +322,12 @@ all of those.
 | `PUT` | `/api/mentor-sessions/{id}/notes` | Mentor only |
 | `GET` | `/api/session-booking/mentees/{studentID}` | Mentor only |
 | `GET` | `/api/session-booking/credits` | Balance + ledger |
-| `GET` | `/api/session-booking/packs` | `?all=true` includes archived |
+| `GET` | `/api/session-booking/packs` | Active packs only; `?all=true` includes inactive ones and needs 🔒 `manage_booking_policy` |
 | `POST` | `/api/session-booking/packs/{packID}/checkout` | |
-| `PATCH` | `/api/session-booking/config` | 🔒 `manage_session_booking` |
-| `POST` `PATCH` | `/api/session-booking/packs[/{packID}]` | 🔒 |
-| `POST` | `/api/session-booking/credits/grant` | 🔒 |
-| `POST` | `/api/groups/{groupID}/sessions` | 🔒 Whole-cohort session |
+| `PATCH` | `/api/session-booking/config` | 🔒 `manage_booking_policy` |
+| `POST` `PATCH` `DELETE` | `/api/session-booking/packs[/{packID}]` | 🔒 `manage_booking_policy`. A new pack is inactive unless `active: true` is sent |
+| `POST` | `/api/session-booking/credits/grant`, `/api/session-booking/credits/payment` | 🔒 `manage_booking_policy` |
+| `POST` | `/api/groups/{groupID}/sessions` | 🔒 `manage_session_booking`. Whole-cohort session |
 
 ### Error mapping
 
@@ -336,7 +337,7 @@ all of those.
 | `ErrTooManyUpcoming` | 409 | At `max_upcoming_per_student` |
 | `ErrInsufficientCredits` | 402 | Balance is zero and the org requires credits |
 | `ErrBookingDisabled` | 403 | Org toggle is off |
-| `ErrInvalid` | 422 | Message is safe to display |
+| `ErrInvalid` | 422 | Message is safe to display; `errtext.Message` drops the package prefix and makes it a sentence |
 
 ---
 

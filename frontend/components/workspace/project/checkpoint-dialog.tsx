@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { Plus, Pencil } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useForm } from "react-hook-form";
@@ -20,18 +22,6 @@ import { cn } from "@/lib/utils";
 import type { ProjectCheckpoint } from "@/lib/workspace/project-types";
 import { DateInput } from "@/components/shared/date-input";
 
-function isoToLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localInputToIso(value: string): string | null {
-  if (!value) return null;
-  return new Date(value).toISOString();
-}
-
 const Schema = z.object({
   title: z.string().min(2, "Title is too short."),
   description: z.string().optional(),
@@ -51,6 +41,7 @@ interface CheckpointDialogProps {
 }
 
 export function CheckpointDialog({ assignmentId, checkpoint, nextPosition = 1 }: CheckpointDialogProps) {
+  const { timeZone } = useI18n();
   const isEdit = Boolean(checkpoint);
   const [open, setOpen] = useQueryState(isEdit ? "edit-checkpoint" : "create-checkpoint", parseAsString);
   const isOpen = checkpoint ? open === checkpoint.id : open === "1";
@@ -62,7 +53,7 @@ export function CheckpointDialog({ assignmentId, checkpoint, nextPosition = 1 }:
       description: checkpoint?.description ?? "",
       position: String(checkpoint?.position ?? nextPosition),
       weight: String(checkpoint?.weight ?? 100),
-      due_at: isoToLocalInput(checkpoint?.due_at ?? null),
+      due_at: (checkpoint?.due_at ? isoToInput(checkpoint?.due_at, timeZone) : ""),
       requires_mr: checkpoint?.requires_mr ?? true,
       requires_ci_pass: checkpoint?.requires_ci_pass ?? true,
       kind: checkpoint?.kind ?? "milestone",
@@ -74,7 +65,7 @@ export function CheckpointDialog({ assignmentId, checkpoint, nextPosition = 1 }:
       title: data.title,
       description: data.description?.trim() ? data.description.trim() : null,
       weight: Number(data.weight),
-      due_at: localInputToIso(data.due_at ?? ""),
+      due_at: (data.due_at ? inputToIso(data.due_at, timeZone) : null),
       requires_mr: data.requires_mr,
       requires_ci_pass: data.requires_ci_pass,
       kind: data.kind,

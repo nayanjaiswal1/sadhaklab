@@ -246,13 +246,13 @@ func (s *Service) DeleteAvatar(ctx context.Context, userID string) error {
 func (s *Service) AddSkill(ctx context.Context, userID string, input AddSkillInput) (*Skill, error) {
 	input.SkillName = strings.TrimSpace(input.SkillName)
 	if input.SkillName == "" {
-		return nil, fmt.Errorf("profile: skill name is required")
+		return nil, invalidInput("Skill name is required.")
 	}
 	if len(input.SkillName) > 100 {
-		return nil, fmt.Errorf("profile: skill name must be 100 characters or fewer")
+		return nil, invalidInput("Skill name must be 100 characters or fewer.")
 	}
 	if !slices.Contains(ValidSkillLevels, input.SkillLevel) {
-		return nil, fmt.Errorf("profile: skill level must be one of: %s", strings.Join(ValidSkillLevels, ", "))
+		return nil, invalidInput("Skill level must be one of: " + strings.Join(ValidSkillLevels, ", ") + ".")
 	}
 
 	skill, err := s.repo.AddSkill(ctx, userID, input)

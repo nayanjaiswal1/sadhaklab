@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -11,92 +12,85 @@ import ROUTES from "@/lib/routes";
 import { apiGet } from "@/lib/server/api";
 import { getLabEconomics } from "@/lib/server/lab-economics";
 import { getPlatformOverview } from "@/lib/server/platform-overview";
-import { formatDateTime } from "@/lib/tickets/format";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Platform overview" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Platform overview") };
+}
 
 const BUDGET_WARN_PCT = 80;
 const AI_USAGE_DAYS = 30;
 
-const count = (n: number) => n.toLocaleString("en-IN");
-
-function plural(n: number, one: string, many = `${one}s`) {
-  return `${count(n)} ${n === 1 ? one : many}`;
-}
-
-function ago(iso: string | null): string {
-  if (!iso) return "never";
-  const hours = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000));
-  if (hours < 1) return "under 1h ago";
-  if (hours < 48) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
 
 export default async function PlatformOverviewPage() {
+  const { rich, t, plural, formatDateTime, formatNumber, formatRelative } = await getI18n();
+  const ago = (iso: string | null) => (iso ? formatRelative(iso) : t("never"));
   const [o, labs] = await Promise.all([getPlatformOverview(), getLabEconomics()]);
   const { queues: q, growth: g, ops } = o;
   const failed: string[] = [];
-  const [events, ai] = ops
-    ? await Promise.all([
-        apiGet<{ items: { id: string }[] }>("/api/admin/platform/payments/events?filter=failed").catch(() => (failed.push("payment webhooks"), null)),
-        apiGet<AiUsageOrgReport>(`/api/admin/platform/ai-usage/orgs?days=${AI_USAGE_DAYS}`).catch(() => (failed.push("AI budgets"), null)),
-      ])
-    : [null, null];
+  const ai = ops
+    ? await apiGet<AiUsageOrgReport>(`/api/admin/platform/ai-usage/orgs?days=${AI_USAGE_DAYS}`).catch(() => (failed.push("AI budgets"), null))
+    : null;
 
   const queues = [
-    { key: "tickets", n: q.open_tickets, title: plural(q.open_tickets, "support ticket"), since: q.oldest_ticket_at, href: ROUTES.PLATFORM_QUEUE_TICKETS },
-    { key: "reports", n: q.open_content_reports, title: plural(q.open_content_reports, "content report"), since: q.oldest_report_at, href: ROUTES.PLATFORM_QUEUE_REPORTS },
-    { key: "access", n: q.pending_access_requests, title: plural(q.pending_access_requests, "access request"), since: q.oldest_access_request_at, href: ROUTES.PLATFORM_ACCESS_REQUESTS },
-    { key: "changes", n: q.pending_change_requests, title: plural(q.pending_change_requests, "change request"), since: q.oldest_change_request_at, href: ROUTES.PLATFORM_CHANGE_REQUESTS },
+    { key: "tickets", n: q.open_tickets, title: plural({ one: "{count} support ticket", other: "{count} support tickets" }, q.open_tickets), since: q.oldest_ticket_at, href: ROUTES.PLATFORM_QUEUE_TICKETS },
+    { key: "reports", n: q.open_content_reports, title: plural({ one: "{count} content report", other: "{count} content reports" }, q.open_content_reports), since: q.oldest_report_at, href: ROUTES.PLATFORM_QUEUE_REPORTS },
+    { key: "access", n: q.pending_access_requests, title: plural({ one: "{count} access request", other: "{count} access requests" }, q.pending_access_requests), since: q.oldest_access_request_at, href: ROUTES.PLATFORM_ACCESS_REQUESTS },
+    { key: "changes", n: q.pending_change_requests, title: plural({ one: "{count} change request", other: "{count} change requests" }, q.pending_change_requests), since: q.oldest_change_request_at, href: ROUTES.PLATFORM_CHANGE_REQUESTS },
   ];
   const waiting: AttentionItem[] = queues
     .filter((x) => x.n > 0)
-    .map((x) => ({ key: x.key, title: x.title, detail: x.since && <>Oldest <AgeChip since={x.since} /></>, href: x.href }));
+    .map((x) => ({ key: x.key, title: x.title, detail: x.since && <>{rich("Oldest {agechip}", { agechip: <AgeChip key="agechip" since={x.since} /> })}</>, href: x.href }));
   if (ops && ops.failed_jobs_24h > 0) {
-    waiting.push({ key: "jobs", title: `${plural(ops.failed_jobs_24h, "job")} failed in the last 24 hours`, href: `${ROUTES.PLATFORM_JOBS}?status=dead`, urgent: true });
+    waiting.push({ key: "jobs", title: plural({ one: "{count} job failed in the last 24 hours", other: "{count} jobs failed in the last 24 hours" }, ops.failed_jobs_24h), href: `${ROUTES.PLATFORM_JOBS}?status=dead`, urgent: true });
   }
-  if (events && events.items.length > 0) {
-    waiting.push({ key: "webhooks", title: `${plural(events.items.length, "payment webhook")} failed`, href: ROUTES.PLATFORM_PAYMENTS_WEBHOOKS, urgent: true });
+  if (ops && ops.failed_webhooks > 0) {
+    waiting.push({ key: "webhooks", title: plural({ one: "{count} payment webhook failed", other: "{count} payment webhooks failed" }, ops.failed_webhooks), href: ROUTES.PLATFORM_PAYMENTS_WEBHOOKS, urgent: true });
   }
   for (const org of ai?.items ?? []) {
     const used = budgetUsedPct(org);
     if (used >= BUDGET_WARN_PCT) {
-      waiting.push({ key: org.org_id, title: `${org.org_name} has used ${used}% of its AI budget`, href: ROUTES.PLATFORM_AI_USAGE_ORGS, urgent: used >= 100 });
+      waiting.push({ key: org.org_id, title: t("{org} has used {used}% of its AI budget", { org: org.org_name, used }), href: ROUTES.PLATFORM_AI_USAGE_ORGS, urgent: used >= 100 });
     }
   }
 
-  const backupProblem = ops?.backup_stale ? "Backup is overdue" : ops && !ops.last_backup_at ? "No backup recorded" : null;
+  const backupProblem = ops?.backup_stale ? t("Backup is overdue") : ops && !ops.last_backup_at ? t("No backup recorded") : null;
   const unhealthy = backupProblem !== null || (ops?.failed_jobs_24h ?? 0) > 0;
 
   return (
     <div className="page-container flex flex-col gap-4">
-      <PageHeader title="Platform overview" />
+      <PageHeader title={t("Platform overview")} />
       <LoadFailures names={failed} />
       {ops && (
         <p className={cn("text-sm", unhealthy ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {backupProblem ?? (unhealthy ? "Needs a look" : "Healthy")}
-          {" · backup "}
-          <span title={ops.last_backup_at ? formatDateTime(ops.last_backup_at) : undefined}>{ago(ops.last_backup_at)}</span>
-          {" · restore drill "}
-          <span title={ops.last_restore_drill_at ? formatDateTime(ops.last_restore_drill_at) : undefined}>{ago(ops.last_restore_drill_at)}</span>
+          {rich("{state} · backup {backup} · restore drill {drill}", {
+            state: backupProblem ?? (unhealthy ? t("Needs a look") : t("Healthy")),
+            backup: <span key="backup" title={ops.last_backup_at ? formatDateTime(ops.last_backup_at) : undefined}>{ago(ops.last_backup_at)}</span>,
+            drill: <span key="drill" title={ops.last_restore_drill_at ? formatDateTime(ops.last_restore_drill_at) : undefined}>{ago(ops.last_restore_drill_at)}</span>,
+          })}
         </p>
       )}
 
-      <Block id="platform-waiting" title="Waiting for staff">
-        <AttentionList empty={failed.length === 0 ? "Nothing is waiting on you." : undefined} items={waiting} />
+      <Block id="platform-waiting" title={t("Waiting for staff")}>
+        <AttentionList empty={failed.length === 0 ? t("Nothing is waiting on you.") : undefined} items={waiting} />
       </Block>
 
-      <Block id="platform-growth" title="This week">
+      <Block id="platform-growth" title={t("This week")}>
         <p className="text-sm">
-          {plural(g.signups_7d, "signup")} ({count(g.signups_30d)} in 30 days), {plural(g.active_users_7d, "active user")} ({count(g.active_users_30d)} in 30 days),{" "}
-          <Link className="hover:underline" href={ROUTES.PLATFORM_ORGS}>{plural(g.active_orgs, "active organization")}</Link>.
+          {rich("{signups} ({signupsMonth} in 30 days), {active} ({activeMonth} in 30 days), {orgs}.", {
+            signups: plural({ one: "{count} signup", other: "{count} signups" }, g.signups_7d),
+            signupsMonth: formatNumber(g.signups_30d),
+            active: plural({ one: "{count} active user", other: "{count} active users" }, g.active_users_7d),
+            activeMonth: formatNumber(g.active_users_30d),
+            orgs: <Link className="hover:underline" href={ROUTES.PLATFORM_ORGS} key="orgs">{plural({ one: "{count} active organization", other: "{count} active organizations" }, g.active_orgs)}</Link>,
+          })}
         </p>
         <p className="text-sm text-muted-foreground">
           <Link className="hover:underline" href={ROUTES.PLATFORM_LAB_ECONOMICS}>
             {labs.host_monthly_cost_paise > 0
-              ? `Lab hosting ${formatMoney(labs.host_monthly_cost_paise, "INR", "en-IN")} a month, ${count(Math.round(labs.lab_hours))} lab-hours in ${labs.window_days} days`
-              : "Lab hosting cost is not set yet"}
+              ? t("Lab hosting {hostMonthlyCostPaise} a month, {count} lab-hours in {windowDays} days", { hostMonthlyCostPaise: formatMoney(labs.host_monthly_cost_paise, "INR", "en-IN"), count: formatNumber(Math.round(labs.lab_hours)), windowDays: labs.window_days })
+              : t("Lab hosting cost is not set yet")}
           </Link>
         </p>
       </Block>

@@ -221,3 +221,23 @@ func TestOwnKeysNeverSpendTheSiteBudget(t *testing.T) {
 		t.Errorf("site report = %d, %v; want only the site's 100", rep.Totals.CostMicros, err)
 	}
 }
+
+func TestOverviewShowsWhyAModelFails(t *testing.T) {
+	f := newFixture(t)
+	record := func(model, outcome, reason string) {
+		ctx := WithBilling(context.Background(), Billing{Payer: PayerSite})
+		NoteFailure(ctx, reason)
+		f.rec.Record(ctx, llm.UsageEvent{Provider: "gemini", Model: model, Feature: "feat", Outcome: outcome})
+	}
+	record("recovered", llm.OutcomeError, "API key not valid.")
+	record("recovered", llm.OutcomeOK, "")
+	record("broken", llm.OutcomeOK, "")
+	record("broken", llm.OutcomeError, "API key not valid.")
+	rep, err := f.svc.Overview(context.Background(), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Failing) != 1 || rep.Failing[0].Model != "broken" || rep.Failing[0].Reason != "API key not valid." {
+		t.Fatalf("failing = %+v, want only the broken model with its reason", rep.Failing)
+	}
+}

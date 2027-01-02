@@ -40,6 +40,7 @@ export const PERMISSIONS = {
     MANAGE_REPORTS:  "mentoring.manage_reports",
     VERIFY_MENTORS:  "mentoring.verify_mentors",
     MANAGE_SESSION_BOOKING: "mentoring.manage_session_booking",
+    MANAGE_BOOKING_POLICY: "mentoring.manage_booking_policy",
     CLAIM_TICKETS:   "mentoring.claim_tickets",
   },
   MESSAGING: {

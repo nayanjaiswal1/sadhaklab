@@ -1,9 +1,8 @@
-import { formatDateTime } from "@/lib/tickets/format";
 import type { ViewAsHistoryEntry } from "@/lib/view-as";
 import { getI18n } from "@/lib/server/i18n";
 
 export async function ViewAsHistoryCard({ entries }: { entries: ViewAsHistoryEntry[] }) {
-  const { t, intlLocale } = await getI18n();
+  const { t, formatDateTime } = await getI18n();
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby="view-as-heading" className="card-base space-y-5">
@@ -20,8 +19,8 @@ export async function ViewAsHistoryCard({ entries }: { entries: ViewAsHistoryEnt
           <li className="py-3 text-sm" key={e.id}>
             <p className="font-medium">
               {e.open
-                ? t("{start} · in progress", { start: formatDateTime(e.started_at, intlLocale) })
-                : t("{start} to {end}", { start: formatDateTime(e.started_at, intlLocale), end: formatDateTime(e.ended_at, intlLocale) })}
+                ? t("{start} · in progress", { start: formatDateTime(e.started_at) })
+                : t("{start} to {end}", { start: formatDateTime(e.started_at), end: formatDateTime(e.ended_at) })}
             </p>
             <p className="break-words text-muted-foreground">{e.reason}</p>
           </li>

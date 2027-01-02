@@ -1,6 +1,8 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { CalendarDays, History, Timer } from "lucide-react";
-import { formatDate } from "@/lib/tickets/format";
-import { formatDuration, formatLastActive } from "@/lib/mentoring/format";
+import { formatDuration } from "@/lib/mentoring/format";
 
 interface Props {
   lastActiveAt: string | null;
@@ -9,7 +11,8 @@ interface Props {
 }
 
 export function MentorMetadataCard({ lastActiveAt, totalMentorshipHours, joinedAt }: Props) {
-  const lastActiveLabel = formatLastActive(lastActiveAt);
+  const { formatDate, formatRelative } = useI18n();
+  const lastActiveLabel = lastActiveAt ? formatRelative(lastActiveAt) : null;
   const hoursLabel = formatDuration(totalMentorshipHours);
 
   return (

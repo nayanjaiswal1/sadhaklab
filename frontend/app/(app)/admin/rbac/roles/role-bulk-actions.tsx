@@ -1,18 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { BulkActionsBar, type BulkAction } from "@nayanjaiswal1/kit/ui/bulk-actions-bar";
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { bulkDisableRolesAction, bulkEnableRolesAction } from "@/app/(app)/admin/rbac/roles/actions";
+import { useActionTransition } from "@/lib/use-action-transition";
+import type { RoleEdit } from "./role-table";
 
 interface Props {
   roles: { id: string; isActive: boolean }[];
+  onEdit: (edit: RoleEdit) => void;
   onDone: () => void;
 }
 
-export function RoleBulkActions({ roles, onDone }: Props) {
-  const [isPending, startTransition] = useTransition();
+export function RoleBulkActions({ roles, onEdit, onDone }: Props) {
+  const [isPending, startTransition] = useActionTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const count = roles.length;
@@ -21,6 +24,7 @@ export function RoleBulkActions({ roles, onDone }: Props) {
 
   function handleEnable() {
     startTransition(async () => {
+      onEdit({ ids: inactiveIds, active: true });
       const result = await bulkEnableRolesAction(inactiveIds);
       if (result.error) toast.error(result.error);
       else toast.success(`${inactiveIds.length} ${inactiveIds.length === 1 ? "role" : "roles"} enabled.`);
@@ -30,6 +34,7 @@ export function RoleBulkActions({ roles, onDone }: Props) {
 
   function handleDisable() {
     startTransition(async () => {
+      onEdit({ ids: activeIds, active: false });
       const result = await bulkDisableRolesAction(activeIds);
       if (result.error) toast.error(result.error);
       else toast.success(`${activeIds.length} ${activeIds.length === 1 ? "role" : "roles"} disabled.`);

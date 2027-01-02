@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -12,9 +13,10 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 25;
 
-export const metadata: Metadata = {
-  title: "Audit log · Organization settings",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Audit log · Organization settings") };
+}
 
 
 export default async function AuditLogPage({
@@ -22,6 +24,7 @@ export default async function AuditLogPage({
 }: {
   searchParams: Promise<{ offset?: string; action?: string; actor?: string }>;
 }) {
+  const { t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.VIEW_AUDIT_LOG)) {
     permissionDenied();
@@ -44,9 +47,9 @@ export default async function AuditLogPage({
       <div className="card-base">
         <div className="flex-between mb-6">
           <div>
-            <h2 className="subsection-title text-foreground">Audit log</h2>
+            <h2 className="subsection-title text-foreground">{t("Audit log")}</h2>
             <p className="text-sm text-muted-foreground">
-              Every change made within your organization. Click a person to see only their actions.
+              {t("Every change made within your organization. Click a person to see only their actions.")}
             </p>
           </div>
         </div>
@@ -58,7 +61,7 @@ export default async function AuditLogPage({
         {logs.length === 0 ? (
           <div className="empty-state py-12">
             <p className="text-sm text-muted-foreground">
-              {action || actor ? "No audit events match these filters." : "No audit events recorded yet."}
+              {action || actor ? t("No audit events match these filters.") : t("No audit events recorded yet.")}
             </p>
           </div>
         ) : (
@@ -71,12 +74,12 @@ export default async function AuditLogPage({
                     <Link
                       className="font-medium text-foreground hover:underline"
                       href={actorHref(log.actor_id)}
-                      title="Show only this person's actions"
+                      title={t("Show only this person's actions")}
                     >
                       {log.actor_name ?? log.actor_email ?? log.actor_id.slice(0, 8)}
                     </Link>
                   ) : (
-                    <span className="font-medium text-foreground">System</span>
+                    <span className="font-medium text-foreground">{t("System")}</span>
                   )
                 }
                 createdAt={log.created_at}
@@ -87,15 +90,15 @@ export default async function AuditLogPage({
             ))}
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-              <span className="text-sm text-muted-foreground">{offset + 1} to {offset + logs.length} of {total}</span>
+              <span className="text-sm text-muted-foreground">{t("{from} to {to} of {total}", { from: offset + 1, to: offset + logs.length, total })}</span>
               {offset > 0 && (
                 <Button asChild variant="outline">
-                  <Link href={pageHref(Math.max(0, offset - PAGE_SIZE))}>Newer</Link>
+                  <Link href={pageHref(Math.max(0, offset - PAGE_SIZE))}>{t("Newer")}</Link>
                 </Button>
               )}
               {offset + PAGE_SIZE < total && (
                 <Button asChild variant="outline">
-                  <Link href={pageHref(offset + PAGE_SIZE)}>Older</Link>
+                  <Link href={pageHref(offset + PAGE_SIZE)}>{t("Older")}</Link>
                 </Button>
               )}
             </div>

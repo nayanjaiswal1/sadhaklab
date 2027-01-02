@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { X } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export function UserFilters({ roleOptions }: Props) {
+  const { t, text } = useI18n();
   const [filters, setFilters] = useQueryStates(FILTER_PARSERS, { shallow: false });
   const hasActiveFilters = filters.status !== "all" || filters.role !== "all";
 
@@ -42,27 +44,27 @@ export function UserFilters({ roleOptions }: Props) {
         value={filters.status}
         onValueChange={(v) => void setFilters({ status: v as (typeof STATUS_FILTERS)[number], page: null })}
       >
-        <SelectTrigger aria-label="Filter by status" className="w-full sm:w-40">
-          <SelectValue>{STATUS_FILTER_LABEL[filters.status]}</SelectValue>
+        <SelectTrigger aria-label={t("Filter by status")} className="w-full sm:w-40">
+          <SelectValue>{text(STATUS_FILTER_LABEL[filters.status])}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {STATUS_FILTERS.map((f) => (
             <SelectItem key={f} value={f}>
-              {STATUS_FILTER_LABEL[f]}
+              {text(STATUS_FILTER_LABEL[f])}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
 
       <Select value={filters.role} onValueChange={(v) => void setFilters({ role: v, page: null })}>
-        <SelectTrigger aria-label="Filter by role" className="w-full sm:w-40">
-          <SelectValue>{filters.role === "all" ? "All roles" : humanizeKey(filters.role)}</SelectValue>
+        <SelectTrigger aria-label={t("Filter by role")} className="w-full sm:w-40">
+          <SelectValue>{filters.role === "all" ? t("All roles") : text(humanizeKey(filters.role))}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All roles</SelectItem>
+          <SelectItem value="all">{t("All roles")}</SelectItem>
           {roleOptions.map((r) => (
             <SelectItem key={r.id} value={r.name}>
-              {humanizeKey(r.name)}
+              {text(humanizeKey(r.name))}
             </SelectItem>
           ))}
         </SelectContent>
@@ -72,13 +74,13 @@ export function UserFilters({ roleOptions }: Props) {
         value={filters.sort}
         onValueChange={(v) => void setFilters({ sort: v as (typeof SORT_VALUES)[number], page: null })}
       >
-        <SelectTrigger aria-label="Sort users" className="col-span-2 w-full sm:w-44">
-          <SelectValue>{USER_SORT_OPTIONS.find((o) => o.value === filters.sort)?.label}</SelectValue>
+        <SelectTrigger aria-label={t("Sort users")} className="col-span-2 w-full sm:w-44">
+          <SelectValue>{text(USER_SORT_OPTIONS.find((o) => o.value === filters.sort)?.label)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {USER_SORT_OPTIONS.map((o) => (
             <SelectItem key={o.value} value={o.value}>
-              {o.label}
+              {text(o.label)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -86,14 +88,14 @@ export function UserFilters({ roleOptions }: Props) {
 
       {hasActiveFilters && (
         <Button
-          aria-label="Clear filters"
+          aria-label={t("Clear filters")}
           className="gap-1"
           size="sm"
           variant="ghost"
           onClick={() => void setFilters({ status: null, role: null, page: null })}
         >
           <X aria-hidden className="h-3.5 w-3.5" />
-          Clear
+          {t("Clear")}
         </Button>
       )}
     </>

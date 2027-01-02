@@ -82,7 +82,7 @@ export async function getPickableCourses(): Promise<PickableCourse[]> {
   const [published, own] = await Promise.all([getCourses(), getCourses("?role=instructor")]);
   const byID = new Map<string, PickableCourse>();
   for (const c of [...published, ...own]) {
-    if (c.status !== "archived") byID.set(c.id, { id: c.id, title: c.title, status: c.status });
+    byID.set(c.id, { id: c.id, title: c.title, status: c.status });
   }
   return [...byID.values()].sort((a, b) => a.title.localeCompare(b.title));
 }

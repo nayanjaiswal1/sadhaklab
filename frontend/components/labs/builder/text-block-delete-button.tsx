@@ -1,6 +1,5 @@
 "use client";
 
-import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +17,7 @@ import {
 } from "@nayanjaiswal1/kit/ui/alert-dialog";
 import { deleteTextBlockAction } from "@/lib/labs/builder/actions";
 import ROUTES from "@/lib/routes";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface TextBlockDeleteButtonProps {
   blockId: string;
@@ -25,7 +25,7 @@ interface TextBlockDeleteButtonProps {
 
 export function TextBlockDeleteButton({ blockId }: TextBlockDeleteButtonProps) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
 
   const handleDelete = () =>
     startTransition(async () => {

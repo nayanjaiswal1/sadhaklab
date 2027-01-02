@@ -1,7 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatDateTime } from "@/lib/tickets/format";
 import { parseAsString, useQueryState } from "nuqs";
 import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 
@@ -26,6 +26,7 @@ interface TeamActivityFeedProps {
 }
 
 export function TeamActivityFeed({ teamId, teamName, activity }: TeamActivityFeedProps) {
+  const { formatDateTime } = useI18n();
   const [openTeamId, setOpenTeamId] = useQueryState("activity", parseAsString);
   const isOpen = openTeamId === teamId;
   const isEmpty = activity.commits.length === 0 && activity.merge_requests.length === 0 && !activity.pipeline;

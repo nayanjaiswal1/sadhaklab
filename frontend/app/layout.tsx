@@ -13,13 +13,15 @@ import { EMPTY_CONFIG, getFeatureConfig } from '@/lib/server/features'
 import { getMyPermissions } from '@/lib/server/permissions'
 import { getActiveLabSession } from '@/lib/server/labs'
 import { getCurrentOrgType, getCurrentOrgBranding } from '@/lib/orgs/server'
+import { getUnreadCount } from '@/lib/server/notifications'
+import { InitialUnreadProvider } from '@/lib/notifications/initial-unread'
 import { getPaymentsCurrency } from '@/lib/server/payments'
 import { SITE_DESCRIPTION, SITE_URL } from '@/lib/site'
 import { getKnowledgeChecksHidden, getUiPreferences } from '@/lib/server/ui-prefs'
 import { KnowledgeChecksProvider } from '@/lib/courses/knowledge-check-settings'
 import { accentTriples, isCustomAccent } from '@/lib/ui-accent'
 import { getCspNonce } from '@/lib/server/csp-nonce'
-import { getLocale, localeMessages, staleLocaleCookie } from '@/lib/server/i18n'
+import { getFormats, getLocale, localeMessages, staleLocaleCookie } from '@/lib/server/i18n'
 import { I18nProvider } from '@/lib/i18n/context'
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, localeDirection } from '@/lib/i18n/translate'
 import { Toaster } from '@nayanjaiswal1/kit/ui/sonner'
@@ -113,7 +115,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [nonce, locale] = await Promise.all([getCspNonce(), getLocale()])
+  const [nonce, locale, formats] = await Promise.all([getCspNonce(), getLocale(), getFormats()])
   return (
     <html
       suppressHydrationWarning
@@ -133,7 +135,7 @@ export default async function RootLayout({
           attribute="class"
           defaultTheme="system"
         >
-          <I18nProvider locale={locale} messages={localeMessages(locale)}>
+          <I18nProvider {...formats} locale={locale} messages={localeMessages(locale)}>
             <NuqsAdapter>
               <Suspense fallback={<PageSkeleton />}>
                 <AppProviders>{children}</AppProviders>
@@ -155,7 +157,7 @@ function accentScript(accent: string): string {
 }
 
 async function AppProviders({ children }: { children: React.ReactNode }) {
-  const [{ orgFeatures, entitlements, lockedInfo }, permissions, activeLabSession, orgType, currency, branding, uiPrefs, nonce, knowledgeChecksHidden, staleLocale] = await Promise.all([
+  const [{ orgFeatures, entitlements, lockedInfo }, permissions, activeLabSession, orgType, currency, branding, uiPrefs, nonce, knowledgeChecksHidden, staleLocale, unreadCount] = await Promise.all([
     getFeatureConfig().catch(() => EMPTY_CONFIG),
     getMyPermissions().catch(() => []),
     getActiveLabSession(),
@@ -166,6 +168,7 @@ async function AppProviders({ children }: { children: React.ReactNode }) {
     getCspNonce(),
     getKnowledgeChecksHidden(),
     staleLocaleCookie(),
+    getUnreadCount(),
   ])
 
   return (
@@ -184,7 +187,7 @@ async function AppProviders({ children }: { children: React.ReactNode }) {
                 <KnowledgeChecksProvider hidden={knowledgeChecksHidden}>
                   <AppMotionConfig>
                     <SiteBanner />
-                    {children}
+                    <InitialUnreadProvider value={unreadCount}>{children}</InitialUnreadProvider>
                     <LabProvisioningWatcher />
                     <ActiveLabsBar />
                   </AppMotionConfig>

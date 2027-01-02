@@ -60,7 +60,7 @@ type ActiveDialog =
   | null;
 
 export function PasskeyManager({ credentials }: PasskeyManagerProps) {
-  const { t, text, intlLocale } = useI18n();
+  const { t, text, formatDate } = useI18n();
   const [adding, setAdding] = useState(false);
   const [dialog, setDialog] = useState<ActiveDialog>(null);
 
@@ -155,7 +155,7 @@ export function PasskeyManager({ credentials }: PasskeyManagerProps) {
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">{cred.nickname}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t("Added {added} · Last used {used}", { added: formatOptionalDate(cred.created_at, { t, intlLocale }), used: formatOptionalDate(cred.last_used_at, { t, intlLocale }) })}
+                  {t("Added {added} · Last used {used}", { added: formatOptionalDate(cred.created_at, { t, formatDate }), used: formatOptionalDate(cred.last_used_at, { t, formatDate }) })}
                 </p>
               </div>
               <DropdownMenu>

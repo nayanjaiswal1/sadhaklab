@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import { nullIfMissing } from "@/lib/server/api";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -14,6 +14,8 @@ import { getMyPermissions } from "@/lib/server/permissions";
 import { getCurrentOrgType } from "@/lib/orgs/server";
 import { canManageGroup, groupTabs } from "@/lib/groups/group-tabs";
 import { EditGroupPanel } from "@/components/groups/edit-group-panel";
+import { sectionTitle } from "@/lib/server/section-title";
+import { CrumbName } from "@/components/shared/crumb-name";
 import { resolveTerminology } from "@/lib/terminology";
 import ROUTES from "@/lib/routes";
 
@@ -25,7 +27,7 @@ interface Props {
 export async function generateMetadata({ params }: Props) {
   const { groupId } = await params;
   const group = await getGroup(groupId).catch(nullIfMissing);
-  return { title: group ? group.name : "Group" };
+  return { title: await sectionTitle(group ? group.name : "Group") };
 }
 
 function parentChain(all: Group[], leaf: Group): GroupTrailItem[] {
@@ -40,6 +42,7 @@ function parentChain(all: Group[], leaf: Group): GroupTrailItem[] {
 }
 
 export default async function GroupLayout({ params, children }: Props) {
+  const { formatDate } = await getI18n();
   const { groupId } = await params;
   const [orgId, orgType, permissions, { entitlements }, allGroups] = await Promise.all([
     getCurrentOrgId(),
@@ -61,6 +64,7 @@ export default async function GroupLayout({ params, children }: Props) {
 
   return (
     <div className="page-container">
+      <CrumbName href={ROUTES.group(group.id)} name={group.name} />
       <GroupBreadcrumb rootLabel={t.classPlural} testsLabel={testsLabel} trail={trail} />
       <div className="page-header">
         <div className="flex items-center gap-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { ChevronDown } from "lucide-react";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
@@ -66,6 +66,7 @@ interface InviteRowProps {
 }
 
 function InviteRow({ groupId, invitation, indented }: InviteRowProps) {
+  const { formatDate } = useI18n();
   const status = inviteStatus(invitation);
   return (
     <div className={`flex items-center gap-3 px-3 py-2.5 text-sm ${indented ? "ps-8" : ""}`}>
@@ -96,6 +97,7 @@ interface InviteGroupProps {
 }
 
 function InviteGroup({ groupId, group }: InviteGroupProps) {
+  const { formatDate } = useI18n();
   if (group.length === 1) {
     return <InviteRow groupId={groupId} invitation={group[0]} />;
   }
@@ -119,7 +121,7 @@ function InviteGroup({ groupId, group }: InviteGroupProps) {
           ))}
         </span>
         <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-          {new Date(latestInvitedAt(group)).toLocaleDateString()}
+          {formatDate(new Date(latestInvitedAt(group)))}
         </span>
         <span className="w-16 shrink-0" />
       </summary>

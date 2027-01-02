@@ -1,6 +1,7 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { FilterPills } from "@/components/shared/filter-pills";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { fetchOrgJobs, fetchOrgJobStats } from "@/lib/jobs/server";
 import { OrgJobsTable } from "@/app/(app)/org/settings/jobs/org-jobs-table";
@@ -11,9 +12,10 @@ import ROUTES from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { getCurrentOrgId } from "@/lib/server/claims";
 
-export const metadata: Metadata = {
-  title: "Jobs · Organization settings",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Jobs · Organization settings") };
+}
 
 
 const STATUS_TABS = [
@@ -21,7 +23,7 @@ const STATUS_TABS = [
   { label: "Running",   value: "running" },
   { label: "Failed",    value: "failed" },
   { label: "Dead",      value: "dead" },
-  { label: "Completed", value: "success" },
+  { label: "Success",   value: "success" },
 ] as const;
 
 export default async function JobsPage({
@@ -29,6 +31,7 @@ export default async function JobsPage({
 }: {
   searchParams: Promise<{ status?: string; handler?: string }>;
 }) {
+  const { rich, t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_ORG)) {
     permissionDenied();
@@ -50,23 +53,22 @@ export default async function JobsPage({
 
   return (
     <div className="space-y-6">
+      {!stats && (
+        <p className="text-sm text-destructive" role="alert">{t("Couldn't load the job totals. Refresh to try again.")}</p>
+      )}
       {stats && (
         <div className="card-base p-4 flex flex-wrap items-center gap-4 text-sm">
           <span className="text-muted-foreground">
-            Running:{" "}
-            <span className="font-semibold text-foreground">{stats.running}</span>
-            <span className="text-muted-foreground"> / {stats.quota.max_concurrent} max</span>
+            {rich("Running: {running} / {max} max", { running: <span className="font-semibold text-foreground" key="running">{stats.running}</span>, max: stats.quota.max_concurrent })}
           </span>
           <span className="text-muted-foreground">
-            Queued:{" "}
-            <span className="font-semibold text-foreground">{stats.queued}</span>
-            <span className="text-muted-foreground"> / {stats.quota.max_queued} max</span>
+            {rich("Queued: {queued} / {max} max", { queued: <span className="font-semibold text-foreground" key="queued">{stats.queued}</span>, max: stats.quota.max_queued })}
           </span>
           <span className="text-muted-foreground">
-            Failed: <span className={cn("font-semibold", stats.failed > 0 ? "text-destructive" : "text-foreground")}>{stats.failed}</span>
+            {rich("Failed: {failed}", { failed: <span key="span" className={cn("font-semibold", stats.failed > 0 ? "text-destructive" : "text-foreground")}>{stats.failed}</span> })}
           </span>
           <span className="text-muted-foreground">
-            Dead: <span className={cn("font-semibold", stats.dead > 0 ? "text-destructive" : "text-foreground")}>{stats.dead}</span>
+            {rich("Dead: {dead}", { dead: <span key="span" className={cn("font-semibold", stats.dead > 0 ? "text-destructive" : "text-foreground")}>{stats.dead}</span> })}
           </span>
         </div>
       )}
@@ -74,50 +76,32 @@ export default async function JobsPage({
       <div className="card-base">
         <div className="page-header">
           <div>
-            <h2 className="subsection-title">Background jobs</h2>
+            <h2 className="subsection-title">{t("Background jobs")}</h2>
             <p className="text-sm text-muted-foreground">
-              Monitor and manage scheduled and one-time background tasks for your organization.
+              {t("Monitor and manage scheduled and one-time background tasks for your organization.")}
             </p>
           </div>
           {handler && (
             <Badge variant="secondary">
-              Handler: {handler}
+              {t("Handler: {handler}", { handler })}
             </Badge>
           )}
         </div>
 
-        <div
-          aria-label="Filter jobs by status"
-          className="flex gap-2 overflow-x-auto pb-2 mb-6"
-          role="tablist"
-        >
-          {STATUS_TABS.map((tab) => {
-            const isActive = status === tab.value || (tab.value === undefined && !status);
-            const href = tab.value
-              ? `?status=${tab.value}${handlerParam}`
-              : `?${handlerParam.slice(1)}`;
-            return (
-              <Link scroll={false}
-                aria-selected={isActive}
-                className={cn(
-                  "flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors duration-[--duration-fast]",
-                  isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground hover:text-foreground",
-                )}
-                href={href}
-                key={tab.label}
-                role="tab"
-              >
-                {tab.label}
-              </Link>
-            );
-          })}
+        <div className="mb-6">
+          <FilterPills
+            label={t("Filter jobs by status")}
+            pills={STATUS_TABS.map((tab) => ({
+              label: tab.label,
+              href: tab.value ? `?status=${tab.value}${handlerParam}` : `?${handlerParam.slice(1)}`,
+              active: tab.value === status,
+            }))}
+          />
         </div>
 
         {jobs.length === 0 ? (
           <div className="empty-state py-12">
-            <p className="text-sm text-muted-foreground">No jobs found for the selected filter.</p>
+            <p className="text-sm text-muted-foreground">{t("No jobs found for the selected filter.")}</p>
           </div>
         ) : (
           <OrgJobsTable filter={{ status, handler }} orgId={orgId} page={jobsToPage(jobsPage)} />

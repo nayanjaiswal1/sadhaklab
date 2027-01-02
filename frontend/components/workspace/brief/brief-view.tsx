@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ interface BriefViewProps {
 }
 
 export function BriefView({ workspaceId, wikiSpaceSlug, brief }: BriefViewProps) {
+  const { formatDate } = useI18n();
   const { atLeast, ledTrackIds } = useProjectRole();
   const [current, setCurrent] = useState(brief);
   const [pending, startTransition] = useTransition();

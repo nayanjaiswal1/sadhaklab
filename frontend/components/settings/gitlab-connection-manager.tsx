@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { toast } from "sonner";
 import { GitBranch } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -23,6 +24,7 @@ interface GitlabConnectionManagerProps {
 }
 
 export function GitlabConnectionManager({ connection, installationConnected }: GitlabConnectionManagerProps) {
+  const { t, formatDate } = useI18n();
 
   async function handleDisconnect() {
     const result = await disconnectGitlabAction();
@@ -57,7 +59,7 @@ export function GitlabConnectionManager({ connection, installationConnected }: G
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground truncate">@{connection.gitlab_username}</p>
               <p className="text-xs text-muted-foreground">
-                Connected {formatOptionalDate(connection.created_at)} · Last used {formatOptionalDate(connection.last_used_at)}
+                Connected {formatOptionalDate(connection.created_at, { t, formatDate })} · Last used {formatOptionalDate(connection.last_used_at, { t, formatDate })}
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
                 <Badge variant={connection.status === "active" ? "secondary" : "destructive"}>

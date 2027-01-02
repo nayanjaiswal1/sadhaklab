@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
@@ -65,6 +66,7 @@ interface Props {
 }
 
 export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, grantableOrgRoles }: Props) {
+  const { t, text } = useI18n();
   const [openId, setOpenId] = useQueryState("manageRoles");
   const open = openId === userId;
   const canManage = useHasPermission(PERMISSIONS.ADMIN.MANAGE_MEMBERS);
@@ -84,10 +86,10 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
       });
       if (updated !== null) {
         setCurrentOrgRole(role);
-        toast.success("Org role updated.");
+        toast.success(t("Org role updated."));
         router.refresh();
       } else {
-        toast.error("Failed to update org role.");
+        toast.error(t("Failed to update org role."));
       }
     });
   }
@@ -121,10 +123,10 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
         body: JSON.stringify({ role_id: roleId }),
       });
       if (assigned !== null) {
-        toast.success("Role assigned.");
+        toast.success(t("Role assigned."));
         await load();
       } else {
-        toast.error("Failed to assign role.");
+        toast.error(t("Failed to assign role."));
       }
     });
   }
@@ -135,10 +137,10 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
         method: "DELETE",
       });
       if (revoked !== null) {
-        toast.success("Role revoked.");
+        toast.success(t("Role revoked."));
         await load();
       } else {
-        toast.error("Failed to revoke role.");
+        toast.error(t("Failed to revoke role."));
       }
     });
   }
@@ -156,10 +158,10 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
         body: JSON.stringify({ permission_id: permissionId }),
       });
       if (granted !== null) {
-        toast.success("Permission granted.");
+        toast.success(t("Permission granted."));
         await load();
       } else {
-        toast.error("Failed to grant permission.");
+        toast.error(t("Failed to grant permission."));
       }
     });
   }
@@ -171,10 +173,10 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
         { method: "DELETE" },
       );
       if (revoked !== null) {
-        toast.success("Permission revoked.");
+        toast.success(t("Permission revoked."));
         await load();
       } else {
-        toast.error("Failed to revoke permission.");
+        toast.error(t("Failed to revoke permission."));
       }
     });
   }
@@ -189,7 +191,7 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
     <Dialog open={open} onOpenChange={(next) => void setOpenId(next ? userId : null)}>
       <DialogContent className="modal-responsive overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Manage roles: {userName}</DialogTitle>
+          <DialogTitle>{t("Manage roles: {userName}", { userName })}</DialogTitle>
         </DialogHeader>
 
         {data === null ? (
@@ -201,7 +203,7 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
           <>
             {currentOrgRole && (
               <section>
-                <h3 className="subsection-title mb-2">Organization role</h3>
+                <h3 className="subsection-title mb-2">{t("Organization role")}</h3>
                 {canManage ? (
                   <Select
                     disabled={isPending}
@@ -209,7 +211,7 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
                     onValueChange={(v) => updateOrgRole(v as OrgRole)}
                   >
                     <SelectTrigger
-                      aria-label={`Change org role for ${userName}`}
+                      aria-label={t("Change org role for {userName}", { userName })}
                       className="h-9 w-48"
                     >
                       <SelectValue />
@@ -217,7 +219,7 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
                     <SelectContent>
                       {ORG_ROLE_OPTIONS.filter((opt) => grantableOrgRoles.includes(opt.value)).map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
+                          {text(opt.label)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -229,13 +231,13 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
             )}
 
             <section className="mt-4">
-              <h3 className="subsection-title mb-2">Roles</h3>
+              <h3 className="subsection-title mb-2">{t("Roles")}</h3>
               <MultiSelectDropdown
                 disabled={!canManage || isPending}
                 options={data.allRoles
                   .filter((r) => !(r.is_system && r.name === OWNER_SYSTEM_ROLE))
                   .map((r) => ({ id: r.id, label: r.name }))}
-                placeholder="Search roles…"
+                placeholder={t("Search roles…")}
                 selected={new Set(data.assignedRoles.map((r) => r.id))}
                 onToggle={toggleRole}
               />
@@ -243,7 +245,7 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
 
             {canManagePermissions && (
               <section className="mt-4">
-                <h3 className="subsection-title mb-2">Custom permissions</h3>
+                <h3 className="subsection-title mb-2">{t("Custom permissions")}</h3>
                 <MultiSelectDropdown
                   disabled={isPending}
                   options={data.allPermissions.map((p) => ({
@@ -252,7 +254,7 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
                     sublabel: p.description || undefined,
                     group: p.module,
                   }))}
-                  placeholder="Search permissions…"
+                  placeholder={t("Search permissions…")}
                   selected={new Set(data.grantedOverrides.map((p) => p.id))}
                   onToggle={togglePermission}
                 />
@@ -261,13 +263,13 @@ export function ManageRolesDialog({ userId, userName, orgId, memberId, orgRole, 
 
             <section className="mt-4">
               <h3 className="subsection-title mb-2">
-                Effective permissions{" "}
+                {t("Effective permissions")}{" "}
                 <Badge className="ms-2" variant="secondary">
                   {data.effectivePerms.length}
                 </Badge>
               </h3>
               {data.effectivePerms.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No effective permissions.</p>
+                <p className="text-muted-foreground text-sm">{t("No effective permissions.")}</p>
               ) : (
                 <PermissionNameList catalog={data.allPermissions} codes={data.effectivePerms} />
               )}

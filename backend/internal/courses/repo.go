@@ -53,6 +53,9 @@ const courseRatingJoin = `
 			   FROM feedback WHERE subject_type='course' AND kind='rating' GROUP BY subject_id
 			 ) cr ON cr.course_id = c.id`
 
+const contentHoursSQL = `COALESCE((SELECT NULLIF(SUM(hm.estimated_minutes), 0) / 60.0 FROM course_modules hm
+			 WHERE hm.course_id = c.id AND hm.deleted_at IS NULL), c.estimated_hours)`
+
 type Repo struct {
 	pool *pgxpool.Pool
 }
@@ -159,10 +162,16 @@ func (r *Repo) ListCourses(ctx context.Context, orgID string, filter CourseFilte
 			where += fmt.Sprintf(" AND c.status = $%d", n)
 			args = append(args, filter.Status)
 			n++
+		} else {
+			where += " AND c.status <> '" + StatusArchived + "'"
 		}
 	} else {
+		status := StatusPublished
+		if filter.Status == StatusArchived {
+			status = StatusArchived
+		}
 		where += fmt.Sprintf(" AND c.status = $%d", n)
-		args = append(args, StatusPublished)
+		args = append(args, status)
 		n++
 	}
 	if filter.Difficulty != "" {
@@ -194,7 +203,7 @@ func (r *Repo) ListCourses(ctx context.Context, orgID string, filter CourseFilte
 	rows, err := r.pool.Query(ctx,
 		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url,
 		        c.difficulty, c.tags, c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public,
-		        c.estimated_hours, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
+		        `+contentHoursSQL+`, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
 		        c.starts_at, c.ends_at, c.certificate_threshold_percent, c.created_at, c.updated_at,
 		        (SELECT count(*) FROM enrollments e WHERE e.course_id = c.id)
 		 FROM courses c
@@ -291,7 +300,7 @@ func (r *Repo) ListPublicCourses(ctx context.Context, limit, offset int) ([]Cour
 	rows, err := r.pool.Query(ctx,
 		`SELECT c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url,
 		        c.difficulty, c.tags, c.status, c.forked_from_id, c.price_cents, c.is_free,
-		        c.is_public, c.estimated_hours, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
+		        c.is_public, `+contentHoursSQL+`, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
 		        c.starts_at, c.ends_at, c.certificate_threshold_percent, c.created_at, c.updated_at,
 		        (SELECT count(*) FROM enrollments e WHERE e.course_id = c.id)
 		 FROM courses c
@@ -1197,7 +1206,7 @@ func (r *Repo) GetMyEnrollments(ctx context.Context, userID, orgID string, archi
 		Select: `SELECT e.id, e.user_id, e.course_id, e.group_id, e.enrolled_by, e.enrolled_at, e.completed_at, e.archived_at,
 		        c.id, c.org_id, c.creator_id, c.title, c.slug, c.description, c.cover_url,
 		        c.difficulty, c.tags, c.status, c.forked_from_id, c.price_cents, c.is_free, c.is_public,
-		        c.estimated_hours, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
+		        ` + contentHoursSQL + `, c.duration_days, u.name, cr.avg_rating, COALESCE(cr.review_count, 0),
 		        c.starts_at, c.ends_at, c.certificate_threshold_percent, c.created_at, c.updated_at,
 		        (SELECT count(*) FROM enrollments ce WHERE ce.course_id = c.id),
 		        COALESCE(mp.completed, 0), COALESCE(mp.total, 0), COALESCE(mp.pct, 0), mp.last_activity_at

@@ -1,9 +1,11 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Input } from "@nayanjaiswal1/kit/ui/input";
+import { Label } from "@nayanjaiswal1/kit/ui/label";
 import { Switch } from "@nayanjaiswal1/kit/ui/switch";
 import { FEATURE_META, type Feature } from "@/lib/features";
 import type { PlanLimit } from "@/lib/server/entitlements";
@@ -29,6 +31,7 @@ interface PlanLimitRowProps {
 }
 
 export function PlanLimitRow({ tierId, limit }: PlanLimitRowProps) {
+  const { t, text } = useI18n();
   const [isPending, startTransition] = useTransition();
   const [boolValue, setBoolValue] = useState(limit.bool_value ?? false);
   const unit = MB_KEYS.has(limit.feature_key) ? BYTES_PER_MB : 1;
@@ -38,9 +41,9 @@ export function PlanLimitRow({ tierId, limit }: PlanLimitRowProps) {
   if (limit.kind === "gate") {
     return (
       <div className="flex-between gap-4 border-b border-border py-3 last:border-0">
-        <p className="text-sm font-medium text-foreground">{labelFor(limit.feature_key)}</p>
+        <p className="text-sm font-medium text-foreground">{text(labelFor(limit.feature_key))}</p>
         <Switch
-          aria-label={`Toggle ${labelFor(limit.feature_key)}`}
+          aria-label={text(labelFor(limit.feature_key))}
           checked={boolValue}
           disabled={isPending}
           onCheckedChange={(next) => {
@@ -50,10 +53,10 @@ export function PlanLimitRow({ tierId, limit }: PlanLimitRowProps) {
               const res = await updatePlanLimitAction(tierId, limit.feature_key, { kind: "gate", bool_value: next });
               if (res.error) {
                 setBoolValue(prev);
-                toast.error(res.error);
+                toast.error(text(res.error));
                 return;
               }
-              toast.success(`${labelFor(limit.feature_key)} updated.`);
+              toast.success(t("{featureKey} updated.", { featureKey: labelFor(limit.feature_key) }));
             });
           }}
         />
@@ -63,10 +66,11 @@ export function PlanLimitRow({ tierId, limit }: PlanLimitRowProps) {
 
   return (
     <div className="flex-between gap-4 border-b border-border py-3 last:border-0">
-      <p className="text-sm font-medium text-foreground">{labelFor(limit.feature_key)}</p>
+      <Label htmlFor={`limit-${tierId}-${limit.feature_key}`}>{text(labelFor(limit.feature_key))}</Label>
       <div className="flex items-center gap-2">
         <Input
           className="w-24"
+          id={`limit-${tierId}-${limit.feature_key}`}
           disabled={isPending}
           min={0}
           type="number"
@@ -82,15 +86,15 @@ export function PlanLimitRow({ tierId, limit }: PlanLimitRowProps) {
               });
               if (res.error) {
                 setNumericValue(shown);
-                toast.error(res.error);
+                toast.error(text(res.error));
                 return;
               }
-              toast.success(`${labelFor(limit.feature_key)} updated.`);
+              toast.success(t("{featureKey} updated.", { featureKey: labelFor(limit.feature_key) }));
             });
           }}
           onChange={(e) => setNumericValue(e.target.value)}
         />
-        <span className="text-xs text-muted-foreground">{unit === 1 ? `/ ${limit.period}` : "MB"}</span>
+        <span className="text-xs text-muted-foreground">{unit === 1 ? `/ ${limit.period}` : t("MB")}</span>
       </div>
     </div>
   );

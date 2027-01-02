@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { PLACEHOLDER_DOMAIN } from "@/lib/constants";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,8 +40,9 @@ interface GitlabInstallationFormProps {
 }
 
 export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<InstallFormData>({
-    resolver: zodResolver(InstallSchema),
+    resolver: withLocalizedErrors(zodResolver(InstallSchema), text),
     defaultValues: { name: "", authKind: "pat", baseUrl: "", personalAccessToken: "", oauthClientId: "", oauthClientSecret: "" },
   });
   const authKind = useWatch({ control: form.control, name: "authKind" });
@@ -54,10 +57,10 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
         oauthClientSecret: data.oauthClientSecret,
       });
       if (result.error) {
-        toast.error(result.error);
+        toast.error(text(result.error));
         return;
       }
-      toast.success(`"${data.name}" connected.`);
+      toast.success(t("\"{name}\" connected.", { name: data.name }));
       onDone();
       return;
     }
@@ -69,7 +72,7 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
       oauthClientSecret: data.oauthClientSecret,
     });
     if (result.error) {
-      toast.error(result.error);
+      toast.error(text(result.error));
       return;
     }
     if (result.data?.authorize_url) {
@@ -82,9 +85,9 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
       <form className="form-stack rounded-lg border border-dashed border-border p-4" method="post" onSubmit={form.handleSubmit(onSubmit)}>
         <FormInputField
           control={form.control}
-          label="Connection name"
+          label={t("Connection name")}
           name="name"
-          placeholder="e.g. GitLab.com, Self-hosted EU"
+          placeholder={t("e.g. GitLab.com, Self-hosted EU")}
         />
 
         <FormField
@@ -92,16 +95,16 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
           name="authKind"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>How should MindForge authenticate?</FormLabel>
+              <FormLabel>{t("How should MindForge authenticate?")}</FormLabel>
               <FormControl>
                 <RadioGroup className="grid-cols-1 sm:grid-cols-2" value={field.value} onValueChange={field.onChange}>
                   <label className="flex items-center gap-2 rounded-md border border-border p-3 text-sm" htmlFor="auth-kind-pat">
                     <RadioGroupItem id="auth-kind-pat" value="pat" />
-                    Personal access token
+                    {t("Personal access token")}
                   </label>
                   <label className="flex items-center gap-2 rounded-md border border-border p-3 text-sm" htmlFor="auth-kind-oauth">
                     <RadioGroupItem id="auth-kind-oauth" value="oauth" />
-                    OAuth application
+                    {t("OAuth application")}
                   </label>
                 </RadioGroup>
               </FormControl>
@@ -112,32 +115,32 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
 
         <FormInputField
           control={form.control}
-          label="GitLab instance URL"
+          label={t("GitLab instance URL")}
           name="baseUrl"
-          placeholder={`https://gitlab.${PLACEHOLDER_DOMAIN}`}
+          placeholder={t("https://gitlab.{PLACEHOLDERDOMAIN}", { PLACEHOLDERDOMAIN: PLACEHOLDER_DOMAIN })}
         />
 
         {authKind === "pat" ? (
           <FormInputField
             autoComplete="off"
             control={form.control}
-            label="Personal access token"
+            label={t("Personal access token")}
             name="personalAccessToken"
-            placeholder="glpat-…"
+            placeholder={t("glpat-…")}
             type="password"
           />
         ) : (
           <>
             <FormInputField
               control={form.control}
-              label="OAuth application client ID"
+              label={t("OAuth application client ID")}
               name="oauthClientId"
             />
             <FormInputField
               autoComplete="off"
               control={form.control}
-              description={`Only needed if the application isn't marked "public"/PKCE-only.`}
-              label="OAuth application client secret (optional)"
+              description={t("Only needed if the application isn't marked \"public\"/PKCE-only.")}
+              label={t("OAuth application client secret (optional)")}
               name="oauthClientSecret"
               type="password"
             />
@@ -147,18 +150,17 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
         {authKind === "pat" && (
           <div className="rounded-lg border border-dashed border-border p-4 space-y-4">
             <p className="text-xs text-muted-foreground">
-              Optional. Also register an OAuth application so members can personally connect
-              their own GitLab accounts, even though this connection itself uses a token.
+              {t("Optional. Also register an OAuth application so members can personally connect their own GitLab accounts, even though this connection itself uses a token.")}
             </p>
             <FormInputField
               control={form.control}
-              label="OAuth application client ID (optional)"
+              label={t("OAuth application client ID (optional)")}
               name="oauthClientId"
             />
             <FormInputField
               autoComplete="off"
               control={form.control}
-              label="OAuth application client secret (optional)"
+              label={t("OAuth application client secret (optional)")}
               name="oauthClientSecret"
               type="password"
             />
@@ -167,10 +169,10 @@ export function GitlabInstallationForm({ onDone }: GitlabInstallationFormProps) 
 
         <div className="flex gap-2">
           <Button disabled={form.formState.isSubmitting} type="submit">
-            {form.formState.isSubmitting ? "Connecting…" : "Connect"}
+            {form.formState.isSubmitting ? t("Connecting…") : t("Connect")}
           </Button>
           <Button type="button" variant="outline" onClick={onDone}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </form>

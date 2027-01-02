@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,17 +17,6 @@ import type { Group, OrgMemberSummary } from "@/lib/server/groups";
 import { DateInput } from "@/components/shared/date-input";
 
 const NONE = "__none__";
-
-function isoToLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localInputToIso(value: string | undefined): string | null {
-  return value ? new Date(value).toISOString() : null;
-}
 
 function trimmedOrNull(value: string | undefined): string | null {
   const v = value?.trim();
@@ -58,6 +49,7 @@ interface GroupFormProps {
 }
 
 export function GroupForm({ groups, orgMembers = [], presetParentId, onDone, editingGroup }: GroupFormProps) {
+  const { timeZone } = useI18n();
   const form = useForm<FormValues>({
     resolver: zodResolver(Schema),
     defaultValues: {
@@ -66,8 +58,8 @@ export function GroupForm({ groups, orgMembers = [], presetParentId, onDone, edi
       level_label: editingGroup?.level_label ?? "",
       parent_id: presetParentId ?? NONE,
       mentor_id: NONE,
-      starts_at: isoToLocalInput(editingGroup?.starts_at ?? null),
-      ends_at: isoToLocalInput(editingGroup?.ends_at ?? null),
+      starts_at: (editingGroup?.starts_at ? isoToInput(editingGroup?.starts_at, timeZone) : ""),
+      ends_at: (editingGroup?.ends_at ? isoToInput(editingGroup?.ends_at, timeZone) : ""),
       max_members: editingGroup?.max_members ? String(editingGroup.max_members) : "",
     },
   });
@@ -77,8 +69,8 @@ export function GroupForm({ groups, orgMembers = [], presetParentId, onDone, edi
       name: data.name,
       description: trimmedOrNull(data.description),
       level_label: trimmedOrNull(data.level_label),
-      starts_at: localInputToIso(data.starts_at),
-      ends_at: localInputToIso(data.ends_at),
+      starts_at: (data.starts_at ? inputToIso(data.starts_at, timeZone) : null),
+      ends_at: (data.ends_at ? inputToIso(data.ends_at, timeZone) : null),
       max_members: data.max_members ? Number(data.max_members) : null,
     };
     const res = editingGroup

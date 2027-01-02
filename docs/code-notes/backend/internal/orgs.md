@@ -946,3 +946,10 @@ Step 2 — Auth config
 Step 3 — Plan
 
 Step 4 — Invites (handled via POST /invites, not stored here)
+
+## types.go
+
+### `var invitableRoles`
+
+The roles the `org_invites` check constraint accepts. Without this check a bulk invite with another role (`student`) was accepted,
+then every row failed inside the job and nobody was told.

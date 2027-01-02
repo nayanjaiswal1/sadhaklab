@@ -106,6 +106,12 @@ export const SETTINGS_NAV: NavGroup[] = [
       { label: "Earnings",     href: ROUTES.EARNINGS,              icon: TicketPercent, exact: true, publicReason: "every signed-in user sees only their own referral and course earnings" },
     ],
   },
+  {
+    label: "Organization",
+    items: [
+      { label: "Session booking", href: ROUTES.SESSION_BOOKING_SETTINGS, icon: Calendar, exact: true, description: "Booking policy, credit packs and grants", requiredPermission: PERMISSIONS.MENTORING.MANAGE_BOOKING_POLICY },
+    ],
+  },
 ];
 
 export const ALL_NAV_ITEMS: Record<string, NavItem> = {
@@ -211,7 +217,7 @@ export const ALL_NAV_ITEMS: Record<string, NavItem> = {
     description:         "Booking policy, credit packs and grants",
     href:               ROUTES.SESSION_BOOKING_SETTINGS,
     icon:               Calendar,
-    requiredPermission: PERMISSIONS.MENTORING.MANAGE_SESSION_BOOKING,
+    requiredPermission: PERMISSIONS.MENTORING.MANAGE_BOOKING_POLICY,
   },
   calendar: {
     label:              "Calendar",

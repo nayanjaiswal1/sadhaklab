@@ -178,11 +178,19 @@ has already been redeemed) and coupons_window_check (expires_at
 moved to or before starts_at) both land here — named explicitly
 so the client is told which rule it actually broke.
 
-### `func (Repo) Deactivate`
+### `func (Repo) SetActive`
 
-Deactivate soft-deletes a coupon (is_active = false) — a coupon with
-redemptions is never hard-deleted, since coupon_redemptions and
-purchases both reference it for audit/refund purposes.
+SetActive turns a coupon on or off. New coupons start inactive unless the
+creator turns "Active now" on, so a code can be checked before learners use it.
+
+### `func (Repo) Delete`
+
+Delete hard-deletes a coupon only when nothing points at it. Any
+coupon_redemptions row or any purchase (pending, completed or refunded; a
+refund drops the redemption but keeps purchases.coupon_id) returns ErrInUse,
+sent as 409 `coupon_in_use`. The FKs would otherwise cascade the redemptions
+away and null the purchase's coupon. The row lock (FOR UPDATE) also blocks a
+checkout inserting a purchase for the coupon between the check and the delete.
 
 ## repo_test.go
 

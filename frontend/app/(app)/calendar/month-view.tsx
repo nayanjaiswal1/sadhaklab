@@ -1,15 +1,16 @@
 "use client";
 
+import { firstWeekday } from "@/lib/i18n/region";
+import { useI18n } from "@/lib/i18n/context";
 import { getMonthGridDays, isSameDay } from "@/app/(app)/calendar/calendar-math";
 import { AgendaDayGroup } from "@/app/(app)/calendar/agenda-day-group";
 import { EventBlock, layerMetaFor, primaryLayerFor } from "@/app/(app)/calendar/event-block";
-import { EnhancedQuickCreate } from "@/app/(app)/calendar/enhanced-quick-create";
+import { QuickCreatePopover } from "@/app/(app)/calendar/quick-create-popover";
 import { useNow } from "@/app/(app)/calendar/use-now";
-import { Popover, PopoverAnchor, PopoverContent } from "@nayanjaiswal1/kit/ui/popover";
+import { Popover, PopoverAnchor } from "@nayanjaiswal1/kit/ui/popover";
 import type { CalendarEvent, CalendarEventPriority } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_CHIPS = 3;
 
 interface MonthViewProps {
@@ -43,8 +44,11 @@ export function MonthView({
   onCreateSubmit,
   onCreateCancel,
 }: MonthViewProps) {
+  const { formatDate, intlLocale, plural, t } = useI18n();
   const now = useNow();
-  const days = getMonthGridDays(anchor).map((day) => ({
+  const gridDays = getMonthGridDays(anchor, firstWeekday(intlLocale));
+  const weekdays = gridDays.slice(0, 7).map((d) => formatDate(d, { weekday: "short", timeZone: undefined }));
+  const days = gridDays.map((day) => ({
     day,
     inMonth: day.getMonth() === anchor.getMonth(),
     isToday: Boolean(now && isSameDay(day, now)),
@@ -58,7 +62,7 @@ export function MonthView({
     <div className="flex flex-col gap-6">
       <div className="overflow-hidden rounded-lg border border-border bg-border">
         <div className="grid grid-cols-7 gap-px">
-          {WEEKDAY_LABELS.map((label) => (
+          {weekdays.map((label) => (
             <div className="bg-muted py-2 text-center text-xs font-medium text-muted-foreground" key={label}>
               <abbr className="no-underline" title={label}>
                 <span className="sm:hidden">{label.charAt(0)}</span>
@@ -74,9 +78,11 @@ export function MonthView({
                 <PopoverAnchor asChild>
                   {/* eslint-disable jsx-a11y/prefer-tag-over-role -- the day cell hosts nested interactive EventBlocks and dnd handlers; a native <button> cannot contain interactive elements */}
                   <div
-                    aria-label={`${day.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, ${
-                      dayEvents.length === 1 ? "1 event" : `${dayEvents.length} events`
-                    }. Press Enter to add an event.`}
+                    aria-label={plural(
+                      { one: "{date}, {count} event. Press Enter to add an event.", other: "{date}, {count} events. Press Enter to add an event." },
+                      dayEvents.length,
+                      { date: formatDate(day, { weekday: "long", month: "long", day: "numeric", timeZone: undefined }) },
+                    )}
                     className={cn(
                       "relative flex min-h-16 cursor-pointer flex-col gap-1 p-1 transition-colors duration-fast ease-smooth sm:min-h-28 sm:p-1.5",
                       inMonth ? "bg-card hover:bg-muted" : "bg-muted",
@@ -139,20 +145,13 @@ export function MonthView({
                   {/* eslint-enable jsx-a11y/prefer-tag-over-role */}
                 </PopoverAnchor>
                 {isCreatingHere && (
-                  <PopoverContent
-                    align="start"
-                    aria-label="New event"
-                    className="w-96 max-w-[calc(100vw-2rem)]"
-                    collisionPadding={16}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <EnhancedQuickCreate
-                      defaultEnd={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 30)}
-                      defaultStart={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0)}
-                      onCancel={onCreateCancel}
-                      onCreate={onCreateSubmit}
-                    />
-                  </PopoverContent>
+                  <QuickCreatePopover
+                    beside
+                    defaultEnd={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 30)}
+                    defaultStart={new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0)}
+                    onCancel={onCreateCancel}
+                    onCreate={onCreateSubmit}
+                  />
                 )}
               </Popover>
             );
@@ -162,7 +161,7 @@ export function MonthView({
 
       <div className="flex flex-col gap-4 sm:hidden">
         {monthDaysWithEvents.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">Nothing scheduled this month. Tap a day to add an event.</p>
+          <p className="text-center text-sm text-muted-foreground">{t("Nothing scheduled this month. Tap a day to add an event.")}</p>
         ) : (
           monthDaysWithEvents.map(({ day, dayEvents, isToday }) => (
             <AgendaDayGroup

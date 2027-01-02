@@ -125,6 +125,7 @@ var domainErrors = map[error]httputil.ErrSpec{
 	ErrNotFound:             {Status: http.StatusNotFound, Message: "Not found."},
 	ErrForbidden:            {Status: http.StatusForbidden, Message: "Access denied."},
 	ErrConflict:             {Status: http.StatusConflict, Message: "Conflict."},
+	ErrNotArchived:          {Status: http.StatusConflict, Code: "course_not_archived", Message: "Archive the course before you delete it."},
 	ErrVideoStorage:         {Status: http.StatusServiceUnavailable, Code: "video_storage_unavailable", Message: "Video storage is not available right now. Try again in a few minutes."},
 	servable.ErrNotServable: {Status: http.StatusConflict, Code: "course_not_servable", Message: "This course is temporarily unavailable."},
 	geo.ErrNotAllowed:       {Status: http.StatusForbidden, Code: "geo_not_allowed", Message: "This course is not available in your country."},
@@ -139,6 +140,11 @@ var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went 
 	var blocked PublishBlockedError
 	if errors.As(err, &blocked) {
 		httputil.WriteFieldErrors(w, http.StatusUnprocessableEntity, blocked.Problems)
+		return true
+	}
+	var undeletable DeleteBlockedError
+	if errors.As(err, &undeletable) {
+		httputil.WriteErrorCode(w, http.StatusConflict, "course_delete_blocked", undeletable.UserMessage())
 		return true
 	}
 	var ve ValidationError
@@ -312,6 +318,17 @@ func (h *Handler) ListCourses(w http.ResponseWriter, r *http.Request) {
 
 	if httputil.QueryStr(r, "role") == "instructor" {
 		filter.CreatorID = &claims.UserID
+	}
+	if filter.Status == StatusArchived && filter.CreatorID == nil {
+		allowed, err := h.authzSvc.HasPermission(r.Context(), claims.UserID, claims.OrgID, PermissionDelete)
+		if err != nil {
+			writeDomainError(w, err)
+			return
+		}
+		if !allowed {
+			writeDomainError(w, ErrForbidden)
+			return
+		}
 	}
 	courses, total, err := h.repo.ListCourses(r.Context(), claims.OrgID, filter)
 	if err != nil {

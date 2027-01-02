@@ -32,6 +32,7 @@ import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
 import { getI18n } from "@/lib/server/i18n";
 
 const CONTINUE_LIMIT = 3;
+const ARCHIVED_LIMIT = 100;
 
 function catalogSplit(courses: Course[], t: Translate["t"]): string[] {
   const published = courses.filter((c) => c.status === "published");
@@ -86,13 +87,15 @@ async function CatalogFilters({
   basePath,
   filters,
   catalog,
+  canSeeArchived,
 }: {
   basePath: string;
   filters: CourseFilterState;
   catalog: Promise<Course[]>;
+  canSeeArchived: boolean;
 }) {
   const [courses, currency] = await Promise.all([catalog, getPaymentsCurrency()]);
-  return <CourseFilters basePath={basePath} currency={currency} filters={filters} courses={courses} />;
+  return <CourseFilters basePath={basePath} canSeeArchived={canSeeArchived} currency={currency} filters={filters} courses={courses} />;
 }
 
 interface CourseGridProps {
@@ -115,10 +118,11 @@ async function CourseGrid({
   canViewAnalytics,
 }: CourseGridProps) {
   const { t, plural } = await getI18n();
+  const archived = filters.status === "archived";
   const [courses, enrolled, ownCourses, currency, wishlistIds] = await Promise.all([
     catalog,
     enrollments,
-    canManage ? getCourses("?role=instructor") : Promise.resolve([]),
+    canManage && !archived ? getCourses("?role=instructor") : Promise.resolve([]),
     getPaymentsCurrency(),
     getWishlistIds(),
   ]);
@@ -186,12 +190,14 @@ async function CourseGrid({
           const e = enrolledMap.get(course.id);
           return (
             <CourseCard
+              canDelete={archived}
               canEdit={canEdit}
               canViewAnalytics={canViewAnalytics}
               course={course}
               enrolled={Boolean(e)}
+              href={archived && canEdit ? ROUTES.courseEdit(course.slug) : undefined}
               key={course.id}
-              owned={ownedIds.has(course.id)}
+              owned={archived || ownedIds.has(course.id)}
               progress={e?.progress}
               progressPct={e?.progress.pct}
               wishlisted={wishlist.has(course.id)}
@@ -221,15 +227,17 @@ export async function CatalogPage({
   basePath: string;
 }) {
   const { t } = await getI18n();
-  const filters = parseCourseFilters(await searchParams);
   const permissions = await getMyPermissions();
+  const canSeeArchived = permissions.includes(PERMISSIONS.COURSES.DELETE);
+  const parsed = parseCourseFilters(await searchParams);
+  const filters = parsed.status === "archived" && !canSeeArchived ? { ...parsed, status: "" } : parsed;
   const canManage = permissions.includes(PERMISSIONS.COURSES.CREATE);
   const canEdit = permissions.includes(PERMISSIONS.COURSES.EDIT);
   const canViewAnalytics = permissions.includes(
     PERMISSIONS.COURSES.VIEW_ANALYTICS,
   );
   const enrollments = getEnrollments();
-  const catalog = getCourses();
+  const catalog = getCourses(filters.status === "archived" ? `?status=archived&limit=${ARCHIVED_LIMIT}` : "");
   const gridKey = JSON.stringify(filters);
 
   return (
@@ -283,7 +291,7 @@ export async function CatalogPage({
       </Suspense>
       <h2 className="section-title mb-4">{t("All courses")}</h2>
       <Suspense fallback={<CourseFilters basePath={basePath} filters={filters} />}>
-        <CatalogFilters basePath={basePath} catalog={catalog} filters={filters} />
+        <CatalogFilters basePath={basePath} canSeeArchived={canSeeArchived} catalog={catalog} filters={filters} />
       </Suspense>
       <Suspense fallback={<CourseGridSkeleton />} key={gridKey}>
         <CourseGrid

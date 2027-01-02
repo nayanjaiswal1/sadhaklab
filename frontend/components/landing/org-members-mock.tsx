@@ -1,11 +1,12 @@
+import { roleLabel } from "@/components/landing/org-landing-content";
 import { cn } from "@/lib/utils";
 
 const MEMBERS = [
-  { name: "Anita Rao", role: "Admin", batch: "All batches", tint: "bg-fanout-clay-tint" },
-  { name: "Dev Malhotra", role: "Instructor", batch: "Backend 7", tint: "bg-fanout-sun-tint" },
-  { name: "Sana Iyer", role: "Mentor", batch: "Backend 7", tint: "bg-fanout-sky-tint" },
-  { name: "Kabir Shah", role: "Member", batch: "Backend 7", tint: "bg-fanout-olive-tint" },
-  { name: "Meera Nair", role: "Member", batch: "Data 3", tint: "bg-fanout-olive-tint" },
+  { name: "Anita Rao", role: "tenant_admin", batch: "All batches", tint: "bg-fanout-clay-tint" },
+  { name: "Dev Malhotra", role: "instructor", batch: "Backend 7", tint: "bg-fanout-sun-tint" },
+  { name: "Sana Iyer", role: "mentor", batch: "Backend 7", tint: "bg-fanout-sky-tint" },
+  { name: "Kabir Shah", role: "member", batch: "Backend 7", tint: "bg-fanout-olive-tint" },
+  { name: "Meera Nair", role: "member", batch: "Data 3", tint: "bg-fanout-olive-tint" },
 ] as const;
 
 const ROW = "grid grid-cols-[1fr_auto] items-center gap-4 px-5 sm:grid-cols-[2fr_1fr_1fr]";
@@ -27,7 +28,7 @@ export function OrgMembersMock() {
           <li className={cn(ROW, "py-3.5 text-sm")} key={name}>
             <span className="font-medium">{name}</span>
             <span>
-              <span className={cn(tint, "rounded-full px-3 py-1 text-xs font-medium")}>{role}</span>
+              <span className={cn(tint, "rounded-full px-3 py-1 text-xs font-medium")}>{roleLabel(role)}</span>
             </span>
             <span className="hidden text-muted-foreground sm:block">{batch}</span>
           </li>

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ShieldAlert, ShieldCheck, Info, AlertTriangle } from "lucide-react";
@@ -52,6 +53,7 @@ function countBySeverity(events: ProctoringEvent[], severity: string) {
 }
 
 export default async function ProctoringLogPage({ params, searchParams }: PageProps) {
+  const { formatTime } = await getI18n();
   const { id } = await params;
   const { heartbeats } = await searchParams;
   const showHeartbeats = heartbeats === "1";
@@ -192,7 +194,7 @@ export default async function ProctoringLogPage({ params, searchParams }: PagePr
                   </div>
                   <div className="shrink-0 text-end">
                     <p className="text-xs text-muted-foreground tabular-nums">
-                      {ts.toLocaleTimeString()}
+                      {formatTime(ts, { timeStyle: "medium" })}
                     </p>
                     {elapsed !== null && (
                       <p className="text-xs text-muted-foreground tabular-nums">

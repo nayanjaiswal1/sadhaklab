@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import { UserLink } from "@/components/shared/user-link";
 import { RemoveMemberButton } from "@/app/(app)/groups/[groupId]/remove-member-button";
@@ -11,6 +13,7 @@ interface WaitlistListProps {
 }
 
 export function WaitlistList({ groupId, capacity, entries }: WaitlistListProps) {
+  const { formatDate } = useI18n();
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby="waitlist-heading" className="card-base flex flex-col gap-3">

@@ -17,7 +17,7 @@ func runPublish(args []string) error {
 	fs := newFlagSet("publish")
 	bundles := fs.String("bundles", "", "directory of bundle course folders (required)")
 	course := fs.String("course", "", "publish only this course slug")
-	all := fs.Bool("all", false, "publish every bundle course in plan order, stopping at the first failure")
+	all := fs.Bool("all", false, "publish every course folder under --bundles (the original courses first), stopping at the first failure")
 	vres := fs.String("verify-result", "", "`mf verify --out` JSON for --course; for --all a directory holding <slug>.json per course")
 	blocks := fs.Bool("blocks-verified", false, "attest that CI's `coursegen blocks verify` stage passed (covers recipe/code labs the verifier skips); pass only after that stage succeeded")
 	served := fs.String("served-images", "", "file of \"<image> <id>\" lines naming the lab images the platform serves; a verify result from other images is refused")
@@ -33,7 +33,10 @@ func runPublish(args []string) error {
 	if *all == (*course != "") {
 		return errors.New("exactly one of --course and --all is required")
 	}
-	slugs := contentrelease.BackfillOrder
+	slugs, err := publishSlugs(*bundles)
+	if err != nil {
+		return err
+	}
 	if *course != "" {
 		if !slices.Contains(slugs, *course) {
 			return fmt.Errorf("unknown course %q (known: %v)", *course, slugs)
@@ -43,7 +46,6 @@ func runPublish(args []string) error {
 
 	var servedImages map[string]string
 	if *served != "" {
-		var err error
 		if servedImages, err = readImageIDs(*served); err != nil {
 			return err
 		}
@@ -91,6 +93,20 @@ func runPublish(args []string) error {
 		}
 	}
 	return nil
+}
+
+func publishSlugs(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("--bundles: %w", err)
+	}
+	slugs := slices.Clone(contentrelease.BackfillOrder)
+	for _, e := range entries {
+		if e.IsDir() && !slices.Contains(slugs, e.Name()) {
+			slugs = append(slugs, e.Name())
+		}
+	}
+	return slugs, nil
 }
 
 func readVerifyResult(path string) (*verify.Result, error) {

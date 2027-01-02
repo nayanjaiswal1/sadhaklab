@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { CalendarX2 } from "lucide-react";
 import { isSameDay } from "@/app/(app)/calendar/calendar-math";
 import { AgendaDayGroup } from "@/app/(app)/calendar/agenda-day-group";
@@ -23,6 +24,7 @@ function taskSort(a: CalendarEvent, b: CalendarEvent): number {
 }
 
 export function AgendaView({ anchor, events, currentUserId, tasksOnly = false, onEventClick, onToggleComplete }: AgendaViewProps) {
+  const { t } = useI18n();
   const now = useNow();
   const days = Array.from({ length: 30 }, (_, i) => {
     const d = new Date(anchor);
@@ -46,8 +48,8 @@ export function AgendaView({ anchor, events, currentUserId, tasksOnly = false, o
       <div className="empty-state rounded-lg border border-dashed border-border">
         <CalendarX2 aria-hidden className="empty-state-icon" />
         <div className="flex flex-col gap-1">
-          <p className="font-medium text-foreground">{tasksOnly ? "No tasks in the next 30 days" : "Nothing scheduled in the next 30 days"}</p>
-          <p className="text-sm">Use New event to block out time, or step forward to look further ahead.</p>
+          <p className="font-medium text-foreground">{tasksOnly ? t("No tasks in the next 30 days") : t("Nothing scheduled in the next 30 days")}</p>
+          <p className="text-sm">{t("Use New event to block out time, or step forward to look further ahead.")}</p>
         </div>
       </div>
     );

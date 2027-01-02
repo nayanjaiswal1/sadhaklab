@@ -304,3 +304,71 @@ func TestConsumeTx_MaxPerUserAllowsThatManyThenRefuses(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteKeepsCouponsThatWereUsed(t *testing.T) {
+	pool := testPool(t)
+	repo := NewRepo(pool)
+	ctx := context.Background()
+
+	orgID, otherOrg := seedTestOrg(t, pool), seedTestOrg(t, pool)
+	userID := seedTestUser(t, pool)
+	courseID := seedTestCourse(t, pool, orgID, userID)
+	unused := seedTestCoupon(t, pool, orgID, nil)
+	redeemed := seedTestCoupon(t, pool, orgID, nil)
+	refunded := seedTestCoupon(t, pool, orgID, nil)
+
+	purchaseID := seedTestPurchase(t, pool, orgID, userID, courseID)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if err := repo.ConsumeTx(ctx, tx, redeemed, userID, purchaseID, 100); err != nil {
+		t.Fatalf("consume: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE purchases SET coupon_id = $1 WHERE id = $2`, refunded, purchaseID); err != nil {
+		t.Fatalf("link purchase: %v", err)
+	}
+
+	for name, tc := range map[string]struct {
+		org, id string
+		want    error
+	}{
+		"another organization": {otherOrg, unused, ErrNotFound},
+		"redeemed":             {orgID, redeemed, ErrInUse},
+		"only on a purchase":   {orgID, refunded, ErrInUse},
+		"never used":           {orgID, unused, nil},
+	} {
+		if _, err := repo.Delete(ctx, tc.org, tc.id); !errors.Is(err, tc.want) {
+			t.Errorf("%s: got %v, want %v", name, err, tc.want)
+		}
+	}
+}
+
+func TestSetActiveIsScopedToTheOrganization(t *testing.T) {
+	pool := testPool(t)
+	repo := NewRepo(pool)
+	ctx := context.Background()
+	orgID, otherOrg := seedTestOrg(t, pool), seedTestOrg(t, pool)
+
+	created, err := repo.Create(ctx, Coupon{
+		OrgID: orgID, Code: "STARTSOFF", DiscountType: DiscountTypePercent, DiscountValue: 10, MaxPerUser: 1,
+	}, nil)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if created.IsActive {
+		t.Error("a coupon created without is_active must start inactive")
+	}
+	if _, err := repo.SetActive(ctx, otherOrg, created.ID, true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another organization: got %v, want ErrNotFound", err)
+	}
+	for _, active := range []bool{true, false, true} {
+		c, err := repo.SetActive(ctx, orgID, created.ID, active)
+		if err != nil || c.IsActive != active {
+			t.Errorf("SetActive(%v) = %v, %v", active, c.IsActive, err)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useI18n } from "@/lib/i18n/context";
+import { useOptimistic } from "react";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,27 +25,18 @@ import {
   type AvailabilityException,
 } from "@/lib/server/sessions";
 import { minutesToTime, timeToMinutes } from "./weekly-availability-editor";
+import { todayIn } from "@/lib/i18n/zoned";
 import { DateInput } from "@/components/shared/date-input";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 function formatExceptionRange(exc: AvailabilityException): string {
   if (exc.start_minute === null || exc.end_minute === null) return "All day";
   return `${minutesToTime(exc.start_minute)} – ${minutesToTime(exc.end_minute)}`;
 }
 
-function formatExceptionDate(onDate: string): string {
-  return new Date(`${onDate}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-const localToday = () => new Date().toLocaleDateString("en-CA");
-
-const OverrideSchema = z
+const overrideSchema = (timeZone: string | undefined) => z
   .object({
-    on_date: z.string().min(1, "Pick a date.").refine((d) => d >= localToday(), "Pick today or a later date."),
+    on_date: z.string().min(1, "Pick a date.").refine((d) => d >= todayIn(timeZone), "Pick today or a later date."),
     kind: z.enum(["blocked", "open"]),
     start_time: z.string().optional(),
     end_time: z.string().optional(),
@@ -68,18 +60,21 @@ const OverrideSchema = z
       });
     }
   });
-type OverrideFormData = z.infer<typeof OverrideSchema>;
+type OverrideFormData = z.infer<ReturnType<typeof overrideSchema>>;
 
 function AddOverrideDialog() {
+  const { timeZone } = useI18n();
   const [open, setOpen] = useQueryState("add-override", parseAsBoolean.withDefault(false));
   const form = useForm<OverrideFormData>({
-    resolver: zodResolver(OverrideSchema),
+    resolver: zodResolver(overrideSchema(timeZone)),
     defaultValues: { on_date: "", kind: "blocked", start_time: "", end_time: "", slot_minutes: "30", note: "" },
   });
   const kind = useWatch({ control: form.control, name: "kind" });
 
-  const onSubmit = async (data: OverrideFormData) => {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [saving, save] = useActionTransition();
+
+  const onSubmit = (data: OverrideFormData) => save(async () => {
+    const timezone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     const res = await addAvailabilityExceptionAction({
       on_date: data.on_date,
       is_blocked: data.kind === "blocked",
@@ -96,7 +91,7 @@ function AddOverrideDialog() {
     toast.success("Override added.");
     form.reset();
     void setOpen(false);
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={(next) => void setOpen(next || null)}>
@@ -119,7 +114,7 @@ function AddOverrideDialog() {
                 <FormItem>
                   <FormLabel>Date</FormLabel>
                   <FormControl>
-                    <DateInput min={localToday()} {...field} />
+                    <DateInput min={todayIn(timeZone)} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -194,8 +189,8 @@ function AddOverrideDialog() {
                 </FormItem>
               )}
             />
-            <Button disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Adding…" : "Add override"}
+            <Button disabled={saving} type="submit">
+              {saving ? "Adding…" : "Add override"}
             </Button>
           </form>
         </Form>
@@ -208,15 +203,15 @@ interface AvailabilityExceptionsProps {
   exceptions: AvailabilityException[];
 }
 
-export function AvailabilityExceptions({ exceptions }: AvailabilityExceptionsProps) {
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+export function AvailabilityExceptions({ exceptions: saved }: AvailabilityExceptionsProps) {
+  const { formatDate } = useI18n();
+  const [exceptions, hideException] = useOptimistic(saved, (list, id: string) => list.filter((e) => e.id !== id));
+  const [, startTransition] = useActionTransition();
 
   function handleDelete(id: string, date: string) {
-    setPendingId(id);
     startTransition(async () => {
+      hideException(id);
       const res = await deleteAvailabilityExceptionAction(id);
-      setPendingId(null);
       if (res.error) {
         toast.error(res.error);
         return;
@@ -238,7 +233,7 @@ export function AvailabilityExceptions({ exceptions }: AvailabilityExceptionsPro
       ) : (
         <ul className="flex flex-col gap-2">
           {exceptions.map((exc) => {
-            const date = formatExceptionDate(exc.on_date);
+            const date = formatDate(`${exc.on_date}T00:00:00`, { dateStyle: "full", timeZone: undefined });
             return (
               <li className="card-base flex flex-wrap items-center justify-between gap-3 p-4" key={exc.id}>
                 <div className="flex min-w-0 flex-col gap-1">
@@ -253,7 +248,6 @@ export function AvailabilityExceptions({ exceptions }: AvailabilityExceptionsPro
                 </div>
                 <Button
                   aria-label={`Delete override for ${date}`}
-                  disabled={pendingId === exc.id}
                   size="icon"
                   variant="ghost"
                   onClick={() => handleDelete(exc.id, date)}

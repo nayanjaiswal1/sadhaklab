@@ -1,12 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
 import { ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { archiveCourseAction } from "@/app/(app)/courses/actions";
 import { COURSE_ENROLLMENT_COPY as COPY } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n/context";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface UnarchiveButtonProps {
   courseId: string;
@@ -15,7 +15,7 @@ interface UnarchiveButtonProps {
 
 export function UnarchiveButton({ courseId, courseTitle }: UnarchiveButtonProps) {
   const { t, text } = useI18n();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
 
   function unarchive() {
     startTransition(async () => {

@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -9,6 +11,7 @@ import { LastOpenedItem } from "@/components/shared/last-opened-item";
 import { LAST_OPENED_SCOPE } from "@/lib/paths/last-opened-scope";
 
 export function MentorGroupList({ groups }: { groups: Group[] }) {
+  const { formatDate } = useI18n();
   if (groups.length === 0) {
     return (
       <div className="empty-state py-16">

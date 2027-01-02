@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ interface Props {
 
 /** Who gets a previewable feature: everyone, or the groups holding it (rollout and removal live on the group page). */
 export function PreviewControl({ featureKey, featureLabel, groups }: Props) {
+  const { t, text } = useI18n();
   const [target, setTarget] = useState<FeatureGroup | null>(null);
   const [isPending, startTransition] = useTransition();
   const holding = groups.filter((g) => g.features.includes(featureKey));
@@ -26,7 +28,7 @@ export function PreviewControl({ featureKey, featureLabel, groups }: Props) {
     return holding.map((g) => (
       <Link href={ROUTES.platformFeatureGroup(g.slug)} key={g.slug}>
         <Badge variant="outline">
-          {g.name} only{g.rollout[featureKey] ? ` + ${g.rollout[featureKey]}%` : ""}
+          {g.rollout[featureKey] ? t("{name} only + {pct}%", { name: g.name, pct: g.rollout[featureKey] }) : t("{name} only", { name: g.name })}
         </Badge>
       </Link>
     ));
@@ -35,8 +37,8 @@ export function PreviewControl({ featureKey, featureLabel, groups }: Props) {
   function apply(group: FeatureGroup) {
     startTransition(async () => {
       const result = await setGroupFeatureAction(group.slug, featureKey, true);
-      if (result.ok) toast.success(`${featureLabel} is now limited to ${group.name}.`);
-      else toast.error(result.error ?? "Couldn't update this feature.");
+      if (result.ok) toast.success(t("{featureLabel} is now limited to {name}.", { featureLabel, name: group.name }));
+      else toast.error(text(result.error ?? "Couldn't update this feature."));
       setTarget(null);
     });
   }
@@ -44,23 +46,23 @@ export function PreviewControl({ featureKey, featureLabel, groups }: Props) {
   return (
     <>
       <Select value="" onValueChange={(slug) => setTarget(groups.find((g) => g.slug === slug) ?? null)}>
-        <SelectTrigger aria-label={`Who gets ${featureLabel}`} className="w-36" disabled={isPending}>
-          <SelectValue placeholder="Everyone" />
+        <SelectTrigger aria-label={t("Who gets {featureLabel}", { featureLabel })} className="w-36" disabled={isPending}>
+          <SelectValue placeholder={t("Everyone")} />
         </SelectTrigger>
         <SelectContent>
           {groups.map((g) => (
             <SelectItem key={g.slug} value={g.slug}>
-              {g.name} only
+              {t("{name} only", { name: g.name })}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <ConfirmDialog
-        confirmLabel="Limit to group"
-        description="Everyone outside the group loses access straight away, in every organization. Their data is kept."
+        confirmLabel={t("Limit to group")}
+        description={t("Everyone outside the group loses access straight away, in every organization. Their data is kept.")}
         open={target !== null}
         pending={isPending}
-        title={`Limit ${featureLabel} to ${target?.name ?? ""}?`}
+        title={t("Limit {featureLabel} to {name}?", { featureLabel, name: target?.name ?? "" })}
         onConfirm={() => target && apply(target)}
         onOpenChange={(open) => !open && setTarget(null)}
       />

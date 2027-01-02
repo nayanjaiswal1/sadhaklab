@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { CalendarDays, TrendingDown, Users } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -17,10 +18,8 @@ export const metadata: Metadata = {
   title: "Activity and revenue",
 };
 
-const dayLabel = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" });
-const monthLabel = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
-
-function ActiveChart({ days }: { days: DayStat[] }) {
+async function ActiveChart({ days }: { days: DayStat[] }) {
+  const { formatDate } = await getI18n();
   const peak = Math.max(1, ...days.map((d) => d.active_learners));
   const first = days[0];
   const last = days.at(-1);
@@ -28,25 +27,26 @@ function ActiveChart({ days }: { days: DayStat[] }) {
   return (
     <figure className="card-base space-y-2">
       <figcaption className="text-sm font-medium">Active learners by day (highest {peak})</figcaption>
-      <svg aria-label={`Active learners from ${dayLabel.format(new Date(first.day))} to ${dayLabel.format(new Date(last.day))}`} className="h-32 w-full text-primary" preserveAspectRatio="none" role="img" viewBox={`0 0 ${days.length} 100`}>
+      <svg aria-label={`Active learners from ${formatDate(first.day, { day: "numeric", month: "short", timeZone: "UTC" })} to ${formatDate(last.day, { day: "numeric", month: "short", timeZone: "UTC" })}`} className="h-32 w-full text-primary" preserveAspectRatio="none" role="img" viewBox={`0 0 ${days.length} 100`}>
         {days.map((d, i) => {
           const h = (d.active_learners / peak) * 100;
           return (
             <rect fill="currentColor" height={h} key={d.day} width={0.8} x={i + 0.1} y={100 - h}>
-              <title>{`${dayLabel.format(new Date(d.day))}: ${d.active_learners} active, ${d.lessons_completed} lessons, ${d.quizzes_submitted} quizzes`}</title>
+              <title>{`${formatDate(d.day, { day: "numeric", month: "short", timeZone: "UTC" })}: ${d.active_learners} active, ${d.lessons_completed} lessons, ${d.quizzes_submitted} quizzes`}</title>
             </rect>
           );
         })}
       </svg>
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{dayLabel.format(new Date(first.day))}</span>
-        <span>{dayLabel.format(new Date(last.day))}</span>
+        <span>{formatDate(first.day, { day: "numeric", month: "short", timeZone: "UTC" })}</span>
+        <span>{formatDate(last.day, { day: "numeric", month: "short", timeZone: "UTC" })}</span>
       </div>
     </figure>
   );
 }
 
 export default async function EngagementPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const { formatDate } = await getI18n();
   const [{ days: rawDays }, myPerms] = await Promise.all([searchParams, getMyPermissions()]);
   if (!myPerms.includes(PERMISSIONS.ADMIN.VIEW_REPORTS)) permissionDenied();
   const days = trendDays(rawDays);
@@ -88,7 +88,7 @@ export default async function EngagementPage({ searchParams }: { searchParams: P
               <tbody>
                 {report.cohorts.map((c) => (
                   <tr className="border-t border-border tabular-nums" key={c.month}>
-                    <td className="py-2 pe-4">{monthLabel.format(new Date(c.month))}</td>
+                    <td className="py-2 pe-4">{formatDate(c.month, { month: "short", year: "numeric", timeZone: "UTC" })}</td>
                     <td className="py-2 pe-4">{c.learners}</td>
                     {Array.from({ length: Math.max(0, months - 1) }, (_, i) => {
                       const back = c.retained[i + 1];

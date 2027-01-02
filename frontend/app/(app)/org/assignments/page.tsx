@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: "Assignments" };
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function AssignmentsPage({ searchParams }: { searchParams: SearchParams }) {
+  const { formatDate } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_ASSIGNMENTS)) permissionDenied();
 
@@ -64,7 +66,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                     {a.assignee_name}
                     <span className="text-xs text-muted-foreground"> · {a.recipients} {a.recipients === 1 ? "person" : "people"}</span>
                   </td>
-                  <td className="py-2 pe-4">{formatDue(a.due_at)}</td>
+                  <td className="py-2 pe-4">{formatDue(a.due_at, { formatDate })}</td>
                   <td className="py-2 pe-4 tabular-nums">{a.completed}/{a.recipients}</td>
                   <td className="py-2 pe-4 tabular-nums">{a.in_progress}</td>
                   <td className={`py-2 pe-4 tabular-nums ${a.overdue > 0 ? "text-destructive" : ""}`}>{a.overdue}</td>

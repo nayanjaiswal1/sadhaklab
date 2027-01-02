@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatMoney } from "@nayanjaiswal1/kit/lib/money";
@@ -21,6 +22,7 @@ function Party({ label, name, address, extra, taxId }: { label: string; name: st
 }
 
 export default async function InvoicePage({ params }: { params: Promise<{ invoiceId: string }> }) {
+  const { formatDate } = await getI18n();
   const { invoiceId } = await params;
   const invoice = await getInvoice(invoiceId).catch(nullIfMissing);
   if (!invoice) notFound();
@@ -33,7 +35,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
         <div>
           <h1 className="page-title">{invoice.kind === "credit_note" ? "Credit note" : "Tax invoice"} {invoice.number}</h1>
           <p className="text-sm text-muted-foreground">
-            {new Date(invoice.issued_at).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "UTC" })}
+            {formatDate(invoice.issued_at, { dateStyle: "long", timeZone: "UTC" })}
             {invoice.for_number && ` · for invoice ${invoice.for_number}`}
           </p>
         </div>

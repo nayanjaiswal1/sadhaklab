@@ -200,13 +200,23 @@ const (
 	EventsAll       = "all"
 )
 
+const failedEventCond = `(e.error IS NOT NULL OR (e.processed_at IS NULL AND e.received_at < now() - interval '1 minute'))`
+
+func CountFailedEvents(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	var n int64
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM payment_events e WHERE `+failedEventCond).Scan(&n); err != nil {
+		return 0, fmt.Errorf("platformpayments: count failed events: %w", err)
+	}
+	return n, nil
+}
+
 const inFlight = time.Minute
 
 func (s *Service) ListEvents(ctx context.Context, p pagination.Params, filter string) (pagination.Page[Event], error) {
 	var where string
 	switch filter {
 	case EventsFailed:
-		where = ` WHERE (e.error IS NOT NULL OR (e.processed_at IS NULL AND e.received_at < now() - interval '1 minute'))`
+		where = ` WHERE ` + failedEventCond
 	case EventsDuplicate:
 		where = ` WHERE e.delivery_count > 1`
 	case EventsAll, "":

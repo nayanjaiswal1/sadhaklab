@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react";
 import { useQueryState } from "nuqs";
 import { useForm } from "react-hook-form";
@@ -27,10 +29,11 @@ interface Props {
 }
 
 export function MemberTitleDialog({ orgId, memberId, userId, userName, title }: Props) {
+  const { t, text } = useI18n();
   const [openId, setOpenId] = useQueryState("editTitle");
   const [isPending, startTransition] = useTransition();
   const form = useForm<TitleInput>({
-    resolver: zodResolver(titleSchema),
+    resolver: withLocalizedErrors(zodResolver(titleSchema), text),
     values: { title: title ?? "" },
   });
 
@@ -38,10 +41,10 @@ export function MemberTitleDialog({ orgId, memberId, userId, userName, title }: 
     startTransition(async () => {
       const result = await setMemberTitleAction(orgId, memberId, values.title);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(text(result.error));
         return;
       }
-      toast.success(values.title ? `${userName}'s title saved.` : `${userName}'s title cleared.`);
+      toast.success(values.title ? t("{userName}'s title saved.", { userName }) : t("{userName}'s title cleared.", { userName }));
       void setOpenId(null);
     });
   }
@@ -50,9 +53,9 @@ export function MemberTitleDialog({ orgId, memberId, userId, userName, title }: 
     <Dialog open={openId === userId} onOpenChange={(next) => void setOpenId(next ? userId : null)}>
       <DialogContent className="modal-responsive">
         <DialogHeader>
-          <DialogTitle>Title for {userName}</DialogTitle>
+          <DialogTitle>{t("Title for {userName}", { userName })}</DialogTitle>
           <DialogDescription>
-            A label shown next to their name, such as &quot;Head of Data&quot;. It does not change what they can do; roles do that.
+            {t("A label shown next to their name, such as \"Head of Data\". It does not change what they can do; roles do that.")}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -60,13 +63,13 @@ export function MemberTitleDialog({ orgId, memberId, userId, userName, title }: 
             <FormInputField
               control={form.control}
               disabled={isPending}
-              label="Title"
+              label={t("Title")}
               name="title"
-              placeholder="Leave empty to clear"
+              placeholder={t("Leave empty to clear")}
             />
             <DialogFooter>
               <Button disabled={isPending} type="submit">
-                Save title
+                {t("Save title")}
               </Button>
             </DialogFooter>
           </form>

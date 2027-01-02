@@ -378,6 +378,10 @@ data and cadence math (cellsForHabit via HabitGridRow), laid out as a
 30-day table. Clicking a typed habit's name opens its entry form below the
 table for today (see docs/plan: entries are today-only for now).
 
+### `function showToday(el: HTMLDivElement | null) {`
+
+Today must not land under the Actions column, which sticks to the end edge from `sm` up.
+
 ## habit-icon.tsx
 
 ### `export function HabitIcon({ icon, fallback: Fallback, className }: HabitIconProps) {`

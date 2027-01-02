@@ -9,6 +9,10 @@ Who pays for a call (`site`, `org` or `user`) and its price travel in the contex
 gets the event. Calls on someone's own key skip the daily cap and the organization's budget, are left out of the
 platform reports and the failing-AI alert, and are shown to their owner instead.
 
+`NoteFailure` lets the caller attach the provider's reason to the event being recorded (the kit's event has no field
+for it). It is kept in `ai_usage_events.error`, at most 300 characters, and shown on `/platform/ai-usage` and in the
+hourly failing-AI alert.
+
 ## prices.go
 
 ### `package`
@@ -169,7 +173,8 @@ Slice is usage grouped by one dimension (model, feature or org).
 
 ### `type Report`
 
-Report is the overview payload.
+Report is the overview payload. `Failing` lists the site's models whose latest call in the last 7 days failed; a
+model leaves the list as soon as it answers.
 
 ### `func (Service) Overview`
 

@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Briefcase } from "lucide-react";
@@ -29,6 +29,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 async function PlanList() {
+  const { formatDate } = await getI18n();
   const plans = await listPrepPlans();
 
   if (plans.length === 0) {

@@ -453,6 +453,9 @@ html.dark[data-accent="amber"] {
 
   a  { @apply text-primary underline-offset-4; }
 
+  :where(a[href], button, summary, select, label[for], label:has(> input[type="checkbox"], > input[type="radio"]), [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"]) { cursor: pointer; }
+  :where(button, select, input, textarea):disabled, [aria-disabled="true"] { cursor: not-allowed; }
+
   strong { @apply font-semibold; }
   em     { @apply italic; }
 

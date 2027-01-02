@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
@@ -54,10 +57,11 @@ export function AttentionList({ items, empty }: AttentionListProps) {
 }
 
 export function LoadFailures({ names }: { names: string[] }) {
+  const { t } = useI18n();
   if (names.length === 0) return null;
   return (
     <p className="text-sm text-destructive" role="alert">
-      Couldn&apos;t load {names.join(", ")}. Reload to try again.
+      {t("Couldn't load {names}. Reload to try again.", { names: names.join(", ") })}
     </p>
   );
 }

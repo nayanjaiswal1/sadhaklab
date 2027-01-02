@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -10,12 +11,16 @@ import { getPlatformAuditActions, getPlatformAuditLog } from "@/lib/server/platf
 import { AuditFilters } from "./audit-filters";
 import { AuditStateDiff } from "./audit-state-diff";
 
-export const metadata: Metadata = { title: "Audit log · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Platform audit log") };
+}
 export const dynamic = "force-dynamic";
 
 type SearchParams = Partial<Record<(typeof AUDIT_FILTER_KEYS)[number] | "cursor", string>>;
 
 export default async function PlatformAuditLogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const { t } = await getI18n();
   await requirePlatformOwner();
   const params = await searchParams;
   const filters: PlatformAuditFilters = { ...params };
@@ -32,8 +37,8 @@ export default async function PlatformAuditLogPage({ searchParams }: { searchPar
   return (
     <div className="page-container">
       <PageHeader
-        description="Every change platform staff make to plans, pricing, features, jobs, access and staff. Newest first."
-        title="Audit log"
+        description={t("Every change platform staff make to plans, pricing, features, jobs, access and staff. Newest first.")}
+        title={t("Platform audit log")}
       />
       <div className="mt-6">
         <AuditFilters actions={actions} />
@@ -41,7 +46,7 @@ export default async function PlatformAuditLogPage({ searchParams }: { searchPar
 
       <section className="card-base mt-6">
         {page.items.length === 0 ? (
-          <p className="empty-state">No audit events match.</p>
+          <p className="empty-state">{t("No audit events match.")}</p>
         ) : (
           page.items.map((row) => (
             <AuditLogEntry
@@ -50,7 +55,7 @@ export default async function PlatformAuditLogPage({ searchParams }: { searchPar
                 <Link
                   className="font-medium text-foreground hover:underline"
                   href={`${ROUTES.PLATFORM_AUDIT_LOG}?actor=${row.actor_id}`}
-                  title="Show only this person's actions"
+                  title={t("Show only this person's actions")}
                 >
                   {row.actor_name ?? row.actor_email ?? row.actor_id.slice(0, 8)}
                 </Link>
@@ -67,12 +72,12 @@ export default async function PlatformAuditLogPage({ searchParams }: { searchPar
         <div className="flex justify-center gap-2 pt-4">
           {params.cursor && (
             <Button asChild variant="outline">
-              <Link href={`${ROUTES.PLATFORM_AUDIT_LOG}?${backQuery.toString()}`}>Back to newest</Link>
+              <Link href={`${ROUTES.PLATFORM_AUDIT_LOG}?${backQuery.toString()}`}>{t("Back to newest")}</Link>
             </Button>
           )}
           {page.next_cursor && (
             <Button asChild variant="outline">
-              <Link href={`${ROUTES.PLATFORM_AUDIT_LOG}?${nextQuery.toString()}`}>Older</Link>
+              <Link href={`${ROUTES.PLATFORM_AUDIT_LOG}?${nextQuery.toString()}`}>{t("Older")}</Link>
             </Button>
           )}
         </div>

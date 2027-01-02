@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { FlaskConical } from "lucide-react";
 import { SectionHeader } from "@nayanjaiswal1/kit/ui/section-header";
@@ -9,11 +10,13 @@ import { isPlatformAdmin } from "@/lib/labs/builder/server";
 import { ImportLabsetButton } from "@/app/platform/labs/import-labset-button";
 import { PERMISSIONS } from "@/lib/auth/permission-codes";
 
-export const metadata: Metadata = {
-  title: "Labs · Organization settings",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Labs · Organization settings") };
+}
 
 export default async function OrgLabsSettingsPage() {
+  const { t } = await getI18n();
   const myPerms = await getMyPermissions();
   if (!myPerms.includes(PERMISSIONS.ADMIN.MANAGE_ORG)) {
     permissionDenied();
@@ -27,18 +30,18 @@ export default async function OrgLabsSettingsPage() {
     <div className="flex flex-col gap-6">
       <div className="card-base">
         <SectionHeader
-          description="Choose how debug labs look and behave for your organization."
+          description={t("Choose how debug labs look and behave for your organization.")}
           icon={FlaskConical}
-          title="Labs"
+          title={t("Labs")}
         />
         <LabSettingsForm settings={settings} />
       </div>
       {platformAdmin && (
         <div className="card-base flex flex-col gap-4">
           <SectionHeader
-            description="Publish the tested debug labs when students see “Lab not available yet.”"
+            description={t("Publish the tested debug labs when learners see “Lab not available yet.”")}
             icon={FlaskConical}
-            title="Platform labs"
+            title={t("Platform labs")}
           />
           <ImportLabsetButton />
         </div>

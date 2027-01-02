@@ -15,7 +15,7 @@ func DefaultRevisionIntervals() []int { return []int{1, 3, 5, 7} }
 
 func ValidateIntervals(intervals []int) error {
 	if len(intervals) == 0 || len(intervals) > MaxRevisionSteps {
-		return fmt.Errorf("revision_intervals needs between 1 and %d steps", MaxRevisionSteps)
+		return fmt.Errorf("the revision schedule needs between 1 and %d steps", MaxRevisionSteps)
 	}
 	for _, d := range intervals {
 		if d < 1 || d > MaxRevisionIntervalDays {

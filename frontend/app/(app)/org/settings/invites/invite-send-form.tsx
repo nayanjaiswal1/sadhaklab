@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -20,7 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@nayanjaiswal1/kit/ui/select";
-import { ORG_ROLE_OPTIONS, PLACEHOLDER_DOMAIN } from "@/lib/constants";
+import { INVITE_ROLE_OPTIONS, PLACEHOLDER_DOMAIN } from "@/lib/constants";
+import { EMAIL_RE, parseEmails } from "@/lib/orgs/invite-emails";
 
 const Schema = z.object({
   emailsRaw: z.string().min(1, "Enter at least one email address"),
@@ -29,36 +32,30 @@ const Schema = z.object({
 
 type FormData = z.infer<typeof Schema>;
 
-function parseEmails(raw: string): string[] {
-  return raw
-    .split(/[\n,;]+/)
-    .map((e) => e.trim().toLowerCase())
-    .filter((e) => e.length > 0 && e.includes("@"));
-}
-
 interface InviteSendFormProps {
-  onSend: (emails: string[], role: string) => Promise<void>;
+  onSend: (emails: string[], role: string) => Promise<boolean>;
 }
 
 export function InviteSendForm({ onSend }: InviteSendFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<FormData>({
-    resolver: zodResolver(Schema),
-    defaultValues: { emailsRaw: "", role: "student" },
+    resolver: withLocalizedErrors(zodResolver(Schema), text),
+    defaultValues: { emailsRaw: "", role: "learner" },
   });
 
   async function onSubmit(data: FormData) {
     const emails = parseEmails(data.emailsRaw);
-    if (emails.length === 0) {
-      form.setError("emailsRaw", { message: "No valid email addresses found" });
+    const invalid = emails.filter((e) => !EMAIL_RE.test(e));
+    if (invalid.length > 0) {
+      form.setError("emailsRaw", { message: t("Fix or remove these before sending: {invalid}", { invalid: invalid.join(", ") }) });
       return;
     }
-    await onSend(emails, data.role);
-    form.reset();
+    if (await onSend(emails, data.role)) form.reset();
   }
 
   return (
     <section className="card-base">
-      <h2 className="section-title mb-4">Batch Invite</h2>
+      <h2 className="section-title mb-4">{t("Invite people")}</h2>
       <Form {...form}>
         <form className="form-stack" onSubmit={form.handleSubmit(onSubmit)}>
           <FormField
@@ -66,13 +63,13 @@ export function InviteSendForm({ onSend }: InviteSendFormProps) {
             name="emailsRaw"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Email addresses</FormLabel>
+                <FormLabel>{t("Email addresses")}</FormLabel>
                 <FormControl>
                   <Textarea
                     {...field}
                     className="font-mono text-sm resize-y"
                     placeholder={
-                      `alice@${PLACEHOLDER_DOMAIN}\nbob@${PLACEHOLDER_DOMAIN}\n\nor paste CSV: alice@x.com, bob@x.com`
+                      `alice@${PLACEHOLDER_DOMAIN}\nbob@${PLACEHOLDER_DOMAIN}\n\n${t("or paste CSV: {example}", { example: `alice@${PLACEHOLDER_DOMAIN}, bob@${PLACEHOLDER_DOMAIN}` })}`
                     }
                     rows={5}
                   />
@@ -88,17 +85,17 @@ export function InviteSendForm({ onSend }: InviteSendFormProps) {
               name="role"
               render={({ field }) => (
                 <FormItem className="w-full sm:w-44">
-                  <FormLabel>Role</FormLabel>
+                  <FormLabel>{t("Role")}</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select a role" />
+                        <SelectValue>{text(INVITE_ROLE_OPTIONS.find((o) => o.value === field.value)?.label)}</SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {ORG_ROLE_OPTIONS.map((opt) => (
+                      {INVITE_ROLE_OPTIONS.map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
+                          {text(opt.label)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -113,7 +110,7 @@ export function InviteSendForm({ onSend }: InviteSendFormProps) {
               disabled={form.formState.isSubmitting}
               type="submit"
             >
-              {form.formState.isSubmitting ? "Sending…" : "Send Invites"}
+              {form.formState.isSubmitting ? t("Sending…") : t("Send invites")}
             </Button>
           </div>
         </form>

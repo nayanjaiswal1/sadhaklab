@@ -319,7 +319,11 @@ and behaviorally identical.
 
 ## notification-bell.tsx
 
-### `let sharedUnreadCount = 0;`
+### `let sharedUnreadCount: number | null = null;`
+
+Null until the first poll answers. Until then the bell shows the count the root layout loaded with the page
+(`lib/notifications/initial-unread.tsx`), so the badge is in the first HTML. The server never writes this variable:
+it would be shared between users.
 
 Module-level singleton: <NotificationBell> is mounted twice at once (desktop
 sidebar + mobile header — see sidebar.tsx / mobile-nav.tsx, which are both
@@ -508,3 +512,35 @@ For a segment whose `layout.tsx` already draws the page frame, title and tabs. A
 
 One place that maps a status word to its colour and readable label, used by tables, tickets, orders and jobs. Add a new
 status here, not as a per-page variant map.
+
+## crumb-name.tsx
+
+### `export function CrumbName({ href, name }: CrumbNameProps) {`
+
+Tells the top-bar breadcrumb the real name behind an id or slug in the URL. React moves the meta into the head, where
+useBreadcrumbTrail reads it, so a child page opened directly shows its parent's name instead of "Details".
+
+## confirm-action-button.tsx
+
+### `action: () => Promise<ActionResult>;`
+
+A server action already bound to the user (and passkey) it acts on.
+
+### `export function ConfirmActionButton({`
+
+A support action that asks for confirmation first, then reports the outcome in a toast.
+
+## local-time.tsx
+
+### `LocalTime`
+
+Shows an instant in the reader's saved zone, region and clock. Server and first client render get the same zone from the provider, so
+there is no hydration mismatch. Use it in place of a local date formatter.
+
+## relative-time.tsx
+
+"5 minutes ago" depends on the current time, so the server and browser can differ. Use this component and not `Date.now()` in render.
+
+## filter-pills.tsx
+
+Filters that change the URL. They are links with `aria-current`, not `role="tab"`.

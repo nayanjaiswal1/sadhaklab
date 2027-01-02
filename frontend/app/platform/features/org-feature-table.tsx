@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { StatusBadge } from "@/components/shared/status-badge";
 import Link from "next/link";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
@@ -16,6 +17,7 @@ interface OrgFeatureTableProps {
 }
 
 export function OrgFeatureTable({ page, search }: OrgFeatureTableProps) {
+  const { t } = useI18n();
   const { items: orgs, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
     loadMoreFeatureOrgsAction(search, cursor),
   );
@@ -26,9 +28,9 @@ export function OrgFeatureTable({ page, search }: OrgFeatureTableProps) {
         <table className="w-full text-sm">
           <thead>
             <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-              <th className="pb-2 pe-6 font-medium">Organization</th>
-              <th className="pb-2 pe-4 font-medium">Slug</th>
-              <th className="pb-2 font-medium">Status</th>
+              <th className="pb-2 pe-6 font-medium">{t("Organization")}</th>
+              <th className="pb-2 pe-4 font-medium">{t("Slug")}</th>
+              <th className="pb-2 font-medium">{t("Status")}</th>
             </tr>
           </thead>
           <tbody>

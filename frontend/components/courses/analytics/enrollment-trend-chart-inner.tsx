@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EnrollmentPoint } from "@/lib/server/course-analytics";
 
@@ -10,6 +10,7 @@ interface ChartTooltipProps {
 }
 
 function ChartTooltip({ active, payload }: ChartTooltipProps) {
+  const { formatDate } = useI18n();
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
@@ -21,6 +22,7 @@ function ChartTooltip({ active, payload }: ChartTooltipProps) {
 }
 
 export default function EnrollmentTrendChartInner({ points }: { points: EnrollmentPoint[] }) {
+  const { formatDate } = useI18n();
   return (
     <ResponsiveContainer height={208} width="100%">
       <BarChart data={points} margin={{ left: 0, right: 8, top: 4, bottom: 4 }}>
@@ -30,7 +32,7 @@ export default function EnrollmentTrendChartInner({ points }: { points: Enrollme
           minTickGap={24}
           stroke="hsl(var(--muted-foreground))"
           tick={{ fontSize: 12 }}
-          tickFormatter={(d: string) => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          tickFormatter={(d: string) => formatDate(d, { month: "short", day: "numeric" })}
         />
         <YAxis allowDecimals={false} stroke="hsl(var(--muted-foreground))" tick={{ fontSize: 12 }} width={32} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--muted))" }} />

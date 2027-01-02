@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useActionState, useId, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Checkbox } from "@nayanjaiswal1/kit/ui/checkbox";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
+import { todayIn } from "@/lib/i18n/zoned";
 import { dueFromDateInput, type AssignmentOption, type AssignmentOptions } from "@/lib/orgs/assignments";
 import ROUTES from "@/lib/routes";
 import type { ActionResult } from "@/lib/server/api";
@@ -25,6 +27,7 @@ const ASSIGNEE_TYPES = [
 ] as const;
 
 export function AssignForm({ options }: { options: AssignmentOptions }) {
+  const { timeZone } = useI18n();
   const id = useId();
   const [contentType, setContentType] = useState<"course" | "path">("course");
   const [assigneeType, setAssigneeType] = useState<"group" | "user">("group");
@@ -44,7 +47,7 @@ export function AssignForm({ options }: { options: AssignmentOptions }) {
       content_id: contentId,
       assignee_type: assigneeType,
       assignee_ids: picked,
-      due_at: dueFromDateInput(due),
+      due_at: dueFromDateInput(due, timeZone),
       remind_days_before: Number(form.get("remind") ?? 3),
     });
     if (result.ok) {
@@ -109,7 +112,7 @@ export function AssignForm({ options }: { options: AssignmentOptions }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
           <label className="text-sm font-medium" htmlFor={`${id}-due`}>Due date (optional)</label>
-          <DateInput id={`${id}-due`} onChange={(e) => setDue(e.target.value)} placeholder="No due date" value={due} />
+          <DateInput id={`${id}-due`} min={todayIn(timeZone)} onChange={(e) => setDue(e.target.value)} placeholder="No due date" value={due} />
         </div>
         {due && (
           <div className="flex min-w-0 flex-col gap-2">

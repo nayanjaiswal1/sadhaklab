@@ -50,13 +50,13 @@ func validate(e *Entry) error {
 		return fmt.Errorf("%w: description must be 1-500 characters", ErrInvalid)
 	}
 	if e.CTALabel == "" || len(e.CTALabel) > 40 {
-		return fmt.Errorf("%w: cta_label must be 1-40 characters", ErrInvalid)
+		return fmt.Errorf("%w: the button label must be 1-40 characters", ErrInvalid)
 	}
 	if e.CTAHref == "" {
-		return fmt.Errorf("%w: cta_href is required", ErrInvalid)
+		return fmt.Errorf("%w: the button link is required", ErrInvalid)
 	}
 	if !safeLink(e.CTAHref) {
-		return fmt.Errorf("%w: cta_href must be a path starting with / or an http(s) link", ErrInvalid)
+		return fmt.Errorf("%w: the button link must be a path starting with / or an http(s) link", ErrInvalid)
 	}
 	if _, ok := AllowedIcons[e.Icon]; !ok {
 		return fmt.Errorf("%w: icon must be one of the platform's supported icons", ErrInvalid)

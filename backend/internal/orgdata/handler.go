@@ -11,6 +11,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
 
@@ -114,7 +115,7 @@ func (h *Handler) putRetention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := req.Validate(); err != nil {
-		httputil.WriteErrorCode(w, http.StatusUnprocessableEntity, "invalid_retention", err.Error())
+		httputil.WriteErrorCode(w, http.StatusUnprocessableEntity, "invalid_retention", errtext.Sentence(err))
 		return
 	}
 	if err := h.svc.SetRetention(r.Context(), claims.OrgID, claims.UserID, req); err != nil {

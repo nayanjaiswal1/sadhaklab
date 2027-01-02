@@ -1,10 +1,13 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { humanizeKey } from "@/lib/humanize";
 import { StatusBadge } from "@/components/shared/status-badge";
 import Link from "next/link";
-import { Button } from "@nayanjaiswal1/kit/ui/button";
-import { cn } from "@/lib/utils";
+import { FilterPills } from "@/components/shared/filter-pills";
+import { LocalTime } from "@/components/shared/local-time";
+import { JobActions } from "@/components/jobs/job-actions";
+import { PRIORITY_LABEL } from "@/lib/jobs/labels";
 import {
   forceRetryJobAction,
   cancelJobAction,
@@ -17,26 +20,11 @@ import ROUTES from "@/lib/routes";
 import type { Job, JobStatus } from "@/lib/jobs/types";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 
-const PRIORITY_LABEL: Record<number, string> = {
-  1: "Critical",
-  2: "High",
-  3: "Normal",
-  4: "Low",
-  5: "Background",
-};
 
 const ALL_STATUSES: JobStatus[] = [
   "pending", "queued", "running", "success", "failed", "dead", "cancelled",
 ];
 
-function fmt(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month:  "short",
-    day:    "numeric",
-    hour:   "2-digit",
-    minute: "2-digit",
-  });
-}
 
 interface FilterParams {
   org_id?: string;
@@ -55,36 +43,26 @@ function StatusFilterPills({ current, orgId, handler }: {
   orgId?: string;
   handler?: string;
 }) {
+  const { t } = useI18n();
+  const href = (status?: JobStatus) =>
+    `${ROUTES.PLATFORM_JOBS}?${new URLSearchParams({
+      ...(orgId && { org_id: orgId }),
+      ...(handler && { handler }),
+      ...(status && { status }),
+    })}`;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs text-muted-foreground shrink-0">Status:</span>
-      {ALL_STATUSES.map((s) => {
-        const isActive = current === s;
-        const p = new URLSearchParams();
-        if (orgId) p.set("org_id", orgId);
-        if (handler) p.set("handler", handler);
-        if (!isActive) p.set("status", s);
-        return (
-          <Link
-            aria-current={isActive ? "true" : undefined}
-            className={cn(
-              "text-xs px-2 py-0.5 rounded border transition-colors",
-              isActive
-                ? "bg-primary text-primary-foreground border-primary"
-                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
-            )}
-            href={`${ROUTES.PLATFORM_JOBS}?${p.toString()}`}
-            key={s}
-          >
-            {humanizeKey(s)}
-          </Link>
-        );
-      })}
-    </div>
+    <FilterPills
+      label={t("Filter jobs by status")}
+      pills={[
+        { label: t("All"), href: href(), active: !current },
+        ...ALL_STATUSES.map((s) => ({ label: humanizeKey(s), href: href(s), active: current === s })),
+      ]}
+    />
   );
 }
 
 export function JobsTable({ page, canManage, currentParams }: Props) {
+  const { t, text } = useI18n();
   const { items: jobs, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
     loadMoreAdminJobsAction(currentParams, cursor),
   );
@@ -99,19 +77,19 @@ export function JobsTable({ page, canManage, currentParams }: Props) {
 
       {jobs.length === 0 ? (
         <div className="empty-state mt-6">
-          <p className="text-muted-foreground">No jobs match the current filters.</p>
+          <p className="text-muted-foreground">{t("No jobs match the current filters.")}</p>
         </div>
       ) : (
         <ResponsiveTable className="mt-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="whitespace-nowrap border-b border-border text-start text-muted-foreground">
-                <th className="pb-2 pe-6 font-medium">Handler</th>
-                <th className="pb-2 pe-4 font-medium">Org</th>
-                <th className="pb-2 pe-4 font-medium">Status</th>
-                <th className="pb-2 pe-4 font-medium">Priority</th>
-                <th className="pb-2 pe-4 font-medium">Created</th>
-                {canManage && <th className="pb-2 font-medium">Actions</th>}
+                <th className="pb-2 pe-6 font-medium">{t("Handler")}</th>
+                <th className="pb-2 pe-4 font-medium">{t("Org")}</th>
+                <th className="pb-2 pe-4 font-medium">{t("Status")}</th>
+                <th className="pb-2 pe-4 font-medium">{t("Priority")}</th>
+                <th className="pb-2 pe-4 font-medium">{t("Created")}</th>
+                {canManage && <th className="pb-2 font-medium">{t("Actions")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -128,8 +106,8 @@ export function JobsTable({ page, canManage, currentParams }: Props) {
                       <span className="ms-2 text-xs text-muted-foreground">{job.payload.task}</span>
                     )}
                     {(job.status === "failed" || job.status === "dead") && job.last_error && (
-                      <p className="mt-1 max-w-md truncate font-mono text-xs text-destructive" title={job.last_error}>
-                        {job.last_error}
+                      <p className="mt-1 max-w-md truncate font-mono text-xs text-destructive" title={text(job.last_error)}>
+                        {text(job.last_error)}
                       </p>
                     )}
                   </td>
@@ -149,34 +127,19 @@ export function JobsTable({ page, canManage, currentParams }: Props) {
                     <StatusBadge status={job.status} />
                   </td>
                   <td className="py-3 pe-4 text-muted-foreground">
-                    {PRIORITY_LABEL[job.priority] ?? job.priority}
+                    {text(PRIORITY_LABEL[job.priority])}
                   </td>
                   <td className="py-3 pe-4 text-muted-foreground">
-                    {fmt(job.created_at)}
+                    <LocalTime iso={job.created_at} />
                   </td>
                   {canManage && (
                     <td className="py-3">
-                      <div className="flex items-center gap-1">
-                        {(job.status === "failed" || job.status === "dead") && (
-                          <form action={forceRetryJobAction.bind(null, job.id)}>
-                            <Button className="h-7 px-2" size="sm" type="submit" variant="ghost">
-                              Retry
-                            </Button>
-                          </form>
-                        )}
-                        {(job.status === "pending" || job.status === "queued") && (
-                          <form action={cancelJobAction.bind(null, job.id)}>
-                            <Button
-                              className="h-7 px-2 text-destructive hover:text-destructive"
-                              size="sm"
-                              type="submit"
-                              variant="ghost"
-                            >
-                              Cancel
-                            </Button>
-                          </form>
-                        )}
-                      </div>
+                      <JobActions
+                        handler={job.handler}
+                        status={job.status}
+                        onCancel={cancelJobAction.bind(null, job.id)}
+                        onRetry={forceRetryJobAction.bind(null, job.id)}
+                      />
                     </td>
                   )}
                 </tr>

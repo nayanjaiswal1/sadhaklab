@@ -1,6 +1,8 @@
-import { formatDateTime } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
-import { humanizeKey } from "@/lib/humanize";
+import { auditActionLabel, auditTargetLabel } from "@/lib/audit-actions";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -20,14 +22,15 @@ interface AuditLogEntryProps {
 }
 
 export function AuditLogEntry({ action, targetType, targetId, actor, createdAt, children }: AuditLogEntryProps) {
+  const { text, formatDateTime } = useI18n();
   return (
     <div className="border-b border-border py-2.5 last:border-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <Badge className={actionTone(action)} variant="outline">{humanizeKey(action)}</Badge>
+        <Badge className={actionTone(action)} variant="outline">{text(auditActionLabel(action))}</Badge>
         <span className="min-w-0">{actor}</span>
         {targetType && (
           <span className="min-w-0 break-words text-xs text-muted-foreground" title={targetId ?? undefined}>
-            {humanizeKey(targetType)}
+            {text(auditTargetLabel(targetType))}
             {targetId && !UUID_RE.test(targetId) && ` ${targetId}`}
           </span>
         )}

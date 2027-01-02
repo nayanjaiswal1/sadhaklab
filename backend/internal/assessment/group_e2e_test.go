@@ -2,6 +2,7 @@ package assessment
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -72,7 +73,7 @@ func seedCourse(t *testing.T, pool *pgxpool.Pool, orgID, creatorID string) strin
 	t.Helper()
 	var id string
 	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO courses (org_id, creator_id, title, slug) VALUES ($1, $2, 'Course', $3) RETURNING id`,
+		`INSERT INTO courses (org_id, creator_id, title, slug, status) VALUES ($1, $2, 'Course', $3, 'published') RETURNING id`,
 		orgID, creatorID, fmt.Sprintf("course-%d", time.Now().UnixNano())).Scan(&id); err != nil {
 		t.Fatalf("create course: %v", err)
 	}
@@ -106,6 +107,13 @@ func TestAssignGroupCourse_EnrollsSubtreeStudents(t *testing.T) {
 
 	if err := repo.AssignGroupCourse(ctx, orgID, class, course, creator); err != nil {
 		t.Fatalf("assign: %v", err)
+	}
+	archived := seedCourse(t, repo.pool, orgID, creator)
+	if _, err := repo.pool.Exec(ctx, `UPDATE courses SET status = 'archived' WHERE id = $1`, archived); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+	if err := repo.AssignGroupCourse(ctx, orgID, class, archived, creator); !errors.Is(err, ErrCourseNotPublished) || enrolled(t, repo.pool, inClass, archived) {
+		t.Fatalf("assign archived: err = %v, want ErrCourseNotPublished and no enrollment", err)
 	}
 	for name, uid := range map[string]string{"class student": inClass, "section student": inSection} {
 		if !enrolled(t, repo.pool, uid, course) {

@@ -28,6 +28,10 @@ Creates a highlight record and returns a cached or freshly generated AI
 explanation for the selected text. from_cache in the response indicates
 whether an LLM call was made.
 
+### `func (Handler) AnalyticsGroups`
+
+GET /api/admin/highlights/analytics/groups?by=source_type|model_used. Totals over every cached explanation.
+
 ### `func (Handler) ToggleRevision`
 
 ToggleRevision handles PATCH /api/highlights/{highlightID}/revision
@@ -144,7 +148,12 @@ scanHighlightRow scans one List row: the annotation plus its optional cached exp
 
 ### `func (Repo) TopExplanations`
 
-TopExplanations returns the most-served cached explanations for the analytics dashboard.
+TopExplanations returns the most-served cached explanations for the analytics dashboard. `last_served_at` is `updated_at`, which
+moves on every serve.
+
+### `func (Repo) ExplanationGroups`
+
+`column` is one of two names checked in the service, then quoted. `ponytail:` at most 100 groups; paginate if models or sources exceed it.
 
 ## revision_card_db_test.go
 

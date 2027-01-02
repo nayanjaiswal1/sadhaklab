@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Label } from "@nayanjaiswal1/kit/ui/label";
@@ -20,6 +21,7 @@ interface OrgTypeCardProps {
 }
 
 export function OrgTypeCard({ orgId, orgType }: OrgTypeCardProps) {
+  const { t, text } = useI18n();
   const [value, setValue] = useState(orgType ?? "");
   const [isPending, startTransition] = useTransition();
 
@@ -28,38 +30,37 @@ export function OrgTypeCard({ orgId, orgType }: OrgTypeCardProps) {
     startTransition(async () => {
       const res = await updateOrgTypeAction(orgId, value);
       if (res.error) {
-        toast.error(res.error);
+        toast.error(text(res.error));
         return;
       }
-      toast.success("Organization type saved.");
+      toast.success(t("Organization type saved."));
     });
   };
 
   return (
     <div className="card-base">
-      <h3 className="subsection-title">Organization type</h3>
+      <h3 className="subsection-title">{t("Organization type")}</h3>
       <p className="text-sm text-muted-foreground mt-0.5 mb-4">
-        Changes the wording across the app, e.g. &quot;Teacher&quot; and &quot;Class&quot; for a
-        school, &quot;Trainer&quot; and &quot;Team&quot; for a company.
+        {t("Changes the wording across the app, e.g. \"Teacher\" and \"Class\" for a school, \"Trainer\" and \"Team\" for a company.")}
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1.5">
-          <Label htmlFor="org-type">Type</Label>
+          <Label htmlFor="org-type">{t("Type")}</Label>
           <Select value={value || undefined} onValueChange={setValue}>
-            <SelectTrigger aria-label="Select organization type" className="w-full sm:w-64" id="org-type">
-              <SelectValue placeholder="Select a type…" />
+            <SelectTrigger aria-label={t("Select organization type")} className="w-full sm:w-64" id="org-type">
+              <SelectValue placeholder={t("Select a type…")} />
             </SelectTrigger>
             <SelectContent>
               {ORG_TYPE_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {text(opt.label)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <Button disabled={isPending || !value || value === orgType} type="button" onClick={onSave}>
-          {isPending ? "Saving…" : "Save"}
+          {isPending ? t("Saving…") : t("Save")}
         </Button>
       </div>
     </div>

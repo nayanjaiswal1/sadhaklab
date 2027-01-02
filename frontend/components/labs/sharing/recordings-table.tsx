@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link"
 import { Film } from "lucide-react"
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination"
@@ -11,7 +12,6 @@ import { formatClock } from "@/lib/labs/replay"
 import type { LabRecording } from "@/lib/labs/sharing"
 import { loadLearnerRecordingsAction, loadMyRecordingsAction } from "@/lib/labs/sharing-actions"
 import ROUTES from "@/lib/routes"
-import { formatDate, formatDateTime } from "@/lib/tickets/format"
 import { useInfinitePage } from "@/lib/use-infinite-page"
 
 interface RecordingsTableProps {
@@ -20,6 +20,7 @@ interface RecordingsTableProps {
 }
 
 export function RecordingsTable({ initial, owner }: RecordingsTableProps) {
+  const { formatDateTime, formatDate } = useI18n();
   const mine = owner === "me"
   const { items, hasMore, loading, fetchNext } = useInfinitePage(
     initial,

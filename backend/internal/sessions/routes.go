@@ -1,6 +1,8 @@
 package sessions
 
 import (
+	"net/http"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/authz"
@@ -22,7 +24,7 @@ func New(pool *pgxpool.Pool, cal CalendarProjector, providers *payments.Registry
 }
 
 func (rt *Router) RegisterRoutes(r chi.Router, authzSvc *authz.Service) {
-	manageBooking := authz.RequirePermission(authzSvc, PermissionManageBooking)
+	managePolicy := authz.RequirePermission(authzSvc, PermissionManagePolicy)
 
 	r.Get("/api/session-booking/config", rt.handler.GetConfig)
 
@@ -47,20 +49,29 @@ func (rt *Router) RegisterRoutes(r chi.Router, authzSvc *authz.Service) {
 	r.Get("/api/session-booking/mentees/{studentID}", rt.handler.GetMenteeProgress)
 
 	r.Get("/api/session-booking/credits", rt.handler.GetCredits)
-	r.Get("/api/session-booking/packs", rt.handler.ListPacks)
+	allPacks := managePolicy(http.HandlerFunc(rt.handler.ListPacks))
+	r.Get("/api/session-booking/packs", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("all") == "true" {
+			allPacks.ServeHTTP(w, r)
+			return
+		}
+		rt.handler.ListPacks(w, r)
+	})
 	r.Post("/api/session-booking/packs/{packID}/checkout", rt.handler.BuyPack)
 
 	r.With(authz.RequirePermission(authzSvc, PermissionManageRefunds)).
 		Post("/api/session-booking/purchases/{purchaseID}/refund", rt.handler.RefundPack)
 
 	r.Group(func(r chi.Router) {
-		r.Use(manageBooking)
+		r.Use(managePolicy)
 		r.Patch("/api/session-booking/config", rt.handler.UpdateConfig)
 		r.Post("/api/session-booking/packs", rt.handler.SavePack)
 		r.Patch("/api/session-booking/packs/{packID}", rt.handler.SavePack)
 		r.Delete("/api/session-booking/packs/{packID}", rt.handler.DeletePack)
 		r.Post("/api/session-booking/credits/grant", rt.handler.GrantCredits)
 		r.Post("/api/session-booking/credits/payment", rt.handler.RecordPayment)
-		r.With(rt.groups.RequireAccess(groups.LevelMentor)).Post("/api/groups/{groupID}/sessions", rt.handler.BookForGroup)
 	})
+
+	r.With(authz.RequirePermission(authzSvc, PermissionManageBooking), rt.groups.RequireAccess(groups.LevelMentor)).
+		Post("/api/groups/{groupID}/sessions", rt.handler.BookForGroup)
 }

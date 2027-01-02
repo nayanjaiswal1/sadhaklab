@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -23,6 +23,7 @@ interface CommentsPanelProps {
 }
 
 export function CommentsPanel({ workspaceId, subjectType, subjectId, initialPage }: CommentsPanelProps) {
+  const { formatDateTime } = useI18n();
   const { atLeast } = useProjectRole();
   const [text, setText] = useState("");
   const [posting, setPosting] = useState(false);

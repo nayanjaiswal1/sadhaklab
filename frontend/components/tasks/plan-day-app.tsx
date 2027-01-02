@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { fromWall, toWall } from "@/lib/i18n/zoned";
 import { useEffect, useReducer } from "react";
 import { parseAsString, useQueryState } from "nuqs";
 import { toast } from "sonner";
@@ -23,8 +25,10 @@ interface ResizePreview {
   deltaMinutes: number;
 }
 
-function tzOffsetMin(date: string): number {
-  return -new Date(`${date}T00:00:00`).getTimezoneOffset();
+function tzOffsetMin(date: string, timeZone: string | undefined): number {
+  const wall = new Date(`${date}T00:00:00`);
+  const asUtc = Date.UTC(wall.getFullYear(), wall.getMonth(), wall.getDate());
+  return Math.round((asUtc - fromWall(wall, timeZone).getTime()) / 60_000);
 }
 
 interface PlanState {
@@ -36,7 +40,7 @@ interface PlanState {
 type PlanAction =
   | { type: "setPlan"; plan: DayPlan }
   | { type: "setInbox"; inbox: PlanTask[] }
-  | { type: "applySchedule"; task: PlanTask; viewDate: string }
+  | { type: "applySchedule"; task: PlanTask; viewDate: string; scheduledDay: string | null }
   | { type: "reorderUnscheduled"; tasks: PlanTask[]; removeInboxId?: string }
   | { type: "startResize"; taskId: string }
   | { type: "updateResize"; deltaMinutes: number }
@@ -55,7 +59,7 @@ function planReducer(state: PlanState, action: PlanAction): PlanState {
       const inbox = state.inbox.filter((t) => t.id !== task.id);
       if (
         task.scheduled_start &&
-        isoDateParam(new Date(task.scheduled_start)) === action.viewDate
+        action.scheduledDay === action.viewDate
       ) {
         scheduled.push(task);
         scheduled.sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
@@ -100,11 +104,12 @@ export function PlanDayApp({
   initialError,
   pathsToday,
 }: PlanDayAppProps) {
+  const { timeZone } = useI18n();
   const [date, setDate] = useQueryState("date", parseAsString.withDefault(initialDate));
 
   useEffect(() => {
     if (!initialDateExplicit) {
-      const localToday = isoDateParam(new Date());
+      const localToday = isoDateParam(toWall(new Date(), timeZone));
       if (localToday !== initialDate) void setDate(localToday);
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -120,7 +125,7 @@ export function PlanDayApp({
   }, [initialError]);
 
   useEffect(() => {
-    const tz = tzOffsetMin(date);
+    const tz = tzOffsetMin(date, timeZone);
     if (date === initialDate && tz === 0) return;
     let cancelled = false;
     void (async () => {
@@ -135,7 +140,7 @@ export function PlanDayApp({
     return () => {
       cancelled = true;
     };
-  }, [date, initialDate]);
+  }, [date, initialDate, timeZone]);
 
   function navigate(direction: 1 | -1) {
     void setDate(isoDateParam(addDays(new Date(`${date}T00:00:00`), direction)));
@@ -176,17 +181,15 @@ export function PlanDayApp({
       toast.error(result.error ?? "Could not update the schedule.");
       return;
     }
-    dispatch({ type: "applySchedule", task: result.data, viewDate: date });
+    const start = result.data.scheduled_start;
+    dispatch({ type: "applySchedule", task: result.data, viewDate: date, scheduledDay: start ? isoDateParam(toWall(start, timeZone)) : null });
   }
 
   async function createTaskAt(title: string, minutes: number) {
     try {
       const task = await tasksApi.captureTask(title);
       await scheduleTask(task.id, {
-        scheduled_start: dateAtMinutes(
-          startOfDay(new Date(`${date}T00:00:00`)),
-          minutes,
-        ).toISOString(),
+        scheduled_start: fromWall(dateAtMinutes(startOfDay(new Date(`${date}T00:00:00`)), minutes), timeZone).toISOString(),
         status: "planned",
       });
     } catch (err) {

@@ -1,3 +1,5 @@
+import { toWall } from "@/lib/i18n/zoned";
+import { getFormats } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { getDayPlanAction, getPlanInboxAction } from "@/lib/server/tasks";
 import { getTodayItems } from "@/lib/server/paths";
@@ -15,15 +17,15 @@ interface PlanPageProps {
   searchParams: Promise<{ date?: string }>;
 }
 
-function parseAnchor(date?: string): Date {
+function parseAnchor(date: string | undefined, timeZone: string | undefined): Date {
   return date && !Number.isNaN(Date.parse(`${date}T00:00:00`))
     ? new Date(`${date}T00:00:00`)
-    : new Date();
+    : toWall(new Date(), timeZone);
 }
 
 export default async function PlanPage({ searchParams }: PlanPageProps) {
   const params = await searchParams;
-  const anchor = parseAnchor(params.date);
+  const anchor = parseAnchor(params.date, (await getFormats()).timeZone);
   const date = isoDateParam(anchor);
 
   const [planResult, inboxResult, pathsToday] = await Promise.all([

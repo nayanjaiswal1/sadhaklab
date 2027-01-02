@@ -1,16 +1,11 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link"
 import type { ReactNode } from "react"
 import ROUTES from "@/lib/routes"
 import { cn } from "@/lib/utils"
-
-export const TAB_VALUES = [
-  "overview",
-  "courses",
-  "access",
-  "audit",
-] as const
-
-export type TabValue = (typeof TAB_VALUES)[number]
+import type { TabValue } from "@/app/(app)/users/[id]/types"
 
 interface TabDef {
   value: TabValue
@@ -19,24 +14,25 @@ interface TabDef {
 }
 
 export function UserDetailTabs({ tabs, active, userId }: { tabs: TabDef[]; active: TabValue; userId: string }) {
+  const { t, text } = useI18n();
   return (
     <div className="mt-8">
-      <nav aria-label="User sections" className="inline-flex rounded-lg bg-muted p-1">
-        {tabs.map((t) => (
+      <nav aria-label={t("User sections")} className="inline-flex rounded-lg bg-muted p-1">
+        {tabs.map((tab) => (
           <Link
-            aria-current={t.value === active ? "page" : undefined}
+            aria-current={tab.value === active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-fast ease-smooth",
-              t.value === active ? "bg-background text-foreground shadow-raised" : "text-muted-foreground hover:text-foreground",
+              "touch-target-dense rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-fast ease-smooth",
+              tab.value === active ? "bg-background text-foreground shadow-raised" : "text-muted-foreground hover:text-foreground",
             )}
-            href={ROUTES.userDetailTab(userId, t.value)}
-            key={t.value}
+            href={ROUTES.userDetailTab(userId, tab.value)}
+            key={tab.value}
           >
-            {t.label}
+            {text(tab.label)}
           </Link>
         ))}
       </nav>
-      <div className="mt-4">{tabs.find((t) => t.value === active)?.content}</div>
+      <div className="mt-4">{tabs.find((tab) => tab.value === active)?.content}</div>
     </div>
   )
 }

@@ -51,3 +51,15 @@ backend/internal/leetcode) and the API shapes of /api/leetcode.
 ### `export function syncSummary({ checked, marked }: LeetcodeSyncResult): string {`
 
 Toast copy for a finished sync.
+
+## ../coupons.ts
+
+### `createCouponSchema`
+
+Mirrors `coupons.Service.Create`: same code pattern after trim and uppercase, and a whole
+percent from 1 to 100. Change both together.
+
+## ../server/api.ts
+
+Imports `lib/zod-messages` so schemas parsed in server actions use the plain messages too;
+`I18nProvider` loads it only for the browser and SSR.

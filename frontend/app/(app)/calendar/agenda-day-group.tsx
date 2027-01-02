@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { EventBlock, primaryLayerFor } from "@/app/(app)/calendar/event-block";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ interface AgendaDayGroupProps {
 }
 
 export function AgendaDayGroup({ day, events, currentUserId, isToday, onEventClick, onToggleComplete }: AgendaDayGroupProps) {
+  const { formatDate, t } = useI18n();
   const headingId = `agenda-${day.toISOString()}`;
   return (
     <section aria-labelledby={headingId} className="flex gap-3 sm:gap-4">
@@ -25,11 +27,11 @@ export function AgendaDayGroup({ day, events, currentUserId, isToday, onEventCli
         id={headingId}
       >
         <span className={cn("section-label", isToday && "text-inherit")}>
-          {day.toLocaleDateString(undefined, { weekday: "short" })}
+          {formatDate(day, { weekday: "short", timeZone: undefined })}
         </span>
         <span className="text-xl font-semibold tabular-nums">{day.getDate()}</span>
-        <span className="sr-only">{day.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-        {isToday && <span className="text-xs font-medium">Today</span>}
+        <span className="sr-only">{formatDate(day, { month: "long", year: "numeric", timeZone: undefined })}</span>
+        {isToday && <span className="text-xs font-medium">{t("Today")}</span>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col divide-y divide-border rounded-lg border border-border bg-card p-1">
         {events.map((ev) => (

@@ -160,13 +160,23 @@ async function refreshWithRetry(
         cache: "no-store",
         signal: AbortSignal.timeout(5000),
       })
-      if (res.status < 500) return res
+      if (res.status < 500 && res.status !== 429) return res
       lastError = new Error(`refresh returned ${res.status}`)
     } catch (err) {
       lastError = err
     }
   }
   throw lastError
+}
+
+const refreshing = new Map<string, Promise<Response>>()
+
+function refreshOnce(refreshToken: string, run: () => Promise<Response>): Promise<Response> {
+  const pending = refreshing.get(refreshToken)
+  if (pending) return pending
+  const started = run().finally(() => refreshing.delete(refreshToken))
+  refreshing.set(refreshToken, started)
+  return started
 }
 
 async function authProxy(request: NextRequest, event: NextFetchEvent): Promise<NextResponse> {
@@ -194,7 +204,9 @@ async function authProxy(request: NextRequest, event: NextFetchEvent): Promise<N
   }
 
   try {
-    const refreshRes = await refreshWithRetry(backendUrl, refreshToken, csrfToken, forwardedClientHeaders((name) => request.headers.get(name)), isEntryPage ? 1 : REFRESH_ATTEMPTS)
+    const refreshRes = await refreshOnce(refreshToken, () =>
+      refreshWithRetry(backendUrl, refreshToken, csrfToken, forwardedClientHeaders((name) => request.headers.get(name)), isEntryPage ? 1 : REFRESH_ATTEMPTS),
+    )
 
     if (!refreshRes.ok) {
       const denied = isPublicViewRoute(pathname) ? guestView(request) : isEntryPage ? NextResponse.next({ request }) : loginRedirect(request)

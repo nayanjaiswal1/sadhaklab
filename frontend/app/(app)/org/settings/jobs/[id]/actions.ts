@@ -5,6 +5,7 @@ import { cancelJob, retryJob, pauseJob, orgJobsPath, type JobsFilter } from "@/l
 import { apiActionJobsPage, JOBS_PAGE_SIZE } from "@/lib/jobs/jobs-page";
 import type { Job } from "@/lib/jobs/types";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
+import ROUTES from "@/lib/routes";
 import type { ActionResult } from "@/lib/server/api";
 
 export async function loadMoreOrgJobsAction(
@@ -18,27 +19,27 @@ export async function loadMoreOrgJobsAction(
 export async function cancelJobAction(
   orgID: string,
   jobID: string,
-): Promise<void> {
-  await cancelJob(orgID, jobID);
-  revalidatePath(`/org/settings/jobs`);
-  revalidatePath(`/org/settings/jobs/${jobID}`);
+): Promise<ActionResult> {
+  const result = await cancelJob(orgID, jobID);
+  revalidatePath(ROUTES.ORG_SETTINGS_JOBS, "layout");
+  return result;
 }
 
 export async function retryJobAction(
   orgID: string,
   jobID: string,
-): Promise<void> {
-  await retryJob(orgID, jobID);
-  revalidatePath(`/org/settings/jobs`);
-  revalidatePath(`/org/settings/jobs/${jobID}`);
+): Promise<ActionResult> {
+  const result = await retryJob(orgID, jobID);
+  revalidatePath(ROUTES.ORG_SETTINGS_JOBS, "layout");
+  return result;
 }
 
 export async function pauseJobAction(
   orgID: string,
   jobID: string,
   paused: boolean,
-): Promise<void> {
-  await pauseJob(orgID, jobID, paused);
-  revalidatePath(`/org/settings/jobs`);
-  revalidatePath(`/org/settings/jobs/${jobID}`);
+): Promise<ActionResult> {
+  const result = await pauseJob(orgID, jobID, paused);
+  revalidatePath(ROUTES.ORG_SETTINGS_JOBS, "layout");
+  return result;
 }

@@ -86,23 +86,23 @@ const pickerMax = 500
 
 func validateInput(in CreateInput, now time.Time) error {
 	if in.ContentType != ContentCourse && in.ContentType != ContentPath {
-		return fmt.Errorf("%w: content_type must be course or path", ErrInvalid)
+		return fmt.Errorf("%w: The content must be a course or a path", ErrInvalid)
 	}
 	if in.AssigneeType != AssigneeUser && in.AssigneeType != AssigneeGroup {
-		return fmt.Errorf("%w: assignee_type must be user or group", ErrInvalid)
+		return fmt.Errorf("%w: Assign to people or groups", ErrInvalid)
 	}
 	if len(in.AssigneeIDs) == 0 || len(in.AssigneeIDs) > MaxAssignees {
-		return fmt.Errorf("%w: choose between 1 and %d assignees", ErrInvalid, MaxAssignees)
+		return fmt.Errorf("%w: Choose between 1 and %d assignees", ErrInvalid, MaxAssignees)
 	}
 	return validateSchedule(in.DueAt, in.RemindDaysBefore, now)
 }
 
 func validateSchedule(due *time.Time, remind *int, now time.Time) error {
 	if due != nil && !due.After(now) {
-		return fmt.Errorf("%w: the due date must be in the future", ErrInvalid)
+		return fmt.Errorf("%w: The due date must be in the future", ErrInvalid)
 	}
 	if remind != nil && (*remind < 0 || *remind > MaxRemindDays) {
-		return fmt.Errorf("%w: reminder must be 0 to %d days before", ErrInvalid, MaxRemindDays)
+		return fmt.Errorf("%w: The reminder must be 0 to %d days before", ErrInvalid, MaxRemindDays)
 	}
 	return nil
 }
@@ -172,7 +172,7 @@ func (s *Service) checkContent(ctx context.Context, tx pgx.Tx, orgID, kind, id s
 		return nil
 	}
 	if err := tx.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM courses c0 `+servable.JoinSQL("c0.id")+` WHERE c0.id = $1 AND `+servable.WhereSQL+`)`,
+		`SELECT EXISTS (SELECT 1 FROM courses c0 `+servable.JoinSQL("c0.id")+` WHERE c0.id = $1 AND c0.status = 'published' AND `+servable.WhereSQL+`)`,
 		id).Scan(&ok); err != nil {
 		return fmt.Errorf("assignments: check servable: %w", err)
 	}
@@ -371,7 +371,7 @@ func (s *Service) Options(ctx context.Context, orgID string) (Options, error) {
 		{`SELECT id::text, name FROM groups WHERE org_id = $1 AND status = 'active' ORDER BY name LIMIT $2`, &o.Groups},
 		{`SELECT u.id::text, u.name || ' (' || u.email::text || ')' FROM org_members om JOIN users u ON u.id = om.user_id
 		  WHERE om.org_id = $1 AND om.status = 'active' ORDER BY u.name LIMIT $2`, &o.Members},
-		{`SELECT id::text, title FROM courses WHERE org_id = $1 ORDER BY title LIMIT $2`, &o.Courses},
+		{`SELECT id::text, title FROM courses WHERE org_id = $1 AND status = 'published' ORDER BY title LIMIT $2`, &o.Courses},
 		{`SELECT id::text, name FROM paths WHERE deleted_at IS NULL AND (org_id = $1 OR (is_system AND org_id IS NULL))
 		  ORDER BY name LIMIT $2`, &o.Paths},
 	} {

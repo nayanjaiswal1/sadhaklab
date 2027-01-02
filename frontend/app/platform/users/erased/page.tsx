@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -7,12 +8,15 @@ import type { ErasedAccount } from "@/lib/platform-users";
 import ROUTES from "@/lib/routes";
 import { apiGetPage } from "@/lib/server/api";
 import { requirePlatformOwner } from "@/lib/server/auth";
-import { formatDateTime } from "@/lib/tickets/format";
 
-export const metadata: Metadata = { title: "Erased accounts · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Erased accounts · Platform") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function ErasedAccountsPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
+  const { t, formatDateTime } = await getI18n();
   await requirePlatformOwner();
   const { cursor } = await searchParams;
   const page = await apiGetPage<ErasedAccount>("/api/admin/platform/users/erased", cursor);
@@ -20,16 +24,16 @@ export default async function ErasedAccountsPage({ searchParams }: { searchParam
   return (
     <div className="page-container">
       <PageHeader
-        description="Accounts whose owners asked for deletion. Erasure happens at once, so nothing is pending: the name and email are already scrubbed and only the id and time remain."
-        title="Erased accounts"
+        description={t("Accounts whose owners asked for deletion. Erasure happens at once, so nothing is pending: the name and email are already scrubbed and only the id and time remain.")}
+        title={t("Erased accounts")}
       >
         <Link className="text-sm text-muted-foreground hover:underline" href={ROUTES.PLATFORM_USERS}>
-          Back to users
+          {t("Back to users")}
         </Link>
       </PageHeader>
       <section className="card-base mt-6">
         {page.items.length === 0 ? (
-          <p className="empty-state">No accounts have been erased.</p>
+          <p className="empty-state">{t("No accounts have been erased.")}</p>
         ) : (
           <ul className="list-stack">
             {page.items.map((a) => (
@@ -43,13 +47,13 @@ export default async function ErasedAccountsPage({ searchParams }: { searchParam
         <div className="flex justify-center gap-2 pt-4">
           {cursor && (
             <Button asChild variant="outline">
-              <Link href={ROUTES.PLATFORM_USERS_ERASED}>First page</Link>
+              <Link href={ROUTES.PLATFORM_USERS_ERASED}>{t("First page")}</Link>
             </Button>
           )}
           {page.next_cursor && (
             <Button asChild variant="outline">
               <Link href={`${ROUTES.PLATFORM_USERS_ERASED}?cursor=${encodeURIComponent(page.next_cursor)}`}>
-                Older
+                {t("Older")}
               </Link>
             </Button>
           )}

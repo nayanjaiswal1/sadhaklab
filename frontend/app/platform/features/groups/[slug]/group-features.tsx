@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,27 +33,28 @@ interface PendingChange {
 
 const labelOf = (key: string) => FEATURE_META[key as Feature]?.label ?? key;
 
-function consequenceOf({ assigned }: PendingChange, releases: boolean): string {
+function consequenceOf({ assigned }: PendingChange, releases: boolean) {
   if (assigned) return "People outside this feature's groups lose access to it straight away. Their data is kept.";
   if (releases) return "No other group holds it, so it is released to everyone.";
   return "Another group still holds it, so only this group's members are affected.";
 }
 
 export function GroupFeatures({ group, available, heldElsewhere }: GroupFeaturesProps) {
+  const { t, text } = useI18n();
   const [change, setChange] = useState<PendingChange | null>(null);
   const [isPending, startTransition] = useTransition();
-  const form = useForm<AddFeatureInput>({ resolver: zodResolver(addFeatureSchema), defaultValues: { key: "" } });
-  const options = available.filter((key) => !group.features.includes(key)).map((key) => ({ value: key, label: labelOf(key) }));
+  const form = useForm<AddFeatureInput>({ resolver: withLocalizedErrors(zodResolver(addFeatureSchema), text), defaultValues: { key: "" } });
+  const options = available.filter((key) => !group.features.includes(key)).map((key) => ({ value: key, label: text(labelOf(key)) }));
   const releases = change !== null && !change.assigned && !heldElsewhere.includes(change.key);
 
   function apply({ key, assigned }: PendingChange) {
     startTransition(async () => {
       const result = await setGroupFeatureAction(group.slug, key, assigned);
       if (result.ok) {
-        toast.success(`${labelOf(key)} updated.`);
+        toast.success(t("{key} updated.", { key: text(labelOf(key)) }));
         form.reset();
       } else {
-        toast.error(result.error ?? "Couldn't update this feature.");
+        toast.error(text(result.error ?? "Couldn't update this feature."));
       }
       setChange(null);
     });
@@ -60,19 +63,19 @@ export function GroupFeatures({ group, available, heldElsewhere }: GroupFeatures
   return (
     <>
       {group.features.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No features in preview.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("No features in preview.")}</p>
       ) : (
         <ul className="list-stack mt-4">
           {group.features.map((key) => (
             <li className="card-base flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" key={key}>
               <div className="min-w-0">
-                <p className="font-medium text-foreground">{labelOf(key)}</p>
-                <p className="text-sm text-muted-foreground">{FEATURE_META[key as Feature]?.description}</p>
+                <p className="font-medium text-foreground">{text(labelOf(key))}</p>
+                <p className="text-sm text-muted-foreground">{text(FEATURE_META[key as Feature]?.description)}</p>
               </div>
               <div className="flex shrink-0 items-end gap-2">
                 <RolloutForm featureKey={key} featureLabel={labelOf(key)} rolloutPct={group.rollout[key] ?? 0} slug={group.slug} />
                 <Button disabled={isPending} size="sm" variant="ghost" onClick={() => setChange({ key, assigned: false })}>
-                  Remove
+                  {t("Remove")}
                 </Button>
               </div>
             </li>
@@ -88,22 +91,22 @@ export function GroupFeatures({ group, available, heldElsewhere }: GroupFeatures
             onSubmit={form.handleSubmit(({ key }) => setChange({ key, assigned: true }))}
           >
             <div className="min-w-0 flex-1">
-              <FormSelectField control={form.control} label="Feature" name="key" options={options} placeholder="Pick a feature" />
+              <FormSelectField control={form.control} label={t("Feature")} name="key" options={options} placeholder={t("Pick a feature")} />
             </div>
             <Button disabled={isPending} type="submit">
-              Add to preview
+              {t("Add to preview")}
             </Button>
           </form>
         </Form>
       )}
 
       <ConfirmDialog
-        confirmLabel={change?.assigned ? "Add to preview" : "Remove"}
-        description={change ? consequenceOf(change, releases) : ""}
+        confirmLabel={change?.assigned ? t("Add to preview") : t("Remove")}
+        description={change ? text(consequenceOf(change, releases)) : ""}
         destructive={releases}
         open={change !== null}
         pending={isPending}
-        title={change ? `${change.assigned ? "Add" : "Remove"} ${labelOf(change.key)}?` : ""}
+        title={change ? (change.assigned ? t("Add {name}?", { name: text(labelOf(change.key)) }) : t("Remove {name}?", { name: text(labelOf(change.key)) })) : ""}
         onConfirm={() => change && apply(change)}
         onOpenChange={(open) => !open && setChange(null)}
       />

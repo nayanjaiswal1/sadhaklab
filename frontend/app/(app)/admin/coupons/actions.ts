@@ -21,6 +21,7 @@ interface CreateCouponInput {
   min_purchase_cents: number;
   max_per_user: number;
   expires_at?: string;
+  is_active: boolean;
 }
 
 export async function createCouponAction(input: CreateCouponInput): Promise<ActionResult<Coupon>> {
@@ -46,7 +47,13 @@ export async function updateCouponAction(couponId: string, input: UpdateCouponIn
   return result;
 }
 
-export async function deactivateCouponAction(couponId: string): Promise<ActionResult> {
+export async function setCouponActiveAction(couponId: string, isActive: boolean): Promise<ActionResult<Coupon>> {
+  const result = await apiAction<Coupon>("PUT", `/api/coupons/${couponId}/active`, { is_active: isActive });
+  if (result.ok) revalidatePath(ROUTES.ADMIN_COUPONS);
+  return result;
+}
+
+export async function deleteCouponAction(couponId: string): Promise<ActionResult> {
   const result = await apiAction("DELETE", `/api/coupons/${couponId}`);
   if (result.ok) revalidatePath(ROUTES.ADMIN_COUPONS);
   return result;

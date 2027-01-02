@@ -47,6 +47,15 @@ func IsValidOrgType(t string) bool {
 	return ok
 }
 
+var invitableRoles = map[string]struct{}{
+	RoleAdmin: {}, RoleMentor: {}, RoleInstructor: {}, RoleLearner: {},
+}
+
+func IsInvitableRole(role string) bool {
+	_, ok := invitableRoles[role]
+	return ok
+}
+
 func CanGrantRole(actorRole, granteeRole string) bool {
 	if actorRole == RoleOwner {
 		return true

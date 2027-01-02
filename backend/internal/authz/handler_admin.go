@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/middleware"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -161,7 +162,7 @@ func (h *Handler) HandleUpdateRole(w http.ResponseWriter, r *http.Request) {
 		case isNotFound(err):
 			httputil.WriteError(w, http.StatusNotFound, "Role not found.")
 		case isForbidden(err):
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 		default:
 			httputil.WriteError(w, http.StatusInternalServerError, "Failed to update role.")
 		}
@@ -217,7 +218,7 @@ func (h *Handler) HandleDisableRole(w http.ResponseWriter, r *http.Request) {
 		case isNotFound(err):
 			httputil.WriteError(w, http.StatusNotFound, "Role not found.")
 		case isForbidden(err):
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 		default:
 			httputil.WriteError(w, http.StatusInternalServerError, "Failed to disable role.")
 		}
@@ -240,7 +241,7 @@ func (h *Handler) HandleEnableRole(w http.ResponseWriter, r *http.Request) {
 		case isNotFound(err):
 			httputil.WriteError(w, http.StatusNotFound, "Role not found.")
 		case isForbidden(err):
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 		default:
 			httputil.WriteError(w, http.StatusInternalServerError, "Failed to enable role.")
 		}
@@ -297,7 +298,7 @@ func (h *Handler) HandleSetRolePermissions(w http.ResponseWriter, r *http.Reques
 		case isNotFound(err):
 			httputil.WriteError(w, http.StatusNotFound, "Role not found.")
 		case isForbidden(err):
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 		default:
 			httputil.WriteError(w, http.StatusInternalServerError, "Failed to set role permissions.")
 		}
@@ -414,11 +415,11 @@ func (h *Handler) HandleAssignRole(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.adminSvc.AssignRole(r.Context(), claims.UserID, claims.OrgID, userID, req.RoleID); err != nil {
 		if isNotFound(err) {
-			httputil.WriteError(w, http.StatusNotFound, err.Error())
+			httputil.WriteError(w, http.StatusNotFound, adminErrorText(err))
 			return
 		}
 		if isForbidden(err) {
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 			return
 		}
 		httputil.WriteError(w, http.StatusInternalServerError, "Failed to assign role.")
@@ -444,7 +445,7 @@ func (h *Handler) HandleRevokeRole(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if isForbidden(err) {
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 			return
 		}
 		httputil.WriteError(w, http.StatusInternalServerError, "Failed to revoke role.")
@@ -507,11 +508,11 @@ func (h *Handler) HandleGrantUserPermission(w http.ResponseWriter, r *http.Reque
 
 	if err := h.adminSvc.GrantUserPermission(r.Context(), claims.UserID, claims.OrgID, userID, req.PermissionID); err != nil {
 		if isNotFound(err) {
-			httputil.WriteError(w, http.StatusNotFound, err.Error())
+			httputil.WriteError(w, http.StatusNotFound, adminErrorText(err))
 			return
 		}
 		if isForbidden(err) {
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 			return
 		}
 		httputil.WriteError(w, http.StatusInternalServerError, "Failed to grant permission.")
@@ -537,7 +538,7 @@ func (h *Handler) HandleRevokeUserPermission(w http.ResponseWriter, r *http.Requ
 			return
 		}
 		if isForbidden(err) {
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 			return
 		}
 		httputil.WriteError(w, http.StatusInternalServerError, "Failed to revoke permission.")
@@ -575,7 +576,7 @@ func (h *Handler) HandleSetUserStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if isForbidden(err) {
-			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			httputil.WriteError(w, http.StatusForbidden, adminErrorText(err))
 			return
 		}
 		httputil.WriteError(w, http.StatusInternalServerError, "Failed to update account status.")
@@ -677,6 +678,19 @@ func roleAccessible(role *Role, orgID string) bool {
 		return true
 	}
 	return role.OrgID != nil && *role.OrgID == orgID
+}
+
+func adminErrorText(err error) string {
+	if errtext.Client(err) == errtext.Internal {
+		return errtext.Sentence(err)
+	}
+	text := err.Error()
+	if _, reason, ok := strings.Cut(text, "forbidden: "); ok {
+		text = reason
+	} else {
+		text = text[strings.LastIndex(text, ": ")+1:]
+	}
+	return errtext.Sentence(errors.New(strings.TrimSpace(text)))
 }
 
 func isNotFound(err error) bool {

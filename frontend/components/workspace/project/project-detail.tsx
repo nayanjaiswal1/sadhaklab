@@ -1,5 +1,5 @@
+import { getI18n } from "@/lib/server/i18n";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatDateTime } from "@/lib/tickets/format";
 import ROUTES from "@/lib/routes";
 import {
   getProjectBurndown,
@@ -35,6 +35,7 @@ interface ProjectDetailProps {
 }
 
 export async function ProjectDetail({ project, activeTab }: ProjectDetailProps) {
+  const { formatDateTime } = await getI18n();
   const groupId = project.group_id;
   const teams = await getProjectTeams(project.id);
 

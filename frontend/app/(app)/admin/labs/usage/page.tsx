@@ -1,3 +1,5 @@
+import { getI18n } from "@/lib/server/i18n";
+import type { Metadata } from "next";
 import { getMyPermissions, permissionDenied } from "@/lib/server/permissions"
 import { PERMISSIONS } from "@/lib/auth/permission-codes"
 import { getLabUsage } from "@/lib/server/lab-usage"
@@ -12,7 +14,10 @@ interface SearchParams {
 const WINDOW_OPTIONS = [7, 30, 90] as const
 const DEFAULT_DAYS = 30
 
-export const metadata = { title: "Lab usage" }
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Lab usage") };
+}
 
 export default async function LabUsagePage({
   searchParams,

@@ -1,3 +1,4 @@
+import { ScrollToHash } from "@/components/profile/scroll-to-hash"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -12,7 +13,8 @@ interface Props {
 export function SettingsSection({ id, title, description, action, className, children }: Props) {
   const headingId = `${id}-heading`
   return (
-    <section aria-labelledby={headingId} className={cn("card-base", className)}>
+    <section aria-labelledby={headingId} className={cn("card-base scroll-mt-20", className)} id={id}>
+      <ScrollToHash id={id} />
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <h2 className="section-title flex flex-wrap items-center gap-2" id={headingId}>

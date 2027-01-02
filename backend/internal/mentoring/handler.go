@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/tickets"
 	"github.com/nayanjaiswal1/kit/httputil"
 )
@@ -35,4 +36,4 @@ var domainErrors = map[error]httputil.ErrSpec{
 	tickets.ErrForbidden: {Status: http.StatusForbidden, Message: "You do not have permission to do that."},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong.")
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong.")

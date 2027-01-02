@@ -25,9 +25,9 @@ test.describe('L29 habits, planner and board', () => {
 test.describe('L30 phone layout', () => {
   test.use({ viewport: { width: 500, height: 900 } });
 
-  test('the catalog can be searched on a phone', issue(794), async ({ page }) => {
+  test('the catalog can be searched on a phone', issue(794), async ({ app, page }) => {
     await page.goto('/courses');
-    await expect(page.getByRole('textbox', { name: 'Search courses…' })).toBeVisible();
+    await expect(app.finder).toBeVisible();
   });
 
   test('the closed menu drawer is hidden from screen readers', issue(794), async ({ page }) => {

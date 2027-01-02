@@ -14,6 +14,7 @@ import (
 
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/nayanjaiswal1/kit/httputil"
 	"github.com/nayanjaiswal1/kit/pagination"
 	"github.com/nayanjaiswal1/kit/ratelimit"
@@ -66,22 +67,13 @@ func writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound):
 		httputil.WriteError(w, http.StatusNotFound, "Not found.")
 	case errors.Is(err, ErrNotServable):
-		httputil.WriteError(w, http.StatusConflict, "That course is not published yet, so learners cannot open it.")
+		httputil.WriteError(w, http.StatusConflict, "That course is not published, so learners cannot open it.")
 	case errors.Is(err, ErrInvalid):
-		httputil.WriteError(w, http.StatusBadRequest, errMessage(err))
+		httputil.WriteError(w, http.StatusBadRequest, errtext.Message(err, ErrInvalid))
 	default:
 		slog.Error("assignments: request failed", "error", err)
 		httputil.WriteError(w, http.StatusInternalServerError, "Could not complete the request.")
 	}
-}
-
-func errMessage(err error) string {
-	msg := err.Error()
-	prefix := ErrInvalid.Error() + ": "
-	if len(msg) > len(prefix) && msg[:len(prefix)] == prefix {
-		return msg[len(prefix):]
-	}
-	return "Invalid request."
 }
 
 func validUUIDs(ids ...string) bool {

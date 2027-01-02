@@ -10,7 +10,7 @@ import { getI18n } from "@/lib/server/i18n";
 
 const DIFFICULTIES = ["beginner", "intermediate", "advanced", "expert"] as const;
 const PRICES = ["free", "paid"] as const;
-const STATUSES = ["enrolled", "new"] as const;
+const STATUSES = ["enrolled", "new", "archived"] as const;
 const SORTS = [
   { value: "newest", label: "Newest" },
   { value: "rating", label: "Top rated" },
@@ -114,7 +114,7 @@ export function filterAndSortCourses(
       (!q || [c.title, c.description ?? "", c.instructor_name, ...c.tags].some((s) => s.toLowerCase().includes(q))) &&
       (!f.difficulty || c.difficulty === f.difficulty) &&
       (!f.price || (f.price === "free") === c.is_free) &&
-      (!f.status || (f.status === "enrolled") === enrolledIds.has(c.id)) &&
+      (!f.status || f.status === "archived" || (f.status === "enrolled") === enrolledIds.has(c.id)) &&
       matchesFacets(c, f, currency),
   );
   const order: Record<string, (a: Course, b: Course) => number> = {
@@ -155,12 +155,14 @@ export async function CourseFilters({
   fields = ["difficulty", "tags", "price", "range", "duration", "status", "sort"],
   courses = [],
   currency,
+  canSeeArchived = false,
 }: {
   filters: CourseFilterState;
   basePath: string;
   fields?: FilterField[];
   courses?: Course[];
   currency?: string;
+  canSeeArchived?: boolean;
 }) {
   const { t, text } = await getI18n();
   const f = filters;
@@ -250,6 +252,7 @@ export async function CourseFilters({
           all("status", f.status),
           { label: t("Enrolled"), href: to({ status: "enrolled" }), active: f.status === "enrolled" },
           { label: t("Not started"), href: to({ status: "new" }), active: f.status === "new" },
+          ...(canSeeArchived ? [{ label: t("Archived"), href: to({ status: "archived" }), active: f.status === "archived" }] : []),
         ]}
       />
     ),

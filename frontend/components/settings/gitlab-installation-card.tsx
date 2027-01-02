@@ -1,5 +1,7 @@
 "use client";
 
+import { humanizeKey } from "@/lib/humanize";
+import { useI18n } from "@/lib/i18n/context";
 import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -43,36 +45,37 @@ interface GitlabInstallationCardProps {
 }
 
 export function GitlabInstallationCard({ installation }: GitlabInstallationCardProps) {
+  const { t, text, formatDate } = useI18n();
 
   async function handleVerify() {
     const result = await verifyGitlabInstallationAction(installation.id);
     if (result.error) {
-      toast.error(result.error);
+      toast.error(text(result.error));
       return;
     }
     if (result.data?.status === "active") {
-      toast.success("Connection verified. The token is working.");
+      toast.success(t("Connection verified. The token is working."));
     } else {
-      toast.error("Verification failed. See the error below.");
+      toast.error(t("Verification failed. See the error below."));
     }
   }
 
   async function handleSetDefault() {
     const result = await setDefaultGitlabInstallationAction(installation.id);
     if (result.error) {
-      toast.error(result.error);
+      toast.error(text(result.error));
       return;
     }
-    toast.success(`"${installation.name}" is now the default connection.`);
+    toast.success(t("\"{name}\" is now the default connection.", { name: installation.name }));
   }
 
   async function handleDisconnect() {
     const result = await disconnectGitlabInstallationAction(installation.id);
     if (result.error) {
-      toast.error(result.error);
+      toast.error(text(result.error));
       return;
     }
-    toast.success(`"${installation.name}" disconnected.`);
+    toast.success(t("\"{name}\" disconnected.", { name: installation.name }));
   }
 
   return (
@@ -82,59 +85,58 @@ export function GitlabInstallationCard({ installation }: GitlabInstallationCardP
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground truncate">
             {installation.name}
-            {installation.is_default && <Badge className="ms-2 align-middle" variant="secondary">Default</Badge>}
+            {installation.is_default && <Badge className="ms-2 align-middle" variant="secondary">{t("Default")}</Badge>}
           </p>
           <p className="text-xs text-muted-foreground truncate">{installation.base_url}</p>
           <p className="text-xs text-muted-foreground">
-            {installation.auth_kind === "oauth" ? "OAuth service account" : "Personal access token"}
+            {installation.auth_kind === "oauth" ? t("OAuth service account") : t("Personal access token")}
             {installation.gitlab_username ? ` · @${installation.gitlab_username}` : ""}
-            {" · Last verified "}
-            {formatOptionalDate(installation.last_verified_at)}
+            {" · "}{t("Last verified {when}", { when: formatOptionalDate(installation.last_verified_at, { t, formatDate }) })}
           </p>
           <div className="mt-1 flex flex-wrap gap-1">
             <Badge variant={installation.status === "active" ? "secondary" : "destructive"}>
-              {installation.status}
+              {text(humanizeKey(installation.status ?? ""))}
             </Badge>
             <Badge variant="outline">{installation.tier}</Badge>
-            {installation.has_oauth_app && <Badge variant="outline">Members can connect</Badge>}
+            {installation.has_oauth_app && <Badge variant="outline">{t("Members can connect")}</Badge>}
           </div>
           {installation.last_error && (
-            <p className="mt-2 text-xs text-destructive">{installation.last_error}</p>
+            <p className="mt-2 text-xs text-destructive">{text(installation.last_error)}</p>
           )}
         </div>
       </div>
       <div className="flex flex-shrink-0 flex-wrap gap-2">
         <Button className="touch-target" size="sm" variant="outline" onClick={handleVerify}>
-          Verify
+          {t("Verify")}
         </Button>
         {!installation.is_default && (
           <Button className="touch-target" size="sm" variant="outline" onClick={handleSetDefault}>
-            Set default
+            {t("Set default")}
           </Button>
         )}
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button className="touch-target" size="sm" variant="outline">
-              Disconnect
+              {t("Disconnect")}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Disconnect &quot;{installation.name}&quot;?</AlertDialogTitle>
+              <AlertDialogTitle>{t("Disconnect \"{name}\"?", { name: installation.name })}</AlertDialogTitle>
               <AlertDialogDescription>
                 {installation.is_default
-                  ? "This is the default connection. Set another one as default first if other connections exist."
-                  : "Any project assignment pinned to this connection will need a different one before it can be deleted."}
-                {" "}Every member&apos;s personal GitLab connection tied to it will stop working too.
+                  ? t("This is the default connection. Set another one as default first if other connections exist.")
+                  : t("Any project assignment pinned to this connection will need a different one before it can be deleted.")}
+                {" "}{t("Every member's personal GitLab connection tied to it will stop working too.")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={handleDisconnect}
               >
-                Disconnect
+                {t("Disconnect")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

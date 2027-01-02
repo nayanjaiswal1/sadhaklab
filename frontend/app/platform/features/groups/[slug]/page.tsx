@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -13,7 +14,10 @@ import { GroupFeatures } from "./group-features";
 import { RemoveMemberButton } from "./remove-member-button";
 import { EmailText } from "@/components/shared/email-text";
 
-export const metadata: Metadata = { title: "Feature group · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Feature group · Platform") };
+}
 
 export default async function FeatureGroupPage({
   params,
@@ -22,6 +26,7 @@ export default async function FeatureGroupPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ limit?: string }>;
 }) {
+  const { t } = await getI18n();
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const { items, available_features } = await apiGet<FeatureGroupList>("/api/admin/features/groups");
   const group = items.find((g) => g.slug === slug);
@@ -35,22 +40,22 @@ export default async function FeatureGroupPage({
 
   return (
     <div className="page-container">
-      <Breadcrumb items={[{ href: ROUTES.PLATFORM_FEATURES, label: "Features" }, { label: group.name }]} />
+      <Breadcrumb items={[{ href: ROUTES.PLATFORM_FEATURES, label: t("Features") }, { label: group.name }]} />
       <PageHeader title={group.name} description={group.description || undefined} />
 
       <section className="mt-6">
-        <h2 className="section-title">Features in preview</h2>
+        <h2 className="section-title">{t("Features in preview")}</h2>
         <GroupFeatures available={available_features} group={group} heldElsewhere={heldElsewhere} />
       </section>
 
       <section className="mt-10">
-        <h2 className="section-title">Members ({group.member_count})</h2>
+        <h2 className="section-title">{t("Members ({memberCount})", { memberCount: group.member_count })}</h2>
         <div className="mt-4">
           <AddMemberForm slug={slug} />
         </div>
         {members.items.length === 0 ? (
           <div className="empty-state mt-4">
-            <p className="text-muted-foreground">No members yet. Features in this group are open to no one through it.</p>
+            <p className="text-muted-foreground">{t("No members yet. Features in this group are open to no one through it.")}</p>
           </div>
         ) : (
           <ul className="list-stack mt-4">

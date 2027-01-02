@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { useMemo } from "react";
 import { Users } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
@@ -23,6 +23,7 @@ const STATUS_FILTER_VALUES = ["all", "on_track", "needs_support", "not_engaged"]
 type StatusFilter = (typeof STATUS_FILTER_VALUES)[number];
 
 export function GroupProgressTable({ progress, t }: GroupProgressTableProps) {
+  const { formatDate } = useI18n();
   const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
   const [status, setStatus] = useQueryState("status", parseAsStringLiteral(STATUS_FILTER_VALUES).withDefault("all"));
 

@@ -47,7 +47,14 @@ interface AnalyticsEntry {
   source_type: string
   serve_count: number
   model_used: string
-  created_at: string
+  last_served_at: string
+}
+
+interface AnalyticsGroup {
+  key: string
+  entry_count: number
+  total_served: number
+  top_text: string
 }
 
 export async function getHighlightsForSource(
@@ -64,6 +71,10 @@ export async function getSavedHighlights(cursor?: string): Promise<Page<Highligh
   return apiGetPage<Highlight>("/api/highlights?saved_only=true", cursor)
 }
 
-export async function getHighlightAnalytics(limit = 50): Promise<AnalyticsEntry[]> {
-  return apiGet<AnalyticsEntry[]>(`/api/admin/highlights/analytics?limit=${limit}`)
+export async function getHighlightAnalytics(): Promise<AnalyticsEntry[]> {
+  return apiGet<AnalyticsEntry[]>("/api/admin/highlights/analytics?limit=100")
+}
+
+export async function getHighlightGroups(by: "source_type" | "model_used"): Promise<AnalyticsGroup[]> {
+  return apiGet<AnalyticsGroup[]>(`/api/admin/highlights/analytics/groups?by=${by}`)
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import type { ActionResult } from "@/lib/server/api";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface ActionButtonProps extends Omit<ComponentProps<typeof Button>, "onClick" | "action"> {
   run: () => Promise<ActionResult<unknown>>;
@@ -16,7 +17,7 @@ interface ActionButtonProps extends Omit<ComponentProps<typeof Button>, "onClick
 
 export function ActionButton({ run, success, confirm, successHref, children, disabled, ...props }: ActionButtonProps) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
   const [asking, setAsking] = useState(false);
 
   const go = () =>

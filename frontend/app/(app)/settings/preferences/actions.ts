@@ -31,7 +31,8 @@ export async function savePreferencesAction(
   if (!parsed.success) return { ok: false, error: 'Some preferences are not valid.' }
   const result = await apiAction('PATCH', '/api/profile/me', parsed.data)
   if (!result.ok) return { ok: false, error: result.error ?? "Couldn't save your preferences." }
-  revalidatePath('/settings/preferences')
+  if (parsed.data.timezone) revalidatePath('/', 'layout')
+  else revalidatePath('/settings/preferences')
   return { ok: true }
 }
 

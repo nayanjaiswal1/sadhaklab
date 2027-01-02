@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -11,17 +13,18 @@ import { keySchema, showSaveResult, type KeyValues } from "@/lib/ai-settings/sch
 import type { AiScope } from "@/lib/ai-settings/types";
 
 export function KeyForm({ scope, providerId }: { scope: AiScope; providerId: string }) {
-  const form = useForm<KeyValues>({ resolver: zodResolver(keySchema), defaultValues: { api_key: "" } });
+  const { t, text } = useI18n();
+  const form = useForm<KeyValues>({ resolver: withLocalizedErrors(zodResolver(keySchema), text), defaultValues: { api_key: "" } });
   const onSubmit = form.handleSubmit(async ({ api_key }) => {
-    if (showSaveResult(form, await replaceAiKeyAction(scope, providerId, api_key), "Key replaced.")) form.reset();
+    if (showSaveResult(form, await replaceAiKeyAction(scope, providerId, api_key), t("Key replaced."))) form.reset();
   });
 
   return (
     <Form {...form}>
       <form noValidate className="form-stack mt-3" method="post" onSubmit={onSubmit}>
-        <FormInputField autoComplete="new-password" control={form.control} label="New API key" name="api_key" type="password" />
+        <FormInputField autoComplete="new-password" control={form.control} label={t("New API key")} name="api_key" type="password" />
         <Button className="self-start" disabled={form.formState.isSubmitting} size="sm" type="submit">
-          {form.formState.isSubmitting ? "Testing the key…" : "Test and replace"}
+          {form.formState.isSubmitting ? t("Testing the key…") : t("Test and replace")}
         </Button>
       </form>
     </Form>

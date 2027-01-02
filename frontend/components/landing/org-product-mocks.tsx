@@ -5,14 +5,14 @@ import { cn } from "@/lib/utils";
 
 const CHAT = [
   { who: "Sana · mentor", text: "Pinned: the Week 3 project brief and the review rubric.", mine: false },
-  { who: "Kabir · student", text: "Can we use Postgres instead of SQLite for the checkout service?", mine: false },
+  { who: "Kabir · member", text: "Can we use Postgres instead of SQLite for the checkout service?", mine: false },
   { who: "Dev · instructor", text: "Yes. Add the schema to the repo and note why in your README.", mine: true },
 ] as const;
 
 export function BatchChatMock() {
   return (
     <div aria-hidden className="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-5 text-start shadow-lg">
-      <p className="text-xs text-muted-foreground">Batch · Backend 7 · 24 students</p>
+      <p className="text-xs text-muted-foreground">Batch · Backend 7 · 24 members</p>
       <Stagger className="mt-5 flex flex-col gap-3">
         {CHAT.map(({ who, text, mine }) => (
           <StaggerItem

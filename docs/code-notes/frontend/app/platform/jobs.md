@@ -11,7 +11,7 @@ justification: auto-refresh worker health every 15s for live monitoring
 
 ### `}, 15_000);`
 
-null (network error or non-OK) — keep showing stale data
+null (network error or non-OK): keep the old data, turn the dot amber and say so. 0 workers shows a red dot and its own empty state.
 
 ### `<ResponsiveTable>`
 

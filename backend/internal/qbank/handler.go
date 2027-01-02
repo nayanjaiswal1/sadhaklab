@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,6 +13,7 @@ import (
 	"github.com/mindforge/backend/internal/auth"
 	"github.com/mindforge/backend/internal/authz"
 	"github.com/mindforge/backend/internal/config"
+	"github.com/mindforge/backend/internal/errtext"
 	"github.com/mindforge/backend/internal/knowledge"
 	"github.com/mindforge/backend/internal/middleware"
 	"github.com/mindforge/backend/internal/practice"
@@ -58,7 +58,7 @@ func WriteError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound):
 		httputil.WriteError(w, http.StatusNotFound, "Not found.")
 	case errors.Is(err, ErrInvalid):
-		httputil.WriteError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": "))
+		httputil.WriteError(w, http.StatusBadRequest, errtext.Message(err, ErrInvalid))
 	case errors.Is(err, ErrDuplicateTitle):
 		httputil.WriteError(w, http.StatusConflict, "Another question already has this title.")
 	case errors.Is(err, ErrTooMany):

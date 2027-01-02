@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { ShieldCheck } from "lucide-react";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { PermissionNameList } from "@/components/shared/permission-name-list";
@@ -12,12 +15,13 @@ interface Props {
 }
 
 export function AccessTab({ roles, overrides, effectivePermissions, permissionCatalog }: Props) {
+  const { t, text } = useI18n();
   return (
     <div className="space-y-6">
       <div className="card-base">
-        <h3 className="subsection-title text-foreground mb-2">Roles</h3>
+        <h3 className="subsection-title text-foreground mb-2">{t("Roles")}</h3>
         {roles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No roles assigned.</p>
+          <p className="text-sm text-muted-foreground">{t("No roles assigned.")}</p>
         ) : (
           <div className="divide-y divide-border">
             {roles.map((role) => (
@@ -25,8 +29,8 @@ export function AccessTab({ roles, overrides, effectivePermissions, permissionCa
                 <ShieldCheck aria-hidden className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-foreground">{humanizeKey(role.name)}</p>
-                    {role.is_system && <Badge variant="secondary">system</Badge>}
+                    <p className="text-sm font-medium text-foreground">{text(humanizeKey(role.name))}</p>
+                    {role.is_system && <Badge variant="secondary">{t("system")}</Badge>}
                   </div>
                   {role.description && (
                     <p className="text-sm text-muted-foreground mt-0.5">{role.description}</p>
@@ -40,9 +44,9 @@ export function AccessTab({ roles, overrides, effectivePermissions, permissionCa
 
       {overrides.length > 0 && (
         <div className="card-base">
-          <h3 className="subsection-title text-foreground mb-2">Direct permission grants</h3>
+          <h3 className="subsection-title text-foreground mb-2">{t("Direct permission grants")}</h3>
           <p className="text-sm text-muted-foreground mb-3">
-            Granted individually, bypassing roles entirely.
+            {t("Granted individually, bypassing roles entirely.")}
           </p>
           <div className="flex flex-wrap gap-2">
             {overrides.map((p) => (
@@ -56,10 +60,10 @@ export function AccessTab({ roles, overrides, effectivePermissions, permissionCa
 
       <div className="card-base">
         <h3 className="subsection-title text-foreground mb-2">
-          Effective permissions <Badge className="ms-2" variant="secondary">{effectivePermissions.length}</Badge>
+          {t("Effective permissions")}{" "}<Badge className="ms-2" variant="secondary">{effectivePermissions.length}</Badge>
         </h3>
         {effectivePermissions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No effective permissions.</p>
+          <p className="text-sm text-muted-foreground">{t("No effective permissions.")}</p>
         ) : (
           <PermissionNameList catalog={permissionCatalog} codes={effectivePermissions} />
         )}

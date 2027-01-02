@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mindforge/backend/internal/auth"
+	"github.com/mindforge/backend/internal/errtext"
 	apimiddleware "github.com/mindforge/backend/internal/middleware"
 	"github.com/mindforge/backend/internal/orgpolicy"
 	"github.com/nayanjaiswal1/kit/httputil"
@@ -86,7 +87,7 @@ func (h *Handler) handlePutAuthPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	next := req.Policy
 	if err := next.Validate(); err != nil {
-		httputil.WriteErrorCode(w, http.StatusUnprocessableEntity, "invalid_policy", err.Error())
+		httputil.WriteErrorCode(w, http.StatusUnprocessableEntity, "invalid_policy", errtext.Message(err, orgpolicy.ErrInvalid))
 		return
 	}
 	ip := kitmw.ClientIP(r)

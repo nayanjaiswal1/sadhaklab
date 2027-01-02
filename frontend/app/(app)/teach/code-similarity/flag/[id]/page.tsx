@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -8,7 +9,6 @@ import { PERMISSIONS } from "@/lib/auth/permission-codes";
 import { FLAG_SOURCE_LABEL, formatScore, type SimilarAnswer } from "@/lib/integrity/types";
 import { requireAnyPermission } from "@/lib/server/permissions";
 import { getSimilarityFlag } from "@/lib/server/similarity-flags";
-import { formatDateTime } from "@/lib/tickets/format";
 import ROUTES from "@/lib/routes";
 
 interface FlagPageProps {
@@ -21,7 +21,8 @@ export async function generateMetadata({ params }: FlagPageProps) {
   return { title: flag ? `${flag.user_name} · ${flag.question_title || "Deleted question"}` : "Similarity flag" };
 }
 
-function AnswerPanel({ answer, heading }: { answer: SimilarAnswer; heading: string }) {
+async function AnswerPanel({ answer, heading }: { answer: SimilarAnswer; heading: string }) {
+  const { formatDateTime } = await getI18n();
   return (
     <section className="card-base space-y-3 min-w-0 p-4">
       <h2 className="subsection-title">{heading}</h2>

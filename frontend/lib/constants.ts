@@ -1,4 +1,5 @@
 import ROUTES from "@/lib/routes";
+import type { OrgRole } from "@/lib/orgs/types";
 
 export const DEFAULT_LANDING_PAGE_OPTIONS = [
   { label: "Dashboard",    value: ROUTES.DASHBOARD },
@@ -137,18 +138,12 @@ export const CODE_LANGUAGE_OPTIONS = [
   { label: "Rust",       value: CODE_LANGUAGE.RUST },
 ] as const;
 
-const USER_ROLE = {
-  STUDENT:    "student",
-  INSTRUCTOR: "instructor",
-  MENTOR:     "mentor",
-  ORG_ADMIN:  "admin",
-} as const;
-
-export const ORG_ROLE_OPTIONS = [
-  { label: "Student",    value: USER_ROLE.STUDENT },
-  { label: "Instructor", value: USER_ROLE.INSTRUCTOR },
-  { label: "Mentor",     value: USER_ROLE.MENTOR },
-] as const;
+export const INVITE_ROLE_OPTIONS: { label: string; value: OrgRole }[] = [
+  { label: "Learner",    value: "learner" },
+  { label: "Instructor", value: "instructor" },
+  { label: "Mentor",     value: "mentor" },
+  { label: "Admin",      value: "admin" },
+];
 
 export const QUESTION_TYPE = {
   MCQ:        "mcq",

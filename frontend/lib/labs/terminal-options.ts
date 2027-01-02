@@ -11,6 +11,7 @@ export function terminalOptions(): ITerminalOptions {
     cursorBlink: true,
     cursorStyle: "bar",
     scrollback: 5000,
+    minimumContrastRatio: 4.5,
     theme: {
       background: "#0a0a0a",
       foreground: "#e5e7eb",

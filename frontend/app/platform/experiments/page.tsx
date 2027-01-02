@@ -1,18 +1,29 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { PageHeader } from "@nayanjaiswal1/kit/ui/page-header";
 import { getExperiments } from "@/lib/experiments";
 import { ExperimentToggle } from "./experiment-toggle";
 
-export const metadata: Metadata = { title: "Experiments · Platform" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Experiments · Platform") };
+}
 
 const STATUS_LABELS = { not_started: "Not started", running: "Running", stopped: "Stopped" } as const;
 
 export default async function ExperimentsPage() {
+  const { t, text } = await getI18n();
   const experiments = await getExperiments();
   return (
     <div className="page-container">
-      <PageHeader description="Each person always sees the same version. Results count people who enrolled in a course after they saw it." title="Experiments" />
+      <PageHeader description={t("Each person always sees the same version. Results count people who enrolled in a course after they saw it.")} title={t("Experiments")} />
+      {experiments.length === 0 && (
+        <div className="empty-state mt-6">
+          <p className="font-medium">{t("No experiments yet")}</p>
+          <p className="text-sm text-muted-foreground">{t("Experiments are added in code and appear here once they ship.")}</p>
+        </div>
+      )}
       <ul className="list-stack mt-6">
         {experiments.map((e) => (
           <li className="card-base flex flex-col gap-4" key={e.key}>
@@ -22,17 +33,17 @@ export default async function ExperimentsPage() {
                 <p className="text-sm text-muted-foreground">{e.description}</p>
               </div>
               <div className="flex items-center gap-3">
-                <Badge variant="secondary">{STATUS_LABELS[e.status]}</Badge>
+                <Badge variant="secondary">{text(STATUS_LABELS[e.status])}</Badge>
                 <ExperimentToggle experimentKey={e.key} running={e.status === "running"} />
               </div>
             </div>
             <table className="w-full text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-border text-start">
-                  <th className="py-2" scope="col">Version</th>
-                  <th className="py-2 text-end" scope="col">People</th>
-                  <th className="py-2 text-end" scope="col">Enrolled</th>
-                  <th className="py-2 text-end" scope="col">Rate</th>
+                  <th className="py-2" scope="col">{t("Version")}</th>
+                  <th className="py-2 text-end" scope="col">{t("People")}</th>
+                  <th className="py-2 text-end" scope="col">{t("Enrolled")}</th>
+                  <th className="py-2 text-end" scope="col">{t("Rate")}</th>
                 </tr>
               </thead>
               <tbody>

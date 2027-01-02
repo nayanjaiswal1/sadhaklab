@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import { nullIfMissing } from "@/lib/server/api";
 import { notFound } from "next/navigation";
 import { ClipboardList } from "lucide-react";
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export default async function OfflineTestDetailPage({ params }: Props) {
+  const { formatDate } = await getI18n();
   const { groupId: id, testId } = await params;
   const test = await getOfflineTest(id, testId).catch(nullIfMissing);
   if (!test) notFound();

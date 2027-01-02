@@ -137,6 +137,7 @@
     "mentoring.assign_tickets",
     "mentoring.chat",
     "mentoring.manage_batches",
+    "mentoring.manage_booking_policy",
     "mentoring.manage_reports",
     "mentoring.manage_session_booking",
     "mentoring.verify_mentors",

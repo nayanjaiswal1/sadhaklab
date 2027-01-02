@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/tickets/format";
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckCircle2, PlusCircle } from "lucide-react";
@@ -17,6 +17,7 @@ function QuestionList({ items }: { items: AnalysisDetail["questions"] }) {
 }
 
 export default async function JDAnalysisPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatDate } = await getI18n();
   const access = await learningAccess();
   if (!access.questions) redirect(`${ROUTES.UNAVAILABLE}?reason=permission`);
   const { id } = await params;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
@@ -7,7 +8,7 @@ import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import type { Ticket } from "@/lib/server/tickets";
 import { loadMoreSupportQueueAction } from "@/lib/tickets/actions";
-import { TICKET_PRIORITY_VARIANT, categoryLabel, formatDate } from "@/lib/tickets/format";
+import { TICKET_PRIORITY_VARIANT, categoryLabel } from "@/lib/tickets/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { humanizeKey } from "@/lib/humanize";
@@ -19,6 +20,7 @@ interface SupportQueueTableProps {
 }
 
 export function SupportQueueTable({ page, status, basePath }: SupportQueueTableProps) {
+  const { formatDate } = useI18n();
   const { items: tickets, hasMore, loading, fetchNext } = useInfinitePage(page, (cursor) =>
     loadMoreSupportQueueAction(cursor, status),
   );

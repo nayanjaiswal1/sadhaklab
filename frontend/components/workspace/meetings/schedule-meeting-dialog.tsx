@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso } from "@/lib/i18n/zoned";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,10 +27,6 @@ import { MEETING_KIND_LABEL } from "@/lib/workspace/meetings-constants";
 import type { Member, MeetingKind } from "@/lib/workspace/types";
 import { FormDateField } from "@/components/shared/date-input";
 
-function localInputToIso(value: string): string | null {
-  return value ? new Date(value).toISOString() : null;
-}
-
 const KIND_OPTIONS: { label: string; value: MeetingKind }[] = (
   ["kickoff", "sprint_planning", "standup", "design_review", "retro", "demo"] as const
 ).map((k) => ({ label: MEETING_KIND_LABEL[k], value: k }));
@@ -48,6 +46,7 @@ interface ScheduleMeetingDialogProps {
 }
 
 export function ScheduleMeetingDialog({ workspaceId, members }: ScheduleMeetingDialogProps) {
+  const { timeZone } = useI18n();
   const [open, setOpen] = useState(false);
   const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
   const form = useForm<FormData>({
@@ -64,8 +63,8 @@ export function ScheduleMeetingDialog({ workspaceId, members }: ScheduleMeetingD
     const result = await scheduleMeetingAction(workspaceId, {
       kind: data.kind,
       title: data.title,
-      starts_at: localInputToIso(data.starts_at) as string,
-      ends_at: localInputToIso(data.ends_at ?? ""),
+      starts_at: inputToIso(data.starts_at, timeZone),
+      ends_at: (data.ends_at ? inputToIso(data.ends_at, timeZone) : null),
       meeting_url: data.meeting_url || null,
       attendee_ids: attendeeIds,
     });

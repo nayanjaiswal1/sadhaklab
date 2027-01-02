@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { visibleOrgSettingsNav, ORG_SETTINGS_ACCESS } from "@/lib/org-settings-nav";
 import { availableViews } from "@/lib/dashboard/views";
-import { ALL_NAV_ITEMS, drawerGroups, isOnNavItem, searchablePages, withPlatformGroups, LEARN_HUB_GROUPS, MAIN_NAV_GROUPS, TEACHING_HUB_GROUPS, TUTOR_NAV_GROUPS, filterNavGroups, type NavGroup } from "@/lib/nav";
+import { ALL_NAV_ITEMS, drawerGroups, isOnNavItem, searchablePages, withPlatformGroups, SETTINGS_NAV, LEARN_HUB_GROUPS, MAIN_NAV_GROUPS, TEACHING_HUB_GROUPS, TUTOR_NAV_GROUPS, filterNavGroups, type NavGroup } from "@/lib/nav";
 import { resolveTerminology, type Terminology } from "@/lib/terminology";
 import { buildNavStrip, primaryNavItems } from "@/lib/nav-strip";
 import { platformGroupsFor } from "@/lib/platform-nav";
@@ -142,6 +142,7 @@ const ROLES = {
     "mentoring.assign_tickets",
     "mentoring.chat",
     "mentoring.manage_batches",
+    "mentoring.manage_booking_policy",
     "mentoring.manage_reports",
     "mentoring.manage_session_booking",
     "mentoring.verify_mentors",
@@ -318,17 +319,26 @@ describe("private teacher menu", () => {
   });
 });
 
+describe("session booking settings", () => {
+  it("are in the sidebar and the Settings menu for an admin, in neither for an instructor", () => {
+    const places = (role: Role) =>
+      [MAIN_NAV_GROUPS, SETTINGS_NAV].map((g) => labels(filterNavGroups(g, new Set(ROLES[role]), resolveTerminology(null))).includes("Session booking"));
+    expect(places("tenant_admin")).toEqual([true, true]);
+    expect(places("instructor")).toEqual([false, false]);
+  });
+});
+
 describe("org settings nav", () => {
   const visible = (role: Role) => visibleOrgSettingsNav(new Set(ROLES[role])).map((i) => i.label);
 
   it("tenant_admin does not see the owner-only security entries", () => {
-    expect(visible("tenant_admin")).toEqual(["Overview", "Members", "Invites", "Revenue", "Labs", "Usage", "Content approval", "Audit log", "Jobs"]);
+    expect(visible("tenant_admin")).toEqual(["Overview", "Users", "Invites", "Revenue", "Labs", "Usage", "Content approval", "Audit log", "Jobs"]);
   });
 
   it("an owner (tenant_admin + org_owner) sees every entry", () => {
     const owner = new Set<string>([...ROLES.tenant_admin, ...ROLES.org_owner]);
     expect(visibleOrgSettingsNav(owner).map((i) => i.label)).toEqual([
-      "Overview", "Members", "Invites", "Domains", "Authentication", "Integrations", "Webhooks", "AI keys", "Revenue", "Data & retention", "Labs", "Usage", "Content approval", "Audit log", "Jobs",
+      "Overview", "Users", "Invites", "Domains", "Authentication", "Integrations", "Webhooks", "AI keys", "Revenue", "Data & retention", "Labs", "Usage", "Content approval", "Audit log", "Jobs",
     ]);
   });
 
@@ -352,18 +362,18 @@ describe("withPlatformGroups", () => {
   it("the Platform owner gets every platform item, grouped", () => {
     const out = withPlatformGroups(base, { platform_role: "super_admin" });
     expect(out.slice(base.length).map((g) => g.label)).toEqual([
-      "Platform", "People", "Organizations", "Content", "Commerce", "Jobs & ops", "Releases",
+      "Platform", "Accounts", "Organizations", "Content", "Commerce", "Jobs & ops", "Releases",
     ]);
-    expect(platformLabels("super_admin")).toEqual(expect.arrayContaining(["Overview", "Jobs", "Users", "Change requests"]));
+    expect(platformLabels("super_admin")).toEqual(expect.arrayContaining(["Overview", "Jobs", "All users", "Change requests"]));
   });
   it("platform staff get the groups without owner-only items", () => {
     const labels = platformLabels("platform_admin");
     expect(labels).toContain("Overview");
     expect(labels).toContain("Change requests");
     expect(labels).not.toContain("Jobs");
-    expect(labels).not.toContain("Audit log");
+    expect(labels).not.toContain("Platform audit log");
     const staffGroups = withPlatformGroups(base, { platform_role: "platform_admin" }).slice(base.length);
-    const labs = staffGroups.flatMap((g) => g.items).find((i) => i.label === "Labs");
+    const labs = staffGroups.flatMap((g) => g.items).find((i) => i.label === "Platform labs");
     expect(labs?.href).toBe("/platform/lab-economics");
   });
   it("other users and anonymous get the groups unchanged", () => {
@@ -437,6 +447,25 @@ describe("top nav strip", () => {
     expect(groups("tenant_admin").slice(1, 4)).toEqual(["People", "Reports", "Organization"]);
     expect(groups("instructor")[1]).toBe("Teach");
     expect(groups("member")[1]).toBe("Learning");
+  });
+
+  it("no label repeats in the phone drawer or the desktop menu, even for a platform owner with every role", () => {
+    const perms = new Set<string>(Object.values(ROLES).flat());
+    const t = resolveTerminology(null);
+    const main = filterNavGroups(MAIN_NAV_GROUPS, perms, t);
+    const learn = filterNavGroups(LEARN_HUB_GROUPS, perms, t);
+    const platform = platformGroupsFor({ platform_role: "super_admin" });
+    const lead = availableViews([...perms])[0];
+    const s = buildNavStrip({ main, learn, platform, lead });
+    const drawer = drawerGroups(main, learn, lead, platform);
+    const surfaces = {
+      drawerGroups: drawer.map((g) => g.label),
+      drawerItems: labels(drawer),
+      menuItems: [...s.pinned, ...s.links, ...s.menus.flatMap((m) => m.sections.flatMap((g) => g.items))].map((i) => i.label),
+    };
+    for (const [surface, all] of Object.entries<(string | undefined)[]>(surfaces)) {
+      expect(all.filter((l, i) => all.indexOf(l) !== i), surface).toEqual([]);
+    }
   });
 });
 

@@ -9,9 +9,9 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
 }
 
-export function monthLabel(month: string): string {
+export function monthLabel(month: string, intlLocale: string | undefined): string {
   const [y, m] = month.split("-").map(Number)
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", {
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(intlLocale, {
     month: "long",
     year: "numeric",
     timeZone: "UTC",

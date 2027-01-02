@@ -37,6 +37,7 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `DELETE /api/admin/features/orgs/{id}/{key}` → `rt.handler` · `backend/internal/features/routes.go`
 - `PATCH /api/admin/features/orgs/{id}/{key}` → `rt.handler` · `backend/internal/features/routes.go`
 - `GET /api/admin/highlights/analytics` → `rt.handler` · `backend/internal/highlights/routes.go`
+- `GET /api/admin/highlights/analytics/groups` → `rt.handler` · `backend/internal/highlights/routes.go`
 - `GET /api/admin/jobs` → `h.handleAdminListJobs` · `backend/internal/jobs/handler_http.go`
 - `GET /api/admin/jobs/stats` → `h.handleAdminStats` · `backend/internal/jobs/handler_http.go`
 - `GET /api/admin/jobs/workers` → `h.handleAdminListWorkers` · `backend/internal/jobs/handler_http.go`
@@ -280,6 +281,7 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `DELETE /api/coupons/{couponID}` → `rt.handler` · `backend/internal/coupons/routes.go`
 - `GET /api/coupons/{couponID}` → `rt.handler` · `backend/internal/coupons/routes.go`
 - `PATCH /api/coupons/{couponID}` → `rt.handler` · `backend/internal/coupons/routes.go`
+- `PUT /api/coupons/{couponID}/active` → `rt.handler` · `backend/internal/coupons/routes.go`
 - `GET /api/courses` → `h.ListCourses` · `backend/internal/courses/routes.go`
 - `POST /api/courses` → `h.CreateCourse` · `backend/internal/courses/routes.go`
 - `GET /api/courses/by-slug/{slug}` → `h.GetCourseBySlug` · `backend/internal/courses/routes.go`
@@ -319,6 +321,7 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `PUT /api/courses/{courseID}/geo-rules` → `h.PutGeoRules` · `backend/internal/courses/routes.go`
 - `POST /api/courses/{courseID}/lessons/import` → `h.ImportLessons` · `backend/internal/courses/routes.go`
 - `GET /api/courses/{courseID}/output-questions` → `h.GetOutputQuestions` · `backend/internal/courses/routes.go`
+- `DELETE /api/courses/{courseID}/permanent` → `h.DeleteArchivedCourse` · `backend/internal/courses/routes.go`
 - `GET /api/courses/{courseID}/progress/me` → `h.GetMyProgress` · `backend/internal/courses/routes.go`
 - `POST /api/courses/{courseID}/publish` → `h.PublishCourse` · `backend/internal/courses/routes.go`
 - `GET /api/courses/{courseID}/purchase-status` → `h.PurchaseStatus` · `backend/internal/courses/routes.go`
@@ -425,7 +428,6 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `POST /api/groups/{groupID}/messages` → `rt.handler` · `backend/internal/messaging/routes.go`
 - `GET /api/groups/{groupID}/projects` → `h.ListGroupAssignments` · `backend/internal/gitlab/routes.go`
 - `POST /api/groups/{groupID}/projects` → `h.CreateAssignment` · `backend/internal/gitlab/routes.go`
-- `POST /api/groups/{groupID}/sessions` → `rt.handler` · `backend/internal/sessions/routes.go`
 - `GET /api/habits` → `rt.handler` · `backend/internal/habit/routes.go`
 - `POST /api/habits` → `rt.handler` · `backend/internal/habit/routes.go`
 - `DELETE /api/habits/{habitID}` → `rt.handler` · `backend/internal/habit/routes.go`
@@ -917,7 +919,7 @@ Go API (`backend/`). Routes are registered in each package and mounted in `inter
 - `POST /api/session-booking/credits/grant` → `rt.handler` · `backend/internal/sessions/routes.go`
 - `POST /api/session-booking/credits/payment` → `rt.handler` · `backend/internal/sessions/routes.go`
 - `GET /api/session-booking/mentees/{studentID}` → `rt.handler` · `backend/internal/sessions/routes.go`
-- `GET /api/session-booking/packs` → `rt.handler` · `backend/internal/sessions/routes.go`
+- `GET /api/session-booking/packs` → `func(w http.ResponseWriter, r *http.Request) {` · `backend/internal/sessions/routes.go`
 - `POST /api/session-booking/packs` → `rt.handler` · `backend/internal/sessions/routes.go`
 - `DELETE /api/session-booking/packs/{packID}` → `rt.handler` · `backend/internal/sessions/routes.go`
 - `PATCH /api/session-booking/packs/{packID}` → `rt.handler` · `backend/internal/sessions/routes.go`
@@ -1199,17 +1201,17 @@ Tables: ai_models, ai_providers, ai_task_models, ai_usage_daily, ai_usage_events
 - `router.go`: Router, NewRouter, Available, CountTokens, Complete
 - `routes.go`: RegisterRoutes
 - `service.go`: FieldError, Model, Provider, Task, Assignment, Fallback, Settings, ModelInput, ProviderInput, Probe, Service, Error, NewService, CreateProvider, ReplaceKey, DeleteProvider, AddModel, SetPrices, DeleteModel, TestModel, SetTasks
-- `store.go`: Owner, Target, Store, NewStore
+- `store.go`: Owner, Target, Store, ServerTarget, NewStore
 - `tasks.go`
 
 ### aiusage
 
 Tables: ai_org_budgets, ai_org_month_spend, ai_usage_daily, ai_usage_events, organizations
 
-- `billing.go`: Billing, WithBilling
+- `billing.go`: Billing, WithBilling, NoteFailure
 - `prices.go`: Price, Prices, ParsePrices, CostMicros
 - `recorder.go`: Alerter, Recorder, NewRecorder, SetAlerts, CheckBudget, Record
-- `report.go`: Service, Totals, DayPoint, Slice, Report, OrgUsage, OrgReport, NewService, Overview, ByOrg, SetBudget
+- `report.go`: Service, Totals, DayPoint, Slice, Report, Failing, OrgUsage, OrgReport, NewService, Overview, ByOrg, SetBudget
 - `routes.go`: Router, NewRouter, RegisterPlatformRoutes
 
 ### aiuser
@@ -1490,21 +1492,22 @@ Tables: assessment_attempts, assessment_questions, assessments, attempt_answers,
 
 ### coupons
 
-Tables: coupon_courses, coupon_redemptions, coupons, courses
+Tables: coupon_courses, coupon_redemptions, coupons, courses, purchases
 
 - `discount.go`: DiscountCents
-- `handler.go`: Handler, Create, List, Get, Update, Deactivate
+- `handler.go`: Handler, Create, List, Get, Update, SetActive, Delete
 - `models.go`: Coupon, CouponUpdate, Preview
-- `repo.go`: Repo, NewRepo, Validate, ConsumeTx, ReleaseTx, Create, List, Get, Update, Deactivate
+- `repo.go`: Repo, NewRepo, Validate, ConsumeTx, ReleaseTx, Create, List, Get, Update, SetActive, Delete
 - `routes.go`: Router, New, RegisterRoutes
-- `service.go`: Service, NormalizeCode, NewService, Validate, ConsumeTx, Preview, Create, List, Get, Update, Deactivate
+- `service.go`: Service, NormalizeCode, NewService, Validate, ConsumeTx, Preview, Create, List, Get, Update, SetActive, Delete
 
 ### courses
 
-Tables: assessment_attempts, assessment_questions, assessments, attempt_answers, coding_problems, content_releases, course_bundle_items, course_bundles, course_geo_rules, course_modules, course_output_questions, course_prerequisites, course_revision_content, course_sections, course_wishlist, courses, enrollments, feedback, lab_definitions, learning_annotations, lesson_captions, lesson_videos, lesson_watch, module_progress, module_translations, org_members, purchases, question_versions, questions, user_profiles, users
+Tables: assessment_attempts, assessment_questions, assessments, attempt_answers, audit_logs, calendar_events, certificates, coding_problem_submissions, coding_problems, content_assignments, content_releases, contest_problems, coupon_courses, coupons, course_bundle_items, course_bundles, course_geo_rules, course_modules, course_output_questions, course_prerequisites, course_revision_content, course_sections, course_wishlist, courses, discussion_replies, discussion_threads, earnings, enrollments, feedback, gifts, lab_definitions, lab_sessions, learning_annotations, lesson_captions, lesson_videos, lesson_watch, module_progress, module_translations, org_course_pins, org_members, path_items, paths, purchases, question_versions, questions, revision_plans, system_design_attempts, system_design_chat_messages, user_profiles, users, wiki_pages, wiki_spaces
 
 - `access_rules.go`: CourseRef, ModuleAccess, AccessRules, SEO, LockPublicTree, GetAccessRules, SetAccessRules, PutAccessRules, GetSEO, GetPublicSEO, PutSEO
 - `captions.go`: SaveCaption, DeleteCaption, CaptionBody
+- `delete.go`: DeleteBlockedError, Error, UserMessage, DeleteArchivedCourse
 - `geo_rules.go`: GetGeoRules, SetGeoRules, CheckGeo, EnrollInBundle, PutGeoRules
 - `handler.go`: CheckoutRequest, CheckoutSession, PurchaseStatus, Receipt, CoursePurchaser, Handler, NewHandler, WriteModuleLocked, CreateCourse, GetCourse, GetCourseBySlug, ListCourses, ListPublicCourses, GetPublicCourseTree, UpdateCourse, PublishCourse, DeleteCourse, RestoreCourse, ForkCourse, CreateSection, UpdateSection, DeleteSection, ReorderSections, CreateModule, UpdateModule, UpdateModuleLabRequired, SetNotesModuleLab, DeleteModule, ReorderModules, GetUploadURL, UploadAsset
 - `handler_analytics.go`: CourseAnalytics, CourseHardQuestions, CourseStudentRisk, OrgCourseAnalytics, OrgEnrollmentTrend
@@ -1596,6 +1599,10 @@ Tables: concept_sections, entries, user_paths
 - `repo.go`: Repo, NewRepo, ListEntries, ListCategories, GetEntry, FindSimilarEntries, CreateEntry, CreateEntryTx, FindPathDayEntry, UpsertPathDayEntry, UpdateEntry, MergeEntries, DeleteEntry
 - `routes.go`: New, RegisterRoutes
 - `service.go`: Service, NewService, FixEnglish, Preview, Apply
+
+### errtext
+
+- `errtext.go`: Client, Message, Sentence, DomainErrorWriter, WriteDomainError
 
 ### experiments
 
@@ -1723,11 +1730,11 @@ Tables: completions, habits
 
 Tables: highlight_explanations, learning_annotations, srs_items
 
-- `handler.go`: Handler, Create, Explain, ToggleRevision, List, Analytics
-- `models.go`: SourceType, ListFilter, Highlight, Explanation, CreateRequest, ExplainRequest, ExplainResponse, ToggleRevisionRequest, AnalyticsEntry
-- `repo.go`: Repo, NewRepo, Create, GetExplanationByHash, IncrementServeCount, InsertExplanation, ToggleRevision, List, TopExplanations
+- `handler.go`: Handler, Create, Explain, ToggleRevision, List, Analytics, AnalyticsGroups
+- `models.go`: SourceType, ListFilter, Highlight, Explanation, CreateRequest, ExplainRequest, ExplainResponse, ToggleRevisionRequest, AnalyticsEntry, AnalyticsGroup
+- `repo.go`: Repo, NewRepo, Create, GetExplanationByHash, IncrementServeCount, InsertExplanation, ToggleRevision, List, TopExplanations, ExplanationGroups
 - `routes.go`: Router, New, RegisterRoutes
-- `service.go`: Service, NewService, Create, Explain, ToggleRevision, List, TopExplanations
+- `service.go`: Service, NewService, Create, Explain, ToggleRevision, List, TopExplanations, ExplanationGroups
 
 ### impersonation
 
@@ -2218,7 +2225,7 @@ Tables: audit_logs, jobs, org_auth_config, org_change_requests, org_domains, org
 - `repo.go`: Repo, AIConnectorSettings, JobsSettings, GitlabSettings, LabsSettings, SessionBookingSettings, NewRepo, BackfillOIDCSecrets, GetAIConnectorSettings, GetJobsSettings, UpsertJobsSettings, GetGitlabSettings, UpsertGitlabSettings, GetLabsSettings, UpsertLabsSettings, GetSessionBookingSettings, UpsertSessionBookingSettings, GetContentApproval, UpsertContentApproval
 - `service.go`: OrgService, NewOrgService, Create, Bootstrap, GetByID, GetMyOrgs, ListAllOrgs, Update, Activate, SwitchOrg, SaveActiveOrg
 - `sso.go`
-- `types.go`: Org, OrgSummary, AdminOrgSummary, Member, MemberBrief, MemberBriefPage, MemberPage, Invite, InvitePage, BatchCreateResult, SkippedInvite, BatchResendItem, Domain, OrgAuthConfig, OnboardingState, CreateOrgRequest, UpdateOrgRequest, CreateInviteRequest, JoinOrgRequest, UpdateMemberRequest, AddDomainRequest, VerifyDomainRequest, SaveOnboardingRequest, IsValidOrgType, CanGrantRole, IsReservedSlug, IsPublicEmailDomain
+- `types.go`: Org, OrgSummary, AdminOrgSummary, Member, MemberBrief, MemberBriefPage, MemberPage, Invite, InvitePage, BatchCreateResult, SkippedInvite, BatchResendItem, Domain, OrgAuthConfig, OnboardingState, CreateOrgRequest, UpdateOrgRequest, CreateInviteRequest, JoinOrgRequest, UpdateMemberRequest, AddDomainRequest, VerifyDomainRequest, SaveOnboardingRequest, IsValidOrgType, IsInvitableRole, CanGrantRole, IsReservedSlug, IsPublicEmailDomain
 
 ### orgstorage
 
@@ -2312,7 +2319,7 @@ Tables: access_requests, content_reports, conversations, jobs, org_change_reques
 Tables: courses, invoices, organizations, payment_events, purchases, session_credit_packs, users
 
 - `routes.go`: Router, NewRouter, RegisterPlatformRoutes
-- `service.go`: Refunder, RefundFunc, Replayer, Service, PurchaseFilter, Purchase, Event, PurchaseDetail, RefundResult, ReplayResult, RevenuePoint, Refund, New, ListPurchases, GetPurchase, ListEvents, Replay, Revenue
+- `service.go`: Refunder, RefundFunc, Replayer, Service, PurchaseFilter, Purchase, Event, PurchaseDetail, RefundResult, ReplayResult, RevenuePoint, Refund, New, ListPurchases, GetPurchase, CountFailedEvents, ListEvents, Replay, Revenue
 
 ### platformsettings
 

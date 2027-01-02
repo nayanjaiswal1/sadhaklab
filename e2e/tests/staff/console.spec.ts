@@ -8,15 +8,14 @@ test.describe('S1 console overview', () => {
   });
 
   test('backups and restore drills have run', issue(561), async ({ page }) => {
-    await expect(page.getByText(/last backup/i)).not.toContainText(/never/i);
-    await expect(page.getByText(/last restore drill/i)).not.toContainText(/never/i);
+    await expect(page.getByText(/backup .* restore drill /i)).not.toContainText(/never/i);
   });
 
-  test('every menu item can be clicked at 1440px', issue(585), async ({ page }) => {
+  test('every menu item can be clicked at 1440px', issue(585), async ({ app, page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const name of ['Overview', 'Jobs & ops', 'Features', 'Labs']) {
-      const banner = page.getByRole('banner');
-      const item = banner.getByRole('button', { name }).or(banner.getByRole('link', { name }));
+    const menu = await app.openMenu();
+    for (const name of ['Overview', 'Jobs', 'Features', 'Platform labs']) {
+      const item = menu.getByRole('menuitem', { name, exact: true });
       await expect(item).toBeVisible();
       await item.click({ trial: true });
     }
@@ -41,8 +40,9 @@ test.describe('S2 people', () => {
 
   test('an extra platform owner can be demoted from the UI', issue(597), async ({ page }) => {
     await page.goto('/platform/users');
-    const owners = page.getByRole('row').filter({ hasText: /platform owner/i });
-    await expect(owners.getByRole('button', { name: /remove|demote|change role/i }).first()).toBeAttached();
+    const owners = page.getByRole('listitem').filter({ hasText: /platform owner/i });
+    test.skip((await owners.count()) < 2, 'Only one platform owner');
+    await expect(owners.getByRole('button', { name: 'Remove' }).first()).toBeVisible();
   });
 });
 
@@ -66,7 +66,7 @@ test.describe('S4 What\'s new', () => {
   test('a javascript: link is refused before saving', issue(583), async ({ page }) => {
     const link = page.getByLabel(/link|url/i).first();
     await link.fill('javascript:alert(1)');
-    await link.blur();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(link).toHaveAttribute('aria-invalid', 'true');
   });
 });
@@ -121,7 +121,7 @@ test.describe('S9 settings pages open (nothing is changed)', () => {
 
   test('severity is one labelled control', issue(639), async ({ page }) => {
     await page.goto('/platform/site-status');
-    await expect(page.getByRole('combobox', { name: /severity/i })).toHaveCount(1);
+    await expect(page.getByRole('group', { name: 'Severity' }).getByRole('button', { pressed: true })).toHaveCount(1);
     for (const box of await page.getByRole('combobox').all()) await expect(box).toHaveAccessibleName(/\S/);
   });
 });

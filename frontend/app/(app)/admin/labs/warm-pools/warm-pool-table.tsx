@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { WARM_POOL_MODE, WARMUP_SOURCE_LABEL } from "@/lib/constants";
@@ -25,9 +25,10 @@ export interface WarmPoolRowData {
 }
 
 function ModeBadge({ mode }: { mode: string }) {
-  if (mode === WARM_POOL_MODE.FIXED) return <Badge className="badge-info" variant="outline">Fixed</Badge>;
-  if (mode === WARM_POOL_MODE.OFF) return <Badge className="badge-muted" variant="outline">Off</Badge>;
-  return <Badge className="badge-success" variant="outline">Auto</Badge>;
+  const { t } = useI18n();
+  if (mode === WARM_POOL_MODE.FIXED) return <Badge className="badge-info" variant="outline">{t("Fixed")}</Badge>;
+  if (mode === WARM_POOL_MODE.OFF) return <Badge className="badge-muted" variant="outline">{t("Off")}</Badge>;
+  return <Badge className="badge-success" variant="outline">{t("Auto")}</Badge>;
 }
 
 function PoolCell({ value, tone }: { value: number; tone: "success" | "warning" }) {
@@ -54,33 +55,36 @@ function WarmupCell({ img }: { img: WarmPoolRowData }) {
 }
 
 export function WarmPoolTable({ images }: { images: WarmPoolRowData[] }) {
+  const { t, formatDateTime, plural } = useI18n();
   if (images.length === 0) {
     return (
+      <>
+      <PageHeader title={t("Warm pool sizing")} />
       <div className="empty-state">
-        <p className="font-medium text-foreground">No container-backed labs yet</p>
+        <p className="font-medium text-foreground">{t("No container-backed labs yet")}</p>
         <p className="text-sm text-muted-foreground mt-1">
-          Publish a terminal, guided, playground, or sandbox lab to see its image here. Code
-          labs never appear: they don&apos;t use a container.
+          {t("Publish a terminal, guided, playground, or sandbox lab to see its image here. Code labs never appear: they don't use a container.")}
         </p>
       </div>
+      </>
     );
   }
 
   return (
     <>
       <PageHeader
-        title="Warm pool sizing"
-        description="Sandboxes are pooled per image, not per lab: every lab on the same image draws from the same pool. The platform sizes each pool automatically from arrival rate and measured warm-start time; the Target and Why columns show what it decided and on what evidence."
+        title={t("Warm pool sizing")}
+        description={t("Sandboxes are pooled per image, not per lab: every lab on the same image draws from the same pool. The platform sizes each pool automatically from arrival rate and measured warm-start time; the Target and Why columns show what it decided and on what evidence.")}
         meta={
           <Link
             className="text-sm text-primary underline underline-offset-2 mt-2 inline-block"
             href={ROUTES.ADMIN_LABS_USAGE}
           >
-            View compute usage →
+            {t("View compute usage")}
           </Link>
         }>
         <Badge className="badge-muted" variant="outline">
-          {images.length} image{images.length === 1 ? "" : "s"}
+          {plural({ one: "{count} image", other: "{count} images" }, images.length)}
         </Badge>
       </PageHeader>
 
@@ -88,15 +92,15 @@ export function WarmPoolTable({ images }: { images: WarmPoolRowData[] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border text-start text-muted-foreground whitespace-nowrap">
-              <th className="p-4 font-medium">Image</th>
-              <th className="p-4 font-medium">Mode</th>
-              <th className="p-4 font-medium text-end">Ready</th>
-              <th className="p-4 font-medium text-end">Warming</th>
-              <th className="p-4 font-medium text-end">Claimed</th>
-              <th className="p-4 font-medium text-end">Target</th>
-              <th className="p-4 font-medium text-end">Start time</th>
-              <th className="p-4 font-medium">Why</th>
-              <th className="p-4 font-medium">Decided</th>
+              <th className="p-4 font-medium">{t("Image")}</th>
+              <th className="p-4 font-medium">{t("Mode")}</th>
+              <th className="p-4 font-medium text-end">{t("Ready")}</th>
+              <th className="p-4 font-medium text-end">{t("Warming")}</th>
+              <th className="p-4 font-medium text-end">{t("Claimed")}</th>
+              <th className="p-4 font-medium text-end">{t("Target")}</th>
+              <th className="p-4 font-medium text-end">{t("Start time")}</th>
+              <th className="p-4 font-medium">{t("Why")}</th>
+              <th className="p-4 font-medium">{t("Decided")}</th>
             </tr>
           </thead>
           <tbody>
@@ -110,7 +114,7 @@ export function WarmPoolTable({ images }: { images: WarmPoolRowData[] }) {
                   <td className="p-4 max-w-64">
                     <div className="font-medium text-foreground truncate font-mono text-xs">{img.image}</div>
                     <div className="text-xs text-muted-foreground">
-                      {img.lab_count} lab{img.lab_count === 1 ? "" : "s"}
+                      {plural({ one: "{count} lab", other: "{count} labs" }, img.lab_count)}
                     </div>
                   </td>
                   <td className="p-4"><ModeBadge mode={img.mode} /></td>

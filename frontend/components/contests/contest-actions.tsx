@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
@@ -10,6 +10,7 @@ import { deleteContestAction, publishContestAction, registerContestAction } from
 import type { Contest } from "@/lib/contests/types";
 import type { ActionResult } from "@/lib/server/api";
 import ROUTES from "@/lib/routes";
+import { useActionTransition } from "@/lib/use-action-transition";
 
 interface ContestActionsProps {
   contest: Contest;
@@ -19,7 +20,7 @@ interface ContestActionsProps {
 export function ContestActions({ contest, canManage }: ContestActionsProps) {
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useActionTransition();
   const { phase } = contest;
   const canRegister = !contest.registered && !contest.organiser && (phase === "upcoming" || (phase === "running" && contest.late_join));
   const canSolve = phase === "ended" || (phase === "running" && (contest.registered || canManage)) || (phase !== "draft" && canManage);

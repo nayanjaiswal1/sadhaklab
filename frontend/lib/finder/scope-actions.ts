@@ -4,11 +4,13 @@ import ROUTES from "@/lib/routes";
 import { pathRowId } from "@/lib/paths/row-id";
 import { apiGet, type ActionResult } from "@/lib/server/api";
 import { getCourseDetailBySlug, getCourses, getEnrollments, type Course } from "@/lib/server/courses";
+import { PERMISSIONS } from "@/lib/auth/permission-codes";
+import { getMyPermissions } from "@/lib/server/permissions";
 import { LIST_SEARCH_MAX } from "@/lib/constants";
 import { displayTitle } from "@/lib/labs/catalog-params";
 import { humanizeKey } from "@/lib/humanize";
 import type { LabCatalogEntry } from "@/lib/labs";
-import { getPathItems, getUserPaths } from "@/lib/server/paths";
+import { getDiscoverPaths, getPathItems, getPublicPaths, getUserPaths, type LearningPath } from "@/lib/server/paths";
 
 export type FinderObjectKind = "course" | "path" | "labs" | "labs-stack";
 
@@ -48,6 +50,24 @@ const courseEntry = (course: Course, onCourse?: string): FinderEntry => ({
   current: course.slug === onCourse,
   object: { kind: "course", slug: course.slug },
 });
+
+const pathEntry = (path: LearningPath, onPath?: string): FinderEntry => ({
+  label: path.name,
+  description: path.description ?? undefined,
+  href: ROUTES.learningPath(path.slug),
+  kind: "path",
+  parent: ROUTES.PATHS,
+  current: path.slug === onPath,
+  object: { kind: "path", slug: path.slug },
+});
+
+async function searchPaths(q: string): Promise<FinderEntry[]> {
+  if (!(await getMyPermissions()).includes(PERMISSIONS.CONTENT.PATHS)) return [];
+  const [platform, shared] = await Promise.all([getPublicPaths().catch(() => []), getDiscoverPaths().catch(() => [])]);
+  const words = q.toLowerCase().split(/\s+/);
+  const matches = (p: LearningPath) => words.every((w) => `${p.name} ${p.description ?? ""}`.toLowerCase().includes(w));
+  return [...platform, ...shared].filter(matches).slice(0, CATALOG_SEARCH_LIMIT).map((p) => pathEntry(p));
+}
 
 const pathItemEntries = async (slug: string): Promise<FinderEntry[]> => {
   const detail = await getPathItems(slug);
@@ -96,15 +116,7 @@ export async function getFinderScopeAction(pathname: string): Promise<ActionResu
       },
       {
         label: PATHS_LABEL,
-        entries: paths.map((p) => ({
-          label: p.name,
-          description: p.description ?? undefined,
-          href: ROUTES.learningPath(p.slug),
-          kind: "path",
-          parent: ROUTES.PATHS,
-          current: p.slug === onPath,
-          object: { kind: "path", slug: p.slug },
-        })),
+        entries: paths.map((p) => pathEntry(p, onPath)),
         browse: !!onPath,
       },
     ];
@@ -114,12 +126,21 @@ export async function getFinderScopeAction(pathname: string): Promise<ActionResu
   }
 }
 
-export async function searchFinderCoursesAction(query: string): Promise<ActionResult<FinderGroup>> {
+export async function searchFinderCatalogAction(query: string): Promise<ActionResult<FinderGroup[]>> {
   const q = query.trim().slice(0, LIST_SEARCH_MAX);
-  if (!q) return { ok: true, data: { label: COURSES_LABEL, entries: [] } };
+  if (!q) return { ok: true, data: [] };
   try {
-    const courses = await getCourses(`?q=${encodeURIComponent(q)}&limit=${CATALOG_SEARCH_LIMIT}`);
-    return { ok: true, data: { label: COURSES_LABEL, entries: courses.map((c) => courseEntry(c)) } };
+    const [courses, paths] = await Promise.all([
+      getCourses(`?q=${encodeURIComponent(q)}&limit=${CATALOG_SEARCH_LIMIT}`),
+      searchPaths(q),
+    ]);
+    return {
+      ok: true,
+      data: [
+        { label: COURSES_LABEL, entries: courses.map((c) => courseEntry(c)) },
+        { label: PATHS_LABEL, entries: paths },
+      ],
+    };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : LOAD_ERROR };
   }

@@ -17,20 +17,24 @@ export async function loadMoreAdminJobsAction(
   return apiActionJobsPage(adminJobsPath({ ...filter, after: cursor, limit: JOBS_PAGE_SIZE }));
 }
 
-export async function forceRetryJobAction(jobID: string): Promise<void> {
+export async function forceRetryJobAction(jobID: string): Promise<ActionResult> {
   await requirePlatformOwner();
-  await forceRetryJob(jobID);
-  revalidatePath(ROUTES.PLATFORM_JOBS);
+  const result = await forceRetryJob(jobID);
+  revalidatePath(ROUTES.PLATFORM_JOBS, "layout");
+  revalidatePath(ROUTES.PLATFORM_AI_USAGE);
+  return result;
 }
 
-export async function cancelJobAction(jobID: string): Promise<void> {
+export async function cancelJobAction(jobID: string): Promise<ActionResult> {
   await requirePlatformOwner();
-  await cancelAdminJob(jobID);
-  revalidatePath(ROUTES.PLATFORM_JOBS);
+  const result = await cancelAdminJob(jobID);
+  revalidatePath(ROUTES.PLATFORM_JOBS, "layout");
+  return result;
 }
 
-export async function pauseOrgJobsAction(orgID: string): Promise<void> {
+export async function cancelWaitingOrgJobsAction(orgID: string): Promise<ActionResult> {
   await requirePlatformOwner();
-  await pauseAllOrgJobs(orgID);
-  revalidatePath(ROUTES.PLATFORM_JOBS);
+  const { ok, error } = await pauseAllOrgJobs(orgID);
+  revalidatePath(ROUTES.PLATFORM_JOBS, "layout");
+  return { ok, error };
 }

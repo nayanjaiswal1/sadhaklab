@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { useEffect, useState, useTransition } from "react";
 import { useQueryState } from "nuqs";
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
+  const { t, text } = useI18n();
   const [openId, setOpenId] = useQueryState("manageFeatures");
   const open = openId === userId;
 
@@ -50,11 +52,13 @@ export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
       });
       if (updated !== null) {
         toast.success(
-          `${FEATURE_META[key].label} ${next ? "enabled" : "disabled"} for ${userName}.`,
+          next
+            ? t("{label} enabled for {name}.", { label: text(FEATURE_META[key].label), name: userName })
+            : t("{label} disabled for {name}.", { label: text(FEATURE_META[key].label), name: userName }),
         );
         await load();
       } else {
-        toast.error("Failed to update feature.");
+        toast.error(t("Failed to update feature."));
       }
     });
   }
@@ -65,10 +69,10 @@ export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
         method: "DELETE",
       });
       if (reset !== null) {
-        toast.success(`${FEATURE_META[key].label} reset to default.`);
+        toast.success(t("{label} reset to default.", { label: FEATURE_META[key].label }));
         await load();
       } else {
-        toast.error("Failed to reset feature.");
+        toast.error(t("Failed to reset feature."));
       }
     });
   }
@@ -77,7 +81,7 @@ export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
     <Dialog open={open} onOpenChange={(next) => void setOpenId(next ? userId : null)}>
       <DialogContent className="modal-responsive overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Manage features: {userName}</DialogTitle>
+          <DialogTitle>{t("Manage features: {userName}", { userName })}</DialogTitle>
         </DialogHeader>
 
         {flags === null ? (
@@ -88,7 +92,7 @@ export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
           </div>
         ) : flags.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            This organization has no toggleable features enabled.
+            {t("This organization has no toggleable features enabled.")}
           </p>
         ) : (
           <div className="divide-y divide-border">
@@ -97,12 +101,12 @@ export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
               return (
                 <div className="flex items-center gap-4 py-3" key={flag.key}>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{meta.label}</p>
+                    <p className="text-sm font-medium text-foreground">{text(meta.label)}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{meta.description}</p>
                   </div>
                   {flag.overridden && (
                     <>
-                      <Badge variant="secondary">Custom</Badge>
+                      <Badge variant="secondary">{t("Custom")}</Badge>
                       <Button
                         className="text-xs text-primary hover:underline disabled:opacity-50 disabled:pointer-events-none"
                         disabled={isPending}
@@ -110,12 +114,12 @@ export function ManageFeaturesDialog({ orgId, userId, userName }: Props) {
                         variant="unstyled"
                         onClick={() => resetFlag(flag.key)}
                       >
-                        Reset
+                        {t("Reset")}
                       </Button>
                     </>
                   )}
                   <Switch
-                    aria-label={`Toggle ${meta.label} for ${userName}`}
+                    aria-label={t("Toggle {label} for {userName}", { label: meta.label, userName })}
                     checked={flag.enabled}
                     disabled={isPending}
                     onCheckedChange={(next) => toggleFlag(flag.key, next)}

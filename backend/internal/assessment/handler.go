@@ -36,6 +36,7 @@ func NewHandler(repo *Repo, service *Service, pool *pgxpool.Pool, jobRegistry *j
 var domainErrors = map[error]httputil.ErrSpec{
 	ErrNotFound:            {Status: http.StatusNotFound, Message: "Not found."},
 	groups.ErrNotFound:     {Status: http.StatusNotFound, Message: "Not found."},
+	ErrCourseNotPublished:  {Status: http.StatusConflict, Message: "That course is not published, so learners cannot open it."},
 	ErrNotDraft:            {Status: http.StatusConflict, Message: "Only draft assessments can be edited."},
 	ErrConflict:            {Status: http.StatusConflict, Message: "This action conflicts with the current state."},
 	ErrInvalidScore:        {Status: http.StatusUnprocessableEntity, Message: "Score must be between 0 and the test's max score."},

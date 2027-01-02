@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQueryState, parseAsBoolean } from "nuqs";
 import { useWatch, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import { toast } from "sonner";
 
 import { Button } from "@nayanjaiswal1/kit/ui/button";
@@ -12,28 +12,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@nayanjaiswal1/kit/ui/form";
 import { Label } from "@nayanjaiswal1/kit/ui/label";
 import { FormInputField } from "@nayanjaiswal1/kit/ui/form-input-field";
+import { FormSwitchField } from "@nayanjaiswal1/kit/ui/form-switch-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
 import { MultiSelectDropdown } from "@nayanjaiswal1/kit/ui/multi-select-dropdown";
 import type { ChecklistOption } from "@nayanjaiswal1/kit/ui/checklist-grid";
 import { useCurrency, useMoney } from "@nayanjaiswal1/kit/ui/currency-context";
 import { toMinorUnits } from "@nayanjaiswal1/kit/lib/money";
+import { useActionTransition } from "@/lib/use-action-transition";
 import { createCouponAction } from "./actions";
-import { couponLimitsShape, limitsToPayload } from "./coupon-limits";
+import { createCouponSchema, limitsToPayload } from "@/lib/coupons";
 
-const Schema = z.object({
-  code: z.string().min(3, "Code must be at least 3 characters.").max(32),
-  description: z.string().max(255).optional(),
-  discount_type: z.enum(["percent", "fixed"]),
-  discount_value: z.coerce.number().positive("Must be a positive number."),
-  max_discount: z.coerce.number().positive().optional(),
-  max_redemptions: z.coerce.number().int().positive().optional(),
-  ...couponLimitsShape,
-}).refine((v) => v.discount_type !== "percent" || Number.isInteger(v.discount_value), {
-  path: ["discount_value"],
-  message: "Percent must be a whole number.",
-});
-type FormInput = z.input<typeof Schema>;
-type FormData = z.output<typeof Schema>;
+type FormInput = z.input<typeof createCouponSchema>;
+type FormData = z.output<typeof createCouponSchema>;
 
 interface CreateCouponDialogProps {
   courseOptions: ChecklistOption[];
@@ -45,13 +35,15 @@ export function CreateCouponDialog({ courseOptions }: CreateCouponDialogProps) {
   const currency = useCurrency();
   const money = useMoney();
   const form = useForm<FormInput, unknown, FormData>({
-    resolver: zodResolver(Schema),
-    defaultValues: { code: "", description: "", discount_type: "percent", discount_value: 10, max_per_user: 1 },
+    resolver: zodResolver(createCouponSchema),
+    defaultValues: { code: "", description: "", discount_type: "percent", discount_value: 10, max_per_user: 1, is_active: false },
   });
 
-  const onSubmit = async (data: FormData) => {
+  const [saving, save] = useActionTransition();
+
+  const onSubmit = (data: FormData) => save(async () => {
     const res = await createCouponAction({
-      code: data.code.trim(),
+      code: data.code,
       description: data.description?.trim(),
       discount_type: data.discount_type,
       discount_value: data.discount_type === "fixed" ? toMinorUnits(data.discount_value, currency) : data.discount_value,
@@ -59,17 +51,18 @@ export function CreateCouponDialog({ courseOptions }: CreateCouponDialogProps) {
         data.discount_type === "percent" && data.max_discount ? toMinorUnits(data.max_discount, currency) : undefined,
       course_ids: Array.from(courseIDs),
       max_redemptions: data.max_redemptions,
+      is_active: data.is_active,
       ...limitsToPayload(data, currency),
     });
     if (res.error) {
       toast.error(res.error);
       return;
     }
-    toast.success("Coupon created.");
+    toast.success(data.is_active ? "Coupon created and active." : "Coupon created. Activate it when you're ready.");
     form.reset();
     setCourseIDs(new Set());
     void setOpen(false);
-  };
+  });
 
   const discountType = useWatch({ control: form.control, name: "discount_type" });
 
@@ -172,8 +165,14 @@ export function CreateCouponDialog({ courseOptions }: CreateCouponDialogProps) {
               />
               <p className="text-xs text-muted-foreground">Leave empty to apply to any paid course in the org.</p>
             </FormItem>
-            <Button disabled={form.formState.isSubmitting} type="submit">
-              {form.formState.isSubmitting ? "Creating…" : "Create Coupon"}
+            <FormSwitchField
+              control={form.control}
+              description="Off keeps the coupon unusable until you activate it."
+              label="Active now"
+              name="is_active"
+            />
+            <Button disabled={saving} type="submit">
+              {saving ? "Creating…" : "Create Coupon"}
             </Button>
           </form>
         </Form>

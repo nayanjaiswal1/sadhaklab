@@ -347,6 +347,11 @@ func NewRouter(events *realtime.Hub, cfg *config.Config, pool *pgxpool.Pool, cac
 
 	r.Get("/api/public/sso", authHandler.HandleSSOAvailable)
 
+	r.With(
+		apimiddleware.RateLimit(rdb, cfg.PublicRateLimitMax, cfg.PublicRateLimitWindow),
+		kitmw.RequireJSON, kitmw.MaxBody(cfg.AuthMaxBodyBytes), kitmw.RequireCSRF(cfg.CookieSecret),
+	).Post("/api/auth/refresh", authHandler.HandleRefresh)
+
 	r.Route("/api/auth", func(r chi.Router) {
 		r.Use(apimiddleware.RateLimit(rdb, cfg.AuthRateLimitMax, cfg.AuthRateLimitWindow))
 		r.With(kitmw.MaxBody(samlMaxBodyBytes)).Post("/sso/{slug}/acs", authHandler.HandleSAMLACS)
@@ -362,7 +367,6 @@ func NewRouter(events *realtime.Hub, cfg *config.Config, pool *pgxpool.Pool, cac
 			r.Post("/mfa/enroll/finish", authHandler.HandleMFAEnrollFinish)
 
 			csrf := kitmw.RequireCSRF(cfg.CookieSecret)
-			r.With(csrf).Post("/refresh", authHandler.HandleRefresh)
 			r.With(csrf).Post("/logout", authHandler.HandleLogout)
 
 			r.Post("/verify-email", authHandler.HandleVerifyEmail)

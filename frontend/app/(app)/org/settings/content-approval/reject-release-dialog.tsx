@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -26,6 +27,7 @@ interface RejectReleaseDialogProps {
 }
 
 export function RejectReleaseDialog({ releaseId, summary, disabled, onRejected }: RejectReleaseDialogProps) {
+  const { t, text } = useI18n();
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -34,10 +36,10 @@ export function RejectReleaseDialog({ releaseId, summary, disabled, onRejected }
     startTransition(async () => {
       const result = await rejectReleaseAction(releaseId, comment.trim());
       if (!result.ok) {
-        toast.error(result.error ?? "Couldn't reject this release.");
+        toast.error(text(result.error ?? "Couldn't reject this release."));
         return;
       }
-      toast.success("Release rejected.");
+      toast.success(t("Release rejected."));
       setOpen(false);
       onRejected();
     });
@@ -47,20 +49,20 @@ export function RejectReleaseDialog({ releaseId, summary, disabled, onRejected }
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button disabled={disabled} size="sm" variant="ghost">
-          Reject
+          {t("Reject")}
         </Button>
       </DialogTrigger>
       <DialogContent className="modal-responsive">
         <DialogHeader>
-          <DialogTitle>Reject release</DialogTitle>
-          <DialogDescription>{summary}. The submitter sees your comment.</DialogDescription>
+          <DialogTitle>{t("Reject release")}</DialogTitle>
+          <DialogDescription>{t("{summary}. The submitter sees your comment.", { summary })}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor={`reject-comment-${releaseId}`}>Reason</Label>
+          <Label htmlFor={`reject-comment-${releaseId}`}>{t("Reason")}</Label>
           <Textarea
             id={`reject-comment-${releaseId}`}
             maxLength={APPROVAL_COMMENT_MAX}
-            placeholder="Explain what needs to change…"
+            placeholder={t("Explain what needs to change…")}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
           />
@@ -70,10 +72,10 @@ export function RejectReleaseDialog({ releaseId, summary, disabled, onRejected }
         </div>
         <DialogFooter>
           <Button disabled={isPending} variant="ghost" onClick={() => setOpen(false)}>
-            Keep pending
+            {t("Keep pending")}
           </Button>
           <Button disabled={isPending || !comment.trim()} variant="destructive" onClick={reject}>
-            {isPending ? "Rejecting…" : "Reject release"}
+            {isPending ? t("Rejecting…") : t("Reject release")}
           </Button>
         </DialogFooter>
       </DialogContent>

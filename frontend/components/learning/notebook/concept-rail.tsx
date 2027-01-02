@@ -1,11 +1,14 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { hasDate } from "@/lib/learning/notebook";
-import { formatDate } from "@/lib/tickets/format";
 import type { ConceptDetail } from "@/lib/server/concepts";
 
 const TREND_BADGE = { worsening: "badge-warning", improving: "badge-success", stable: "badge-muted" } as const;
 
 export function ConceptRail({ detail }: { detail: ConceptDetail }) {
+  const { formatDate } = useI18n();
   return (
     <aside className="flex min-w-0 flex-col gap-4">
       <section className="card-base p-4">

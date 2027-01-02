@@ -1,16 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
-import { Button } from "@nayanjaiswal1/kit/ui/button";
 import type { ChecklistOption } from "@nayanjaiswal1/kit/ui/checklist-grid";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import type { Page } from "@nayanjaiswal1/kit/lib/pagination";
 import type { Coupon } from "@/lib/server/coupons";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import { useMoney } from "@nayanjaiswal1/kit/ui/currency-context";
-import { deactivateCouponAction, loadMoreCouponsAction } from "./actions";
+import { loadMoreCouponsAction } from "./actions";
+import { CouponRowActions } from "./coupon-row-actions";
 import { EditCouponDialog } from "./edit-coupon-dialog";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 
@@ -57,8 +55,6 @@ export function CouponTable({
   courseTitleById,
   courseOptions,
 }: CouponTableProps) {
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
   const money = useMoney();
   const {
     items: coupons,
@@ -66,19 +62,6 @@ export function CouponTable({
     loading,
     fetchNext,
   } = useInfinitePage(page, loadMoreCouponsAction);
-
-  function handleDeactivate(couponId: string) {
-    setPendingId(couponId);
-    startTransition(async () => {
-      const res = await deactivateCouponAction(couponId);
-      setPendingId(null);
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Coupon deactivated.");
-    });
-  }
 
   return (
     <>
@@ -108,16 +91,16 @@ export function CouponTable({
                     </p>
                   )}
                 </td>
-                <td className="py-3 pe-6 text-muted-foreground">
+                <td className="py-3 pe-6 text-muted-foreground" data-label="Discount">
                   {formatDiscount(c, money)}
                 </td>
-                <td className="min-w-0 max-w-64 truncate py-3 pe-6 text-muted-foreground">
+                <td className="min-w-0 truncate py-3 pe-6 text-muted-foreground sm:max-w-64" data-label="Courses">
                   {formatScope(c, courseTitleById)}
                 </td>
-                <td className="py-3 pe-6 text-muted-foreground">
+                <td className="py-3 pe-6 text-muted-foreground" data-label="Redemptions">
                   {formatRedemptions(c)}
                 </td>
-                <td className="py-3 pe-6">
+                <td className="py-3 pe-6" data-label="Status">
                   {c.is_active ? (
                     <Badge variant="default">Active</Badge>
                   ) : (
@@ -125,21 +108,12 @@ export function CouponTable({
                   )}
                 </td>
                 <td className="py-3 text-end">
-                  <div className="flex justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <EditCouponDialog
                       coupon={c}
                       courseOptions={courseOptions}
                     />
-                    {c.is_active && (
-                      <Button
-                        disabled={pendingId === c.id}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleDeactivate(c.id)}
-                      >
-                        Deactivate
-                      </Button>
-                    )}
+                    <CouponRowActions coupon={c} />
                   </div>
                 </td>
               </tr>

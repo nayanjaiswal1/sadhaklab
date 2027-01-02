@@ -1,18 +1,20 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { formatMoney } from "@nayanjaiswal1/kit/lib/money";
 import { ResponsiveTable } from "@nayanjaiswal1/kit/ui/responsive-table";
 import { UndoPaymentButton } from "@/components/tutor/undo-payment-button";
 import type { LedgerEntry } from "@/lib/server/sessions";
 import { LEDGER_REASON_LABEL } from "@/lib/sessions/ledger";
-import { formatDate } from "@/lib/tickets/format";
 import { cn } from "@/lib/utils";
 
 interface CreditHistoryProps {
   entries: LedgerEntry[];
-  timeZone: string | undefined;
   undoFor?: string;
 }
 
-export function CreditHistory({ entries, timeZone, undoFor }: CreditHistoryProps) {
+export function CreditHistory({ entries, undoFor }: CreditHistoryProps) {
+  const { formatDate } = useI18n();
   if (entries.length === 0) return <p className="text-sm text-muted-foreground">No payments or classes used yet.</p>;
   return (
     <ResponsiveTable>
@@ -30,7 +32,7 @@ export function CreditHistory({ entries, timeZone, undoFor }: CreditHistoryProps
         <tbody>
           {entries.map((e) => (
             <tr className="border-b border-border last:border-0" key={e.id}>
-              <td className="whitespace-nowrap py-3 pe-6 text-muted-foreground">{formatDate(e.created_at, undefined, timeZone)}</td>
+              <td className="whitespace-nowrap py-3 pe-6 text-muted-foreground">{formatDate(e.created_at)}</td>
               <td className="whitespace-nowrap py-3 pe-6">{LEDGER_REASON_LABEL[e.reason]}</td>
               <td className="whitespace-nowrap py-3 pe-6 tabular-nums">{e.amount_cents !== null && e.currency ? formatMoney(e.amount_cents, e.currency) : "-"}</td>
               <td className={cn("py-3 pe-6 font-medium tabular-nums", e.delta >= 0 ? "text-success" : "text-destructive")}>{e.delta > 0 ? `+${e.delta}` : e.delta}</td>

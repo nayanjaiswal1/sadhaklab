@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import { FormSwitchField } from "@nayanjaiswal1/kit/ui/form-switch-field";
 import { FormTextareaField } from "@nayanjaiswal1/kit/ui/form-textarea-field";
 import { saveAdmissionFormAction } from "@/lib/cohort/actions";
 import type { AdmissionForm } from "@/lib/cohort/types";
-import { toLocalInput } from "@/lib/local-datetime";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { FormDateField } from "@/components/shared/date-input";
 
 const lines = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -49,11 +50,12 @@ interface AdmissionFormEditorProps {
 }
 
 export function AdmissionFormEditor({ groupId, form: saved }: AdmissionFormEditorProps) {
+  const { timeZone } = useI18n();
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
       is_open: saved.is_open,
-      closes_at: saved.closes_at ? toLocalInput(saved.closes_at) : "",
+      closes_at: saved.closes_at ? isoToInput(saved.closes_at, timeZone) : "",
       intro: saved.intro,
       pass_threshold: saved.pass_threshold?.toString() ?? "",
       questions: saved.questions.map((q) => ({ ...q, options: (q.options ?? []).join("\n"), correct: q.correct ?? "" })),
@@ -65,7 +67,7 @@ export function AdmissionFormEditor({ groupId, form: saved }: AdmissionFormEdito
   const onSubmit = form.handleSubmit(async (v) => {
     const result = await saveAdmissionFormAction(groupId, {
       is_open: v.is_open,
-      closes_at: v.closes_at ? new Date(v.closes_at).toISOString() : null,
+      closes_at: v.closes_at ? inputToIso(v.closes_at, timeZone) : null,
       intro: v.intro,
       pass_threshold: v.pass_threshold === "" ? null : Number(v.pass_threshold),
       questions: v.questions.map((q) => ({ ...q, options: q.type === "mcq" ? lines(q.options) : [], correct: q.type === "mcq" ? q.correct : "" })),

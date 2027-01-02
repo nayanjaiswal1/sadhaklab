@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 
 import { isCurrentUserPlatformOwner } from "@/lib/server/auth";
@@ -6,10 +7,14 @@ import { getAccessRequestNotify, getPendingAccessRequests, getSignupMode } from 
 import { AccessSettingsPanel } from "./access-settings";
 import { RequestList } from "./request-list";
 
-export const metadata: Metadata = { title: "Access requests" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Access requests") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PlatformAccessRequestsPage() {
+  const { t } = await getI18n();
   const [requestPage, mode, notify, isOwner] = await Promise.all([
     getPendingAccessRequests(),
     getSignupMode(),
@@ -22,10 +27,10 @@ export default async function PlatformAccessRequestsPage() {
       <PageHeader
         description={
           isOwner
-            ? "Approving a request emails an invite to join as a learner."
-            : "Platform admins can review and decline requests; only the platform owner can approve them."
+            ? t("Approving a request emails an invite to join as a learner.")
+            : t("Platform admins can review and decline requests; only the platform owner can approve them.")
         }
-        title="Access requests"
+        title={t("Access requests")}
       />
 
       {isOwner && (
@@ -35,7 +40,7 @@ export default async function PlatformAccessRequestsPage() {
       )}
 
       {requestPage.items.length === 0 ? (
-        <p className="empty-state mt-6">No pending requests.</p>
+        <p className="empty-state mt-6">{t("No pending requests.")}</p>
       ) : (
         <RequestList canApprove={isOwner} page={requestPage} />
       )}

@@ -1,3 +1,4 @@
+import { getI18n } from "@/lib/server/i18n";
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 
@@ -19,13 +20,12 @@ const EMPTY_COPY: Record<WeakSpotView, string> = {
   resolved: "No mastered spots yet. A spot is mastered once its revision card is retained for 3 weeks.",
 };
 
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
 function pageHref(basePath: string, offset: number) {
   return offset > 0 ? `${basePath}${basePath.includes("?") ? "&" : "?"}offset=${offset}` : basePath;
 }
 
-function SpotCard({ spot }: { spot: WeakSpot }) {
+async function SpotCard({ spot }: { spot: WeakSpot }) {
+  const { formatDate } = await getI18n();
   const badge = STATUS_BADGE[spot.status] ?? STATUS_BADGE.new;
   return (
     <li className="card-base flex flex-col gap-3 p-4">
@@ -35,7 +35,7 @@ function SpotCard({ spot }: { spot: WeakSpot }) {
       </div>
       <p className="text-xs text-muted-foreground">
         {spot.topic && !spot.topic.startsWith(spot.category) && <>{spot.category} · </>}
-        {spot.total} {spot.total === 1 ? "time" : "times"} · last {formatDay(spot.last_seen)}
+        {spot.total} {spot.total === 1 ? "time" : "times"} · last {formatDate(spot.last_seen, { month: "short", day: "numeric" })}
         {spot.subjects.length > 0 && ` · ${spot.subjects.join(", ")}`}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm leading-relaxed">

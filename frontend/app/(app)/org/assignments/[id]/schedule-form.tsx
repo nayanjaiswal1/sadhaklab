@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useActionState } from "react";
 import { toast } from "sonner";
 
@@ -7,14 +8,16 @@ import { deleteAssignmentAction, updateAssignmentAction } from "@/app/actions/as
 import { ActionButton } from "@/components/cohort/action-button";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Input } from "@nayanjaiswal1/kit/ui/input";
+import { todayIn } from "@/lib/i18n/zoned";
 import { dateInputFromDue, dueFromDateInput, type Assignment } from "@/lib/orgs/assignments";
 import type { ActionResult } from "@/lib/server/api";
 import { DateInput } from "@/components/shared/date-input";
 
 export function ScheduleForm({ assignment, backHref }: { assignment: Assignment; backHref: string }) {
+  const { timeZone } = useI18n();
   const [state, save, saving] = useActionState<ActionResult, FormData>(async (_prev, form) => {
     const result = await updateAssignmentAction(assignment.id, {
-      due_at: dueFromDateInput((form.get("due") as string | null) ?? ""),
+      due_at: dueFromDateInput((form.get("due") as string | null) ?? "", timeZone),
       remind_days_before: Number(form.get("remind") ?? 3),
     });
     if (result.ok) toast.success("Saved.");
@@ -26,7 +29,7 @@ export function ScheduleForm({ assignment, backHref }: { assignment: Assignment;
       <form action={save} className="flex flex-wrap items-end gap-3" onReset={(e) => state.error && e.preventDefault()}>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground" htmlFor="schedule-due">
           Due date
-          <DateInput defaultValue={dateInputFromDue(assignment.due_at)} id="schedule-due" name="due" />
+          <DateInput defaultValue={dateInputFromDue(assignment.due_at, timeZone)} id="schedule-due" min={todayIn(timeZone)} name="due" />
         </label>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground" htmlFor="schedule-remind">
           Remind (days before)

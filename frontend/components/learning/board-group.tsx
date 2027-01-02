@@ -1,11 +1,13 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import type { DesignQuestionBoards } from "@/lib/design";
 import ROUTES from "@/lib/routes";
 
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-
 export function BoardGroup({ question }: { question: DesignQuestionBoards }) {
+  const { formatDate } = useI18n();
   return (
     <li className="card-base flex flex-col gap-3 p-4">
       <div className="min-w-0">
@@ -22,7 +24,7 @@ export function BoardGroup({ question }: { question: DesignQuestionBoards }) {
               <span className="min-w-0">
                 <span className="block font-medium">Attempt {board.attempt_number}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {board.shape_count === 0 ? "Empty" : `${board.shape_count} ${board.shape_count === 1 ? "shape" : "shapes"}`} · {formatDay(board.updated_at)}
+                  {board.shape_count === 0 ? "Empty" : `${board.shape_count} ${board.shape_count === 1 ? "shape" : "shapes"}`} · {formatDate(board.updated_at)}
                 </span>
               </span>
               {board.has_feedback && <Badge variant="outline">Feedback</Badge>}

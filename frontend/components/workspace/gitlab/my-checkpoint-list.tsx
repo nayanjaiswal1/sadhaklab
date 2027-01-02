@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { CalendarClock, ExternalLink, ListChecks } from "lucide-react";
 
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -10,6 +12,7 @@ interface MyCheckpointListProps {
 }
 
 export function MyCheckpointList({ checkpoints }: MyCheckpointListProps) {
+  const { formatDate } = useI18n();
   if (checkpoints.length === 0) {
     return (
       <div className="empty-state py-10">

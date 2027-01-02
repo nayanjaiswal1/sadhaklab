@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { firstWeekday } from "@/lib/i18n/region";
+import { fromWall, toWall } from "@/lib/i18n/zoned";
 import * as React from "react";
 import { ConfirmDialog } from "@nayanjaiswal1/kit/ui/confirm-dialog";
 import { toast } from "sonner";
@@ -11,7 +14,6 @@ import type { Attendee, CalendarEvent, CalendarEventDetail, CalendarEventPriorit
 import {
   formatRangeLabel,
   getWeekDays,
-  isoDateParam,
   minutesSinceMidnight,
   rangeForView,
   snapMinutes,
@@ -135,11 +137,9 @@ interface CalendarGridProps {
   initialView: CalendarView;
 }
 
-function localNow(): Date {
-  return new Date();
-}
-
 export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, initialError, initialView }: CalendarGridProps) {
+  const { intlLocale, t, text, timeZone } = useI18n();
+  const firstDay = firstWeekday(intlLocale);
   const [view, setView] = useQueryState("view", parseAsStringEnum<CalendarView>(VIEW_VALUES).withDefault(initialView));
   const [dateParam, setDateParam] = useQueryState("date", parseAsString.withDefault(initialAnchor));
   const [search] = useQueryState("q", parseAsString.withDefault(""));
@@ -163,14 +163,15 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     void setSelectedEventId(id);
   }
 
-  const anchor = new Date(dateParam);
+  const anchor = toWall(dateParam, timeZone);
+  const toIso = (wall: Date) => fromWall(wall, timeZone).toISOString();
 
   async function refetch(nextView: CalendarView, nextAnchor: Date) {
-    const { from, to } = rangeForView(nextView, nextAnchor);
-    const result = await listEventsAction(isoDateParam(from), isoDateParam(to));
+    const { from, to } = rangeForView(nextView, nextAnchor, firstDay);
+    const result = await listEventsAction(toIso(from), toIso(to));
     if (!result.ok) {
       dispatch({ type: "setEvents", events: [], error: result.error });
-      toast.error(result.error ?? "Could not load events.");
+      toast.error(text(result.error ?? "Could not load events."));
       return;
     }
     dispatch({ type: "setEvents", events: result.data ?? [] });
@@ -178,14 +179,14 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
 
   function handleNavigate(direction: 1 | -1) {
     const nextAnchor = stepAnchor(view, anchor, direction);
-    void setDateParam(nextAnchor.toISOString());
+    void setDateParam(toIso(nextAnchor));
     void refetch(view, nextAnchor);
   }
 
   function handleToday() {
     const now = new Date();
     void setDateParam(now.toISOString());
-    void refetch(view, now);
+    void refetch(view, toWall(now, timeZone));
   }
 
   function handleViewChange(nextView: CalendarView) {
@@ -205,7 +206,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
   }
 
   function handleNewEvent() {
-    const now = localNow();
+    const now = toWall(new Date(), timeZone);
     if (view === "day" || view === "week") {
       dispatch({ type: "startCreateSlot", day: startOfDay(anchor).toISOString(), minutes: snapMinutes(minutesSinceMidnight(now)) });
       return;
@@ -227,35 +228,35 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
       event_type: isTask ? "task" : "custom",
       title,
       notes,
-      starts_at: start.toISOString(),
-      ends_at: end.toISOString(),
+      starts_at: toIso(start),
+      ends_at: toIso(end),
       visibility: "private",
       priority: isTask ? priority : undefined,
     });
     dispatch({ type: "clearInteraction" });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not create event.");
+      toast.error(text(result.error ?? "Could not create event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
     const eventId = result.data.id;
     const invites = await Promise.all((guests ?? []).map((email) => inviteAction(eventId, email, "viewer")));
     const failed = (guests ?? []).filter((_, i) => !invites[i].ok);
-    if (failed.length > 0) toast.error(`Couldn't invite ${failed.join(", ")}. Open the event to try again.`);
+    if (failed.length > 0) toast.error(t("Couldn't invite {emails}. Open the event to try again.", { emails: failed.join(", ") }));
   }
 
   async function handleEventDropOnDay(eventId: string, day: Date) {
     const event = state.events.find((e) => e.id === eventId);
     if (!event) return;
-    const start = new Date(event.starts_at);
-    const end = new Date(event.ends_at ?? event.starts_at);
+    const start = toWall(event.starts_at, timeZone);
+    const end = toWall(event.ends_at ?? event.starts_at, timeZone);
     const durationMs = end.getTime() - start.getTime();
     const newStart = new Date(day);
     newStart.setHours(start.getHours(), start.getMinutes(), 0, 0);
     const newEnd = new Date(newStart.getTime() + durationMs);
-    const result = await updateEventAction(eventId, { starts_at: newStart.toISOString(), ends_at: newEnd.toISOString() });
+    const result = await updateEventAction(eventId, { starts_at: toIso(newStart), ends_at: toIso(newEnd) });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not move event.");
+      toast.error(text(result.error ?? "Could not move event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -266,9 +267,9 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     if (!event) return;
     const durationMs = new Date(event.ends_at ?? event.starts_at).getTime() - new Date(event.starts_at).getTime();
     const newEnd = new Date(newStart.getTime() + durationMs);
-    const result = await updateEventAction(eventId, { starts_at: newStart.toISOString(), ends_at: newEnd.toISOString() });
+    const result = await updateEventAction(eventId, { starts_at: toIso(newStart), ends_at: toIso(newEnd) });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not move event.");
+      toast.error(text(result.error ?? "Could not move event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -277,7 +278,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
   async function handleToggleComplete(eventId: string, completed: boolean) {
     const result = await setEventCompletedAction(eventId, completed);
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not update task.");
+      toast.error(text(result.error ?? "Could not update task."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -285,9 +286,9 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
 
   async function handleResizeCommit(eventId: string, newEnd: Date) {
     dispatch({ type: "clearInteraction" });
-    const result = await updateEventAction(eventId, { ends_at: newEnd.toISOString() });
+    const result = await updateEventAction(eventId, { ends_at: toIso(newEnd) });
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not resize event.");
+      toast.error(text(result.error ?? "Could not resize event."));
       return;
     }
     dispatch({ type: "patchEvent", event: result.data });
@@ -300,7 +301,12 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
         !search ||
         ev.title.toLowerCase().includes(search.toLowerCase()) ||
         (ev.notes ?? "").toLowerCase().includes(search.toLowerCase()),
-    );
+    )
+    .map((ev) => ({
+      ...ev,
+      starts_at: toWall(ev.starts_at, timeZone).toISOString(),
+      ends_at: ev.ends_at && toWall(ev.ends_at, timeZone).toISOString(),
+    }));
 
   const [confirmNewFeed, setConfirmNewFeed] = React.useState(false);
   const selectedEvent = selectedEventId ? state.events.find((e) => e.id === selectedEventId) ?? null : null;
@@ -312,7 +318,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     if (!result.ok || !result.data) {
       tab?.close();
       if (result.status === 409) setConfirmNewFeed(true);
-      else toast.error(result.error ?? "Could not create a feed link.");
+      else toast.error(text(result.error ?? "Could not create a feed link."));
       return;
     }
     if (tab) tab.location.href = result.data;
@@ -340,7 +346,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
     <div className="flex flex-col gap-4">
       <CalendarToolbar
         activeLayers={activeLayers}
-        rangeLabel={formatRangeLabel(view, anchor)}
+        rangeLabel={formatRangeLabel(view, anchor, intlLocale, firstDay, t)}
         tasksOnly={tasksOnly}
         view={view}
         onExportIcs={() => void handleExportIcs()}
@@ -376,7 +382,7 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
         <TimeGridView
           creatingSlot={creatingSlot}
           currentUserId={currentUserId}
-          days={view === "day" ? [anchor] : getWeekDays(anchor)}
+          days={view === "day" ? [anchor] : getWeekDays(anchor, firstDay)}
           events={visibleEvents}
           resizePreview={resizePreview}
           onCreateCancel={() => dispatch({ type: "clearInteraction" })}
@@ -402,11 +408,11 @@ export function CalendarGrid({ currentUserId, initialAnchor, initialEvents, init
       )}
 
       <ConfirmDialog
-        cancelLabel="Keep the old link"
-        confirmLabel="Make a new link"
-        description="You already have a calendar link. A new one downloads your calendar again, and any app using the old link stops updating."
+        cancelLabel={t("Keep the old link")}
+        confirmLabel={t("Make a new link")}
+        description={t("You already have a calendar link. A new one downloads your calendar again, and any app using the old link stops updating.")}
         open={confirmNewFeed}
-        title="Replace your calendar link?"
+        title={t("Replace your calendar link?")}
         onConfirm={() => void handleExportIcs(true)}
         onOpenChange={setConfirmNewFeed}
       />

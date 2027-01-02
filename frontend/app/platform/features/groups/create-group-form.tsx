@@ -1,5 +1,7 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { useI18n } from "@/lib/i18n/context";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,9 +21,10 @@ const createGroupSchema = z.object({
 type CreateGroupInput = z.infer<typeof createGroupSchema>;
 
 export function CreateGroupForm() {
+  const { t, text } = useI18n();
   const [isPending, startTransition] = useTransition();
   const form = useForm<CreateGroupInput>({
-    resolver: zodResolver(createGroupSchema),
+    resolver: withLocalizedErrors(zodResolver(createGroupSchema), text),
     defaultValues: { slug: "", name: "", description: "" },
     mode: "onTouched",
   });
@@ -30,12 +33,12 @@ export function CreateGroupForm() {
     startTransition(async () => {
       const result = await createFeatureGroupAction(input);
       if (result.ok) {
-        toast.success("Group created.");
+        toast.success(t("Group created."));
         form.reset();
       } else if (result.fieldErrors?.slug) {
         form.setError("slug", { message: result.fieldErrors.slug });
       } else {
-        toast.error(result.error ?? "Couldn't create the group.");
+        toast.error(text(result.error ?? "Couldn't create the group."));
       }
     });
   }
@@ -44,12 +47,12 @@ export function CreateGroupForm() {
     <Form {...form}>
       <form noValidate className="card-base form-stack" onSubmit={form.handleSubmit(create)}>
         <div className="grid-responsive-2">
-          <FormInputField control={form.control} label="Name" name="name" placeholder="Beta testers" />
-          <FormInputField control={form.control} label="ID" name="slug" placeholder="beta" spellCheck={false} />
+          <FormInputField control={form.control} label={t("Name")} name="name" placeholder={t("Beta testers")} />
+          <FormInputField control={form.control} label={t("ID")} name="slug" placeholder={t("beta")} spellCheck={false} />
         </div>
-        <FormInputField control={form.control} label="Description" name="description" />
+        <FormInputField control={form.control} label={t("Description")} name="description" />
         <Button className="self-start" disabled={isPending} type="submit">
-          Create group
+          {t("Create group")}
         </Button>
       </form>
     </Form>

@@ -1,5 +1,8 @@
 "use client";
 
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
+import { translateOptions } from "@/lib/i18n/translate";
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -20,18 +23,19 @@ interface LabSettingsFormProps {
 }
 
 export function LabSettingsForm({ settings }: LabSettingsFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<FormData>({
-    resolver: zodResolver(Schema),
+    resolver: withLocalizedErrors(zodResolver(Schema), text),
     defaultValues: { debug_ui: settings.debug_ui },
   });
 
   const onSubmit = async (data: FormData) => {
     const res = await saveLabSettingsAction(data);
     if (res.error) {
-      toast.error(res.error);
+      toast.error(text(res.error));
       return;
     }
-    toast.success("Lab settings saved.");
+    toast.success(t("Lab settings saved."));
   };
 
   return (
@@ -39,14 +43,14 @@ export function LabSettingsForm({ settings }: LabSettingsFormProps) {
       <form className="form-stack" onSubmit={form.handleSubmit(onSubmit)}>
         <FormSelectField
           control={form.control}
-          description="Takes effect the next time a debug lab workspace opens. Mission mode also records tab-away time, large pastes and opened files for each attempt."
-          label="Debug lab interface"
+          description={t("Takes effect the next time a debug lab workspace opens. Mission mode also records tab-away time, large pastes and opened files for each attempt.")}
+          label={t("Debug lab interface")}
           name="debug_ui"
-          options={DEBUG_UI_OPTIONS}
+          options={translateOptions(DEBUG_UI_OPTIONS, text)}
         />
         <div className="flex justify-end">
           <Button disabled={form.formState.isSubmitting} type="submit">
-            {form.formState.isSubmitting ? "Saving…" : "Save"}
+            {form.formState.isSubmitting ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </form>

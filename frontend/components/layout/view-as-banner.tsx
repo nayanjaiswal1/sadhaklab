@@ -1,7 +1,9 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { Eye } from "lucide-react";
 
 import { ViewAsExitButton } from "@/components/layout/view-as-exit-button";
-import { formatDateTime } from "@/lib/tickets/format";
 
 interface ViewAsBannerProps {
   userId: string;
@@ -12,6 +14,7 @@ interface ViewAsBannerProps {
 }
 
 export function ViewAsBanner({ userId, name, email, reason, expiresAt }: ViewAsBannerProps) {
+  const { formatDateTime } = useI18n();
   return (
     <output
       className="sticky top-0 z-sticky flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-2 text-sm text-primary-foreground"

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { ClipboardCheck, GraduationCap, Route, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -10,7 +11,6 @@ import { loadMoreResultsAction } from "@/app/(app)/assessments/actions";
 import { AttemptTrail } from "@/app/(app)/assessments/attempt-trail";
 import { groupResultsBySource, type ResultSection } from "@/lib/assessments/student-view";
 import type { AssessmentResult, ResultSourceType } from "@/lib/assessments/types";
-import { formatLastActive } from "@/lib/mentoring/format";
 import { useInfinitePage } from "@/lib/use-infinite-page";
 import ROUTES from "@/lib/routes";
 
@@ -90,6 +90,7 @@ function SourceSection({ section }: { section: ResultSection }) {
 }
 
 function ResultRow({ result }: { result: AssessmentResult }) {
+  const { formatRelative } = useI18n();
   const latest = result.attempts.at(-1);
   return (
     <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -107,7 +108,7 @@ function ResultRow({ result }: { result: AssessmentResult }) {
           </span>
           <span>Best {Math.round(result.best_percentage)}%, pass mark {Math.round(result.pass_percentage)}%</span>
           <span>{result.attempt_count === 1 ? "1 attempt" : `${result.attempt_count} attempts`}</span>
-          <time suppressHydrationWarning dateTime={result.last_at}>{formatLastActive(result.last_at)}</time>
+          <time suppressHydrationWarning dateTime={result.last_at}>{formatRelative(result.last_at)}</time>
         </p>
       </div>
       <AttemptTrail result={result} />

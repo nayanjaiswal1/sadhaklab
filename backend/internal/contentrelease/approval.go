@@ -60,10 +60,10 @@ func approvedOrNotRequired(ctx context.Context, q querier, orgID, releaseID stri
 func validComment(comment string, required bool) (string, error) {
 	comment = strings.TrimSpace(comment)
 	if required && comment == "" {
-		return "", fmt.Errorf("contentrelease: a comment is required: %w", ErrInvalid)
+		return "", fmt.Errorf("%w: a comment is required", ErrInvalid)
 	}
 	if len(comment) > MaxApprovalCommentBytes {
-		return "", fmt.Errorf("contentrelease: comment is longer than %d bytes: %w", MaxApprovalCommentBytes, ErrInvalid)
+		return "", fmt.Errorf("%w: the comment is longer than %d bytes", ErrInvalid, MaxApprovalCommentBytes)
 	}
 	return comment, nil
 }

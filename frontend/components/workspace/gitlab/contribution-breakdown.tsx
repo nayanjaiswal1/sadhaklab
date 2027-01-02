@@ -1,4 +1,6 @@
-import { formatDate } from "@/lib/tickets/format";
+"use client";
+
+import { useI18n } from "@/lib/i18n/context";
 import { GitCommitHorizontal } from "lucide-react";
 
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
@@ -9,6 +11,7 @@ interface ContributionBreakdownProps {
 }
 
 export function ContributionBreakdown({ contributions }: ContributionBreakdownProps) {
+  const { formatDate } = useI18n();
   if (contributions.length === 0) {
     return (
       <div className="empty-state py-10">

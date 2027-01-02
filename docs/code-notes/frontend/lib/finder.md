@@ -157,3 +157,11 @@ The user's pages by last visit and by visit count, as the backend stores them (p
 ### `export function matchNavHref(pathname: string, hrefs: readonly string[]): string | null {`
 
 The page a URL belongs to: the longest menu href that is the path or a parent of it (/paths/python -> /paths).
+
+## scope-actions.ts (catalog search)
+
+### `async function searchPaths(q: string): Promise<FinderEntry[]> {`
+
+Platform paths plus the paths shared in the org, both already filtered by the backend for the caller. Skipped without
+content.paths, whose 403 would redirect the page.
+ponytail: filters the two whole lists here; add a backend `q` when the path catalog grows past a few hundred.

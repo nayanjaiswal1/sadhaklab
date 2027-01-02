@@ -19,20 +19,20 @@ var fixedImportHeaders = map[string]bool{
 func ParseStudentExcel(r io.Reader) ([]MemberDetailRow, error) {
 	f, err := excelize.OpenReader(r)
 	if err != nil {
-		return nil, fmt.Errorf("assessment: open excel: %w", err)
+		return nil, fmt.Errorf("assessment: this is not a readable .xlsx file")
 	}
 	defer f.Close()
 
 	sheet := f.GetSheetName(0)
 	if sheet == "" {
-		return nil, fmt.Errorf("assessment: excel file has no sheets")
+		return nil, fmt.Errorf("assessment: the Excel file has no sheets")
 	}
 	rows, err := f.GetRows(sheet)
 	if err != nil {
-		return nil, fmt.Errorf("assessment: read sheet: %w", err)
+		return nil, fmt.Errorf("assessment: the first sheet could not be read")
 	}
 	if len(rows) == 0 {
-		return nil, fmt.Errorf("assessment: excel file is empty")
+		return nil, fmt.Errorf("assessment: the Excel file is empty")
 	}
 
 	header := rows[0]

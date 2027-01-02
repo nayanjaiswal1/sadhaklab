@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Skeleton } from "@nayanjaiswal1/kit/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -12,11 +13,8 @@ interface SlotGridProps {
   onSelect: (startsAt: string) => void;
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
 export function SlotGrid({ slots, selected, loading, onSelect }: SlotGridProps) {
+  const { formatTime } = useI18n();
   if (loading) {
     return (
       <div aria-busy="true" aria-label="Loading available times" className="grid-responsive-4">

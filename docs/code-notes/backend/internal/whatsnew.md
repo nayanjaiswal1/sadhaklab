@@ -13,7 +13,7 @@ already gone: not audited again
 
 ### `func (Handler) List`
 
-List returns the published entries for the sidebar panel — any
+List returns the published entries for the What's new button — any
 authenticated user.
 
 ### `func (Handler) AdminList`
@@ -42,7 +42,7 @@ input can't ask the frontend to render an icon it doesn't ship.
 ### `func (Repo) ListPublished`
 
 ListPublished returns the published entries any authenticated user sees in
-the sidebar panel, newest first.
+the What's new dialog, newest first.
 
 ### `func (Repo) ListAll`
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
+import { inputToIso, isoToInput } from "@/lib/i18n/zoned";
 import { Pencil } from "lucide-react";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import { useForm } from "react-hook-form";
@@ -18,18 +20,6 @@ import { updateProjectAction } from "@/lib/workspace/project-actions";
 import { PROJECT_VISIBILITY_OPTIONS } from "@/lib/constants";
 import type { ProjectAssignment } from "@/lib/workspace/project-types";
 import { DateInput } from "@/components/shared/date-input";
-
-function isoToLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localInputToIso(value: string): string | null {
-  if (!value) return null;
-  return new Date(value).toISOString();
-}
 
 const Schema = z
   .object({
@@ -53,6 +43,7 @@ interface EditAssignmentPanelProps {
 }
 
 export function EditAssignmentPanel({ assignment }: EditAssignmentPanelProps) {
+  const { timeZone } = useI18n();
   const [open, setOpen] = useQueryState("edit-assignment", parseAsBoolean.withDefault(false));
   const form = useForm<FormData>({
     resolver: zodResolver(Schema),
@@ -63,8 +54,8 @@ export function EditAssignmentPanel({ assignment }: EditAssignmentPanelProps) {
       required_approvals: String(assignment.required_approvals),
       protect_default_branch: assignment.protect_default_branch,
       default_branch: assignment.default_branch,
-      starts_at: isoToLocalInput(assignment.starts_at),
-      due_at: isoToLocalInput(assignment.due_at),
+      starts_at: (assignment.starts_at ? isoToInput(assignment.starts_at, timeZone) : ""),
+      due_at: (assignment.due_at ? isoToInput(assignment.due_at, timeZone) : ""),
     },
   });
 
@@ -76,8 +67,8 @@ export function EditAssignmentPanel({ assignment }: EditAssignmentPanelProps) {
       required_approvals: Number(data.required_approvals),
       protect_default_branch: data.protect_default_branch,
       default_branch: data.default_branch,
-      starts_at: localInputToIso(data.starts_at ?? ""),
-      due_at: localInputToIso(data.due_at ?? ""),
+      starts_at: (data.starts_at ? inputToIso(data.starts_at, timeZone) : null),
+      due_at: (data.due_at ? inputToIso(data.due_at, timeZone) : null),
     });
     if (result.error) {
       toast.error(result.error);

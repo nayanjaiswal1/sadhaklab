@@ -199,7 +199,8 @@ docs/wiki.md, docs/anonymous.md, backend/internal/assessment and the org_starter
 
 ### `export const ROLE_MATRIX: readonly { label: string; roles: readonly OrgRole[] }[] = [`
 
-From the system role permission lists in docs/rbac.md (seed data).
+Role names and the count come from `SYSTEM_ROLES`. org-landing-content.test.ts compares them and every tick with the
+backend role matrix (role_matrix.golden.json).
 
 ## org-members-mock.tsx
 

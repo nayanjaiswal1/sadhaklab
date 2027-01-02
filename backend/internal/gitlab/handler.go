@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/nayanjaiswal1/kit/httputil"
+
+	"github.com/mindforge/backend/internal/errtext"
 )
 
 type Handler struct {
@@ -31,4 +33,4 @@ var domainErrors = map[error]httputil.ErrSpec{
 	ErrForbidden:             {Status: http.StatusForbidden, Message: "You do not have access to this project."},
 }
 
-var writeDomainError = httputil.DomainErrorWriter(domainErrors, "Something went wrong. Please try again.")
+var writeDomainError = errtext.DomainErrorWriter(domainErrors, "Something went wrong. Please try again.")

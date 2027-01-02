@@ -1,8 +1,9 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { dateAtMinutes, isSameDay, startOfDay } from "@/app/(app)/calendar/calendar-math";
-import { EnhancedQuickCreate } from "@/app/(app)/calendar/enhanced-quick-create";
-import { Popover, PopoverAnchor, PopoverContent } from "@nayanjaiswal1/kit/ui/popover";
+import { QuickCreatePopover } from "@/app/(app)/calendar/quick-create-popover";
+import { Popover, PopoverAnchor } from "@nayanjaiswal1/kit/ui/popover";
 import type { CalendarEventPriority } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ interface TimeGridHeaderProps {
 }
 
 export function TimeGridHeader({ days, columns, now, creatingSlot, onCreateSubmit, onCreateCancel }: TimeGridHeaderProps) {
+  const { formatDate } = useI18n();
   return (
     // eslint-disable-next-line no-restricted-syntax -- column count varies with view (1 day vs 7-day week), not expressible as a static token
     <div className="grid border-b border-border bg-muted/40" style={{ gridTemplateColumns: columns }}>
@@ -39,7 +41,7 @@ export function TimeGridHeader({ days, columns, now, creatingSlot, onCreateSubmi
                 className="flex min-w-0 flex-col items-center gap-0.5 border-e border-border px-0.5 py-2 last:border-e-0"
               >
                 <span className={cn("section-label", isToday ? "text-primary" : "text-muted-foreground")}>
-                  {day.toLocaleDateString(undefined, { weekday: "short" })}
+                  {formatDate(day, { weekday: "short", timeZone: undefined })}
                 </span>
                 <span
                   className={cn(
@@ -52,21 +54,12 @@ export function TimeGridHeader({ days, columns, now, creatingSlot, onCreateSubmi
               </div>
             </PopoverAnchor>
             {isCreatingHere && creatingSlot && (
-              <PopoverContent
-                align="center"
-                aria-label="New event"
-                className="w-80 max-w-[calc(100vw-2rem)]"
-                collisionPadding={16}
-                side="bottom"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <EnhancedQuickCreate
-                  defaultEnd={dateAtMinutes(startOfDay(day), creatingSlot.minutes + 30)}
-                  defaultStart={dateAtMinutes(startOfDay(day), creatingSlot.minutes)}
-                  onCancel={onCreateCancel}
-                  onCreate={onCreateSubmit}
-                />
-              </PopoverContent>
+              <QuickCreatePopover
+                defaultEnd={dateAtMinutes(startOfDay(day), creatingSlot.minutes + 30)}
+                defaultStart={dateAtMinutes(startOfDay(day), creatingSlot.minutes)}
+                onCancel={onCreateCancel}
+                onCreate={onCreateSubmit}
+              />
             )}
           </Popover>
         );

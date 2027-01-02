@@ -1,12 +1,12 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { markAttendanceAction } from "@/lib/cohort/actions";
 import { ATTENDANCE_LABELS } from "@/lib/cohort/labels";
 import type { AttendanceRow, AttendanceStatus } from "@/lib/cohort/types";
-import { formatTime } from "@/lib/sessions/format";
 
 interface AttendanceMarkerProps {
   groupId: string;
@@ -17,6 +17,7 @@ interface AttendanceMarkerProps {
 type Values = Record<string, AttendanceStatus | "">;
 
 export function AttendanceMarker({ groupId, sessionId, rows }: AttendanceMarkerProps) {
+  const { formatTime } = useI18n();
   const { register, handleSubmit, reset, formState } = useForm<Values>({ defaultValues: Object.fromEntries(rows.map((r) => [r.user_id, r.override ?? ""])) });
 
   const onSubmit = handleSubmit(async (values) => {

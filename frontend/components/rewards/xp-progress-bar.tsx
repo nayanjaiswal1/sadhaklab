@@ -25,14 +25,14 @@ const TIER_COLORS: Record<number, string> = {
 };
 
 export function XPProgressBar({ totalXP, level, className, compact = false }: XPProgressBarProps) {
-  const { t, intlLocale } = useI18n();
+  const { t, formatNumber } = useI18n();
   const pct = Math.min(100, Math.max(0, level.progress_pct));
   const isMaxLevel = level.max_xp === -1;
   const tierColor = TIER_COLORS[level.level] ?? TIER_COLORS[1];
 
   const xpLabel = isMaxLevel
-    ? `${totalXP.toLocaleString(intlLocale)} XP`
-    : `${totalXP.toLocaleString(intlLocale)} / ${level.max_xp.toLocaleString(intlLocale)} XP`;
+    ? `${formatNumber(totalXP)} XP`
+    : `${formatNumber(totalXP)} / ${formatNumber(level.max_xp)} XP`;
 
   if (compact) {
     return (

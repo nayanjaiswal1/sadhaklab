@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ interface McpConnectionsManagerProps {
 }
 
 export function McpConnectionsManager({ connections }: McpConnectionsManagerProps) {
+  const { t, formatDate } = useI18n();
   const brand = useBranding();
   const [revokeTargets, setRevokeTargets] = useState<McpConnection[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -140,7 +142,7 @@ export function McpConnectionsManager({ connections }: McpConnectionsManagerProp
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">{conn.client_name}</p>
                   <p className="text-xs text-muted-foreground">
-                    Connected {formatOptionalDate(conn.created_at)} · Last used {formatOptionalDate(conn.last_used_at)}
+                    Connected {formatOptionalDate(conn.created_at, { t, formatDate })} · Last used {formatOptionalDate(conn.last_used_at, { t, formatDate })}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {conn.scopes.map((scope) => (

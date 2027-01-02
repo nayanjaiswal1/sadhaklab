@@ -29,7 +29,9 @@ describe.each(Object.entries(CATALOGS))("%s messages", (_locale, catalog) => {
 
 describe("English messages", () => {
   it("are unique and still used somewhere in the app", () => {
-    expect(en.filter((key, i) => (en as readonly string[]).indexOf(key) !== i || !source.includes(key))).toEqual([])
+    const literals = new Set([...source.matchAll(/"([^"\n]+)"/g)].map((match) => match[1]))
+    expect(en).toHaveLength(new Set(en).size)
+    expect(en.filter((key) => !literals.has(key) && !source.includes(key))).toEqual([])
   })
 
   it("cover every navigation label and description", () => {

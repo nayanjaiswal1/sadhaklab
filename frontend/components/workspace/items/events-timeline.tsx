@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/tickets/format";
+import { useI18n } from "@/lib/i18n/context";
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
 import { InfiniteSentinel } from "@nayanjaiswal1/kit/ui/infinite-sentinel";
 import { apiFetchLoader, useInfinitePage } from "@/lib/use-infinite-page";
@@ -29,6 +29,7 @@ function describe(e: ItemEvent): string {
 }
 
 export function EventsTimeline({ workspaceId, itemId, initialPage }: EventsTimelineProps) {
+  const { formatDateTime } = useI18n();
   const { items, hasMore, loading, fetchNext } = useInfinitePage(initialPage, apiFetchLoader((cursor) =>
     `/workspaces/${workspaceId}/items/${itemId}/events?${new URLSearchParams({ cursor, limit: "20" }).toString()}`));
 

@@ -7,6 +7,8 @@ import (
 	"path"
 	"strings"
 	"testing"
+
+	"github.com/mindforge/backend/internal/errtext"
 )
 
 func TestClientErrorTextHidesInternalPrefixes(t *testing.T) {
@@ -22,8 +24,8 @@ func TestClientErrorTextHidesInternalPrefixes(t *testing.T) {
 		{fmt.Errorf("knowledge.Apply: %w", errors.New("note: body is empty")), "note: body is empty"},
 	}
 	for _, tc := range cases {
-		if got := clientErrorText(tc.err); got != tc.want {
-			t.Errorf("clientErrorText(%q) = %q, want %q", tc.err, got, tc.want)
+		if got := errtext.Client(tc.err); got != tc.want {
+			t.Errorf("errtext.Client(%q) = %q, want %q", tc.err, got, tc.want)
 		}
 	}
 }
@@ -39,8 +41,8 @@ func TestClientErrorTextKnowsEveryInternalPackage(t *testing.T) {
 			continue
 		}
 		name := path.Base(rest)
-		if !internalPrefixes[name] {
-			t.Errorf("internal package %s can wrap errors that reach MCP clients; add it to internalPrefixes", name)
+		if errtext.Client(fmt.Errorf("%s: x", name)) != "x" {
+			t.Errorf("internal package %s can wrap errors that reach MCP clients; add it to internalPrefixes in errtext", name)
 		}
 	}
 }
