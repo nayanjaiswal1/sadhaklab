@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/mindforge/backend/internal/orgpolicy"
 )
 
 type OrgOnboardingService struct {
@@ -137,6 +139,13 @@ func (s *OrgOnboardingService) saveStep1(ctx context.Context, orgID string, req 
 }
 
 func (s *OrgOnboardingService) saveStep2(ctx context.Context, orgID string, req SaveOnboardingRequest) error {
+	if req.AllowedDomains != nil {
+		domains, err := orgpolicy.NormalizeDomains(*req.AllowedDomains)
+		if err != nil {
+			return err
+		}
+		req.AllowedDomains = &domains
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("orgs: onboarding step2: begin tx: %w", err)

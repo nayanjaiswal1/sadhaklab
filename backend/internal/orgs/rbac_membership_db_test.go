@@ -2,12 +2,15 @@ package orgs
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/mindforge/backend/internal/orgpolicy"
 	"github.com/mindforge/backend/internal/testdb"
 	"github.com/mindforge/backend/internal/testdomain"
 )
@@ -193,5 +196,47 @@ func TestInviteJoin_Hardening(t *testing.T) {
 	}
 	if _, err := invites.Join(ctx, JoinOrgRequest{Token: tok}, invitee); err == nil || err.Error() != "invite_inviter_unauthorized" {
 		t.Fatalf("removed-inviter join: err=%v, want invite_inviter_unauthorized", err)
+	}
+}
+
+func TestInvite_AllowedDomains(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+
+	owner := rbacSeedUser(t, pool, "dom-owner")
+	org, err := NewOrgService(pool, nil, nil).Create(ctx, owner, CreateOrgRequest{Name: "Domain Org", Slug: "domain-org"})
+	if err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	setDomains := func(domains ...string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO org_auth_config (org_id, allowed_domains) VALUES ($1, $2)
+			 ON CONFLICT (org_id) DO UPDATE SET allowed_domains = EXCLUDED.allowed_domains`, org.ID, domains); err != nil {
+			t.Fatalf("set domains: %v", err)
+		}
+	}
+	invites := NewInviteService(pool, nil)
+	guest := rbacSeedUser(t, pool, "dom-guest")
+	email := "dom-guest@" + testdomain.Domain
+	tok := createJoinToken(t, pool, org.ID, owner, email, RoleLearner)
+
+	setDomains("other.test")
+	if _, _, err := invites.Create(ctx, org.ID, owner, RoleOwner, CreateInviteRequest{Email: "new@" + testdomain.Domain, Role: RoleLearner}); !errors.Is(err, orgpolicy.ErrEmailDomain) {
+		t.Fatalf("create outside the list: err=%v, want ErrEmailDomain", err)
+	}
+	if _, err := invites.Join(ctx, JoinOrgRequest{Token: tok}, guest); !errors.Is(err, orgpolicy.ErrEmailDomain) {
+		t.Fatalf("join outside the list: err=%v, want ErrEmailDomain", err)
+	}
+
+	setDomains(" @" + strings.ToUpper(testdomain.Domain))
+	if _, err := invites.Join(ctx, JoinOrgRequest{Token: tok}, guest); err != nil {
+		t.Fatalf("refused join must leave the invite usable: %v", err)
+	}
+
+	setDomains("other.test")
+	again := createJoinToken(t, pool, org.ID, owner, email, RoleLearner)
+	if _, err := invites.Join(ctx, JoinOrgRequest{Token: again}, guest); err != nil {
+		t.Fatalf("active member must not be blocked: %v", err)
 	}
 }

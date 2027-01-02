@@ -2,7 +2,8 @@
 
 import { useI18n } from "@/lib/i18n/context";
 import { useState } from "react";
-import Link from "next/link";
+import { PLACEHOLDER_DOMAIN } from "@/lib/constants";
+import { Input } from "@nayanjaiswal1/kit/ui/input";
 import { Label } from "@nayanjaiswal1/kit/ui/label";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Switch } from "@nayanjaiswal1/kit/ui/switch";
@@ -24,7 +25,7 @@ interface AuthConfigFormProps {
 }
 
 export function AuthConfigForm({ orgId, config }: AuthConfigFormProps) {
-  const { rich, t, text } = useI18n();
+  const { t, text } = useI18n();
   const [ssoEnabled, setSsoEnabled] = useState(config.sso_enabled);
   const [ssoProvider, setSsoProvider] = useState(config.sso_provider ?? "");
 
@@ -70,29 +71,19 @@ export function AuthConfigForm({ orgId, config }: AuthConfigFormProps) {
         </div>
       )}
 
-      {config.allowed_domains.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">{t("Allowed domains")}</p>
-          <p className="text-xs text-muted-foreground">
-            {rich("Managed from the {link} settings page.", { link: <Link key="link"
-              className="text-primary underline-offset-2 hover:underline"
-              href="/org/settings/domains"
-            >
-              {t("Domains")}
-            </Link> })}
-          </p>
-          <div className="flex flex-wrap gap-1.5 mt-1">
-            {config.allowed_domains.map((d) => (
-              <span
-                className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-mono text-foreground border border-border"
-                key={d}
-              >
-                {d}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="space-y-1.5">
+        <Label htmlFor="allowed-domains">{t("Allowed email domains")}</Label>
+        <Input
+          aria-describedby="allowed-domains-help"
+          defaultValue={config.allowed_domains.join(", ")}
+          id="allowed-domains"
+          name="allowed_domains"
+          placeholder={PLACEHOLDER_DOMAIN}
+        />
+        <p className="text-xs text-muted-foreground" id="allowed-domains-help">
+          {t("Separate domains with commas. Only people with these email domains can join. Leave blank to allow any email. Current members stay.")}
+        </p>
+      </div>
 
       {state.outcome === "error" && (
         <p className="text-sm text-destructive" role="alert">{text(state.error)}</p>

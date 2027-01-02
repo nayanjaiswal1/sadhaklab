@@ -351,6 +351,8 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteError(w, http.StatusConflict, "This invite has already been accepted.")
 		case "invite_email_mismatch":
 			httputil.WriteError(w, http.StatusForbidden, "This invite was sent to a different email address. Sign in with that email to accept it.")
+		case orgpolicy.ErrEmailDomain.Error():
+			httputil.WriteError(w, http.StatusForbidden, "This organization only accepts people with certain email domains. Ask for an invite to your work or school email.")
 		case "membership_suspended":
 			httputil.WriteError(w, http.StatusForbidden, "Your membership in this organization is suspended.")
 		case "invite_inviter_unauthorized":
@@ -408,7 +410,7 @@ func (h *Handler) handleSaveOnboarding(w http.ResponseWriter, r *http.Request) {
 	state, err := h.onboSvc.SaveStep(r.Context(), orgCtx.OrgID, step, req)
 	if err != nil {
 		switch err.Error() {
-		case "invalid_slug", "reserved_slug", "invalid_name", "invalid_org_type":
+		case "invalid_slug", "reserved_slug", "invalid_name", "invalid_org_type", orgpolicy.ErrInvalidDomains.Error():
 			h.mapOrgError(w, err)
 		default:
 			httputil.WriteError(w, http.StatusInternalServerError, "Failed to save onboarding step.")
@@ -437,6 +439,14 @@ func (h *Handler) handleUpdateAuthConfig(w http.ResponseWriter, r *http.Request)
 	var p authConfigPayload
 	if !httputil.DecodeJSON(w, r, &p) {
 		return
+	}
+	if p.AllowedDomains != nil {
+		domains, err := orgpolicy.NormalizeDomains(p.AllowedDomains)
+		if err != nil {
+			h.mapOrgError(w, err)
+			return
+		}
+		p.AllowedDomains = domains
 	}
 	h.gate(w, r, gatedChange{
 		kind:     kindAuthConfig,
@@ -602,6 +612,8 @@ func (h *Handler) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteError(w, http.StatusConflict, "already_member")
 		case errors.Is(err, ErrInvitePending):
 			httputil.WriteError(w, http.StatusConflict, "invite_pending")
+		case errors.Is(err, orgpolicy.ErrEmailDomain):
+			httputil.WriteError(w, http.StatusUnprocessableEntity, "This email's domain is not on your organization's allowed list.")
 		case errors.Is(err, ErrInvalidRole):
 			httputil.WriteError(w, http.StatusUnprocessableEntity, "Choose a valid role.")
 		case err.Error() == "invalid_email":
@@ -785,10 +797,18 @@ func (h *Handler) handleBatchCreateInvites(w http.ResponseWriter, r *http.Reques
 			return
 		}
 
+		domains, err := orgpolicy.LoadDomains(r.Context(), h.pool, orgCtx.OrgID)
+		if err != nil {
+			httputil.WriteError(w, http.StatusInternalServerError, "Failed to check allowed email domains.")
+			return
+		}
+
 		filtered := validEmails[:0]
 		for _, email := range validEmails {
 			if _, isMember := alreadyMembers[email]; isMember {
 				skipped = append(skipped, SkippedInvite{Email: email, Reason: "already_member"})
+			} else if !domains.Allows(email) {
+				skipped = append(skipped, SkippedInvite{Email: email, Reason: orgpolicy.ErrEmailDomain.Error()})
 			} else {
 				filtered = append(filtered, email)
 			}
@@ -1049,6 +1069,8 @@ func (h *Handler) mapOrgError(w http.ResponseWriter, err error) {
 		httputil.WriteError(w, http.StatusUnprocessableEntity, "That slug is reserved.")
 	case err.Error() == "invalid_name":
 		httputil.WriteError(w, http.StatusUnprocessableEntity, "Name must be 2–100 characters.")
+	case errors.Is(err, orgpolicy.ErrInvalidDomains):
+		httputil.WriteError(w, http.StatusUnprocessableEntity, "Enter email domains like school.edu, separated by commas.")
 	case err.Error() == "invalid_org_type":
 		httputil.WriteError(w, http.StatusUnprocessableEntity, "Invalid organisation type.")
 	default:
