@@ -1351,6 +1351,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `recent-submissions-list.tsx`: RecentSubmissionsList
 - `resume-upload.tsx`: ResumeUpload
 - `save-action-form.tsx`: SaveResult, SaveActionForm
+- `scroll-to-hash.tsx`: ScrollToHash
 - `settings-section.tsx`: SettingsSection
 - `skills-manager.tsx`: SkillsManager
 - `social-links-form.tsx`: SocialLinksForm
@@ -1842,6 +1843,10 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `use-camera-setup.ts`: PermissionStatus, UseCameraSetup, useCameraSetup
 - `use-devtools-detector.ts`: useDevToolsDetector
 - `use-proctor.ts`: useProctor
+
+### lib/
+
+- `audit-actions.ts`: auditActionLabel, auditTargetLabel
 
 ### lib/auth/
 

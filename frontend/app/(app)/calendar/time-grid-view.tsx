@@ -69,7 +69,7 @@ export function TimeGridView({
   onCreateSubmit,
   onCreateCancel,
 }: TimeGridViewProps) {
-  const { formatTime, intlLocale, timeZone } = useI18n();
+  const { formatDate, formatTime, intlLocale, t, timeZone } = useI18n();
   const resizeOrigin = React.useRef<{ clientY: number; originEndMinutes: number; day: Date } | null>(null);
   const now = useNow();
 
@@ -123,7 +123,7 @@ export function TimeGridView({
       {allDayEvents.length > 0 && (
         // eslint-disable-next-line no-restricted-syntax -- column count varies with view, not expressible as a static token
         <div className="grid border-b border-border bg-muted/40" style={{ gridTemplateColumns: columns }}>
-          <div className="flex items-center justify-end border-e border-border pe-1.5 text-xs text-muted-foreground">All day</div>
+          <div className="flex items-center justify-end border-e border-border pe-1.5 text-xs text-muted-foreground">{t("All day")}</div>
           {days.map((day) => (
             <div className="flex min-w-0 flex-col gap-0.5 border-e border-border p-1 last:border-e-0" key={day.toISOString()}>
               {allDayEvents
@@ -165,7 +165,7 @@ export function TimeGridView({
             return (
               // eslint-disable jsx-a11y/prefer-tag-over-role -- the day column hosts nested interactive EventBlocks and dnd handlers; a native <button> cannot contain interactive elements
               <div
-                aria-label={`Create an event on ${day.toDateString()}`}
+                aria-label={t("Create an event on {date}", { date: formatDate(day, { dateStyle: "full", timeZone: undefined }) })}
                 className={cn("relative cursor-pointer border-e border-border last:border-e-0", isToday(day) && "bg-primary/5")}
                 key={day.toISOString()}
                 role="button"
@@ -232,7 +232,7 @@ export function TimeGridView({
                     // eslint-disable-next-line no-restricted-syntax -- computed pixel position mirrors the clicked slot, no token can express it
                     style={{ top: `${(creatingSlot.minutes / 60) * PX_PER_HOUR}px` }}
                   >
-                    <span className="truncate">New</span>
+                    <span className="truncate">{t("New")}</span>
                   </div>
                 )}
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ROUTES from "@/lib/routes";
+import { getI18n } from "@/lib/server/i18n";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -12,15 +13,16 @@ interface CalendarHeaderProps {
   showSessions: boolean;
 }
 
-export function CalendarHeader({ active, showSessions }: CalendarHeaderProps) {
+export async function CalendarHeader({ active, showSessions }: CalendarHeaderProps) {
+  const { t } = await getI18n();
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="page-title">Calendar</h1>
-        <p className="hidden text-muted-foreground sm:block">Your classes, sessions, deadlines and tasks.</p>
+        <h1 className="page-title">{t("Calendar")}</h1>
+        <p className="hidden text-muted-foreground sm:block">{t("Your classes, sessions, deadlines and tasks.")}</p>
       </div>
       {showSessions && (
-        <nav aria-label="Calendar sections" className="-mb-px flex w-full gap-6 border-b border-border sm:w-auto sm:border-b-0">
+        <nav aria-label={t("Calendar sections")} className="-mb-px flex w-full gap-6 border-b border-border sm:w-auto sm:border-b-0">
           {TABS.map((tab) => (
             <Link
               aria-current={tab.key === active ? "page" : undefined}
@@ -31,7 +33,7 @@ export function CalendarHeader({ active, showSessions }: CalendarHeaderProps) {
               href={tab.href}
               key={tab.key}
             >
-              {tab.label}
+              {t(tab.label)}
             </Link>
           ))}
         </nav>

@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
-import { humanizeKey } from "@/lib/humanize";
+import { auditActionLabel } from "@/lib/audit-actions";
 
 const ALL = "all";
 
@@ -28,13 +28,13 @@ export function AuditLogFilters({ actions, actorName }: AuditLogFiltersProps) {
     <div className="flex flex-wrap items-center gap-2">
       <Select onValueChange={(v) => void setFilters({ action: v === ALL ? null : v, offset: null })} value={filters.action ?? ALL}>
         <SelectTrigger aria-label={t("Filter by action")} className="h-11 w-full sm:w-56">
-          <SelectValue>{filters.action ? text(humanizeKey(filters.action)) : t("All actions")}</SelectValue>
+          <SelectValue>{filters.action ? text(auditActionLabel(filters.action)) : t("All actions")}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{t("All actions")}</SelectItem>
           {actions.map((a) => (
             <SelectItem key={a} value={a}>
-              {text(humanizeKey(a))}
+              {text(auditActionLabel(a))}
             </SelectItem>
           ))}
         </SelectContent>

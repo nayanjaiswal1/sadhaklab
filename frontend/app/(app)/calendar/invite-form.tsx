@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nayanjaiswal1/kit/ui/select";
 import { inviteAction } from "@/lib/server/calendar";
 import { ATTENDEE_ROLE_OPTIONS } from "@/lib/calendar/types";
+import { withLocalizedErrors } from "@/lib/i18n/resolver";
 import type { AttendeeRole, EventInvite } from "@/lib/calendar/types";
 
 const INVITE_ROLE_OPTIONS = ATTENDEE_ROLE_OPTIONS.filter((opt) => opt.value !== "owner");
@@ -27,18 +29,19 @@ interface InviteFormProps {
 }
 
 export function InviteForm({ eventId, onInvited }: InviteFormProps) {
+  const { t, text } = useI18n();
   const form = useForm<InviteFormData>({
-    resolver: zodResolver(InviteSchema),
+    resolver: withLocalizedErrors(zodResolver(InviteSchema), text),
     defaultValues: { email: "", role: "viewer" },
   });
 
   async function onSubmit(data: InviteFormData) {
     const result = await inviteAction(eventId, data.email, data.role as AttendeeRole);
     if (!result.ok || !result.data) {
-      toast.error(result.error ?? "Could not send invite.");
+      toast.error(text(result.error ?? "Could not send invite."));
       return;
     }
-    toast.success(`Invited ${data.email}.`);
+    toast.success(t("Invited {email}.", { email: data.email }));
     onInvited(result.data.invite);
     form.reset({ email: "", role: "viewer" });
   }
@@ -51,9 +54,9 @@ export function InviteForm({ eventId, onInvited }: InviteFormProps) {
           name="email"
           render={({ field }) => (
             <FormItem className="flex-1">
-              <FormLabel className="sr-only">Email</FormLabel>
+              <FormLabel className="sr-only">{t("Email")}</FormLabel>
               <FormControl>
-                <Input placeholder="Invite by email…" type="email" {...field} />
+                <Input placeholder={t("Invite by email…")} type="email" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -64,17 +67,17 @@ export function InviteForm({ eventId, onInvited }: InviteFormProps) {
           name="role"
           render={({ field }) => (
             <FormItem className="w-full sm:w-32">
-              <FormLabel className="sr-only">Role</FormLabel>
+              <FormLabel className="sr-only">{t("Role")}</FormLabel>
               <Select defaultValue={field.value} onValueChange={field.onChange}>
                 <FormControl>
-                  <SelectTrigger aria-label="Attendee role">
+                  <SelectTrigger aria-label={t("Attendee role")}>
                     <SelectValue />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
                   {INVITE_ROLE_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {text(opt.label)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -85,7 +88,7 @@ export function InviteForm({ eventId, onInvited }: InviteFormProps) {
         />
         <Button disabled={form.formState.isSubmitting} size="icon" type="submit" variant="outline">
           <UserPlus aria-hidden className="h-4 w-4" />
-          <span className="sr-only">Send invite</span>
+          <span className="sr-only">{t("Send invite")}</span>
         </Button>
       </form>
     </Form>

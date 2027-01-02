@@ -44,7 +44,7 @@ export function MonthView({
   onCreateSubmit,
   onCreateCancel,
 }: MonthViewProps) {
-  const { formatDate, intlLocale } = useI18n();
+  const { formatDate, intlLocale, plural, t } = useI18n();
   const now = useNow();
   const gridDays = getMonthGridDays(anchor, firstWeekday(intlLocale));
   const weekdays = gridDays.slice(0, 7).map((d) => formatDate(d, { weekday: "short", timeZone: undefined }));
@@ -78,9 +78,11 @@ export function MonthView({
                 <PopoverAnchor asChild>
                   {/* eslint-disable jsx-a11y/prefer-tag-over-role -- the day cell hosts nested interactive EventBlocks and dnd handlers; a native <button> cannot contain interactive elements */}
                   <div
-                    aria-label={`${formatDate(day, { weekday: "long", month: "long", day: "numeric", timeZone: undefined })}, ${
-                      dayEvents.length === 1 ? "1 event" : `${dayEvents.length} events`
-                    }. Press Enter to add an event.`}
+                    aria-label={plural(
+                      { one: "{date}, {count} event. Press Enter to add an event.", other: "{date}, {count} events. Press Enter to add an event." },
+                      dayEvents.length,
+                      { date: formatDate(day, { weekday: "long", month: "long", day: "numeric", timeZone: undefined }) },
+                    )}
                     className={cn(
                       "relative flex min-h-16 cursor-pointer flex-col gap-1 p-1 transition-colors duration-fast ease-smooth sm:min-h-28 sm:p-1.5",
                       inMonth ? "bg-card hover:bg-muted" : "bg-muted",
@@ -159,7 +161,7 @@ export function MonthView({
 
       <div className="flex flex-col gap-4 sm:hidden">
         {monthDaysWithEvents.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">Nothing scheduled this month. Tap a day to add an event.</p>
+          <p className="text-center text-sm text-muted-foreground">{t("Nothing scheduled this month. Tap a day to add an event.")}</p>
         ) : (
           monthDaysWithEvents.map(({ day, dayEvents, isToday }) => (
             <AgendaDayGroup
