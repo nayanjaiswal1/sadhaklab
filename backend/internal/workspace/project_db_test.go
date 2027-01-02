@@ -181,3 +181,21 @@ func TestCreateAssignmentWorkspace_RejectsNonStudentMembers(t *testing.T) {
 		t.Fatalf("workspaces after rejected create = %d (err %v), want 0", projects, err)
 	}
 }
+
+func TestCreateComment_ParentMustBeOnTheSameItem(t *testing.T) {
+	f := newProjectFixture(t, nil)
+	ctx := context.Background()
+	const item, other = "00000000-0000-0000-0000-0000000000a1", "00000000-0000-0000-0000-0000000000a2"
+
+	parent, err := f.s.createComment(ctx, "work_item", item, f.owner, CreateCommentRequest{Content: "parent"})
+	if err != nil {
+		t.Fatalf("create comment: %v", err)
+	}
+	reply := CreateCommentRequest{Content: "reply", ParentID: &parent.ID}
+	if _, err := f.s.createComment(ctx, "work_item", other, f.owner, reply); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("reply to a comment of another item: err=%v, want ErrInvalidInput", err)
+	}
+	if _, err := f.s.createComment(ctx, "work_item", item, f.owner, reply); err != nil {
+		t.Fatalf("reply on the same item: %v", err)
+	}
+}

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { apiAction, type ActionResult } from "@/lib/server/api";
 import type { WebAuthnCreationOptions } from "@nayanjaiswal1/kit/lib/webauthn";
 import ROUTES from "@/lib/routes";
+import type { StepUp } from "@/lib/auth/step-up";
 import { changePasswordSchema } from "@/lib/validation/auth";
 
 interface WebAuthnRegisterBeginResult {
@@ -12,12 +13,17 @@ interface WebAuthnRegisterBeginResult {
   options: WebAuthnCreationOptions;
 }
 
-export async function registerPasskeyBeginAction(): Promise<
+export async function sendStepUpCodeAction(): Promise<ActionResult> {
+  return apiAction("POST", "/api/auth/step-up/code");
+}
+
+export async function registerPasskeyBeginAction(stepUp: StepUp): Promise<
   ActionResult<WebAuthnRegisterBeginResult>
 > {
   return apiAction<WebAuthnRegisterBeginResult>(
     "POST",
     "/api/auth/webauthn/register/begin",
+    stepUp,
   );
 }
 
@@ -59,8 +65,8 @@ interface MfaSetup {
   uri: string;
 }
 
-export async function beginMfaSetupAction(): Promise<ActionResult<MfaSetup>> {
-  return apiAction<MfaSetup>("POST", "/api/auth/mfa/setup");
+export async function beginMfaSetupAction(stepUp: StepUp): Promise<ActionResult<MfaSetup>> {
+  return apiAction<MfaSetup>("POST", "/api/auth/mfa/setup", stepUp);
 }
 
 export async function enableMfaAction(

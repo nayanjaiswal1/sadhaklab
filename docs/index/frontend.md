@@ -375,9 +375,9 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `frontend/app/(app)/settings/integrations/activity/actions.ts`: loadMoreMcpActionsAction, revertMcpActionAction
 - `frontend/app/(app)/settings/integrations/authorize/actions.ts`: AuthorizeDecisionInput, approveMcpAuthorizeAction, denyMcpAuthorizeAction
 - `frontend/app/(app)/settings/preferences/actions.ts`: savePreferencesAction, savePushSubscriptionAction, deletePushSubscriptionAction
-- `frontend/app/(app)/settings/privacy/actions.ts`: Nominee, PrivacySettingsData, NomineeState, StepUp, exportMyDataAction, deleteMyAccountAction, setAiConsentAction, saveNomineeAction, TutorMemory, setTutorMemoryEnabledAction, clearTutorMemoryAction
+- `frontend/app/(app)/settings/privacy/actions.ts`: Nominee, PrivacySettingsData, NomineeState, exportMyDataAction, deleteMyAccountAction, setAiConsentAction, saveNomineeAction, TutorMemory, setTutorMemoryEnabledAction, clearTutorMemoryAction
 - `frontend/app/(app)/settings/profile/actions.ts`: updateBasicInfoAction, updatePrivacyAction, updateSocialLinksAction, addSkillAction, removeSkillAction, parseResumeAction, applyResumeAction, uploadAvatarAction
-- `frontend/app/(app)/settings/security/actions.ts`: registerPasskeyBeginAction, registerPasskeyFinishAction, renamePasskeyAction, deletePasskeyAction, beginMfaSetupAction, enableMfaAction, regenerateRecoveryCodesAction, disableMfaAction, changePasswordAction, revokeSessionAction
+- `frontend/app/(app)/settings/security/actions.ts`: sendStepUpCodeAction, registerPasskeyBeginAction, registerPasskeyFinishAction, renamePasskeyAction, deletePasskeyAction, beginMfaSetupAction, enableMfaAction, regenerateRecoveryCodesAction, disableMfaAction, changePasswordAction, revokeSessionAction
 - `frontend/app/(app)/users/actions.ts`: MemberActionState, updateUserStatusAction, setMemberTitleAction, removeUserAction, bulkUpdateUserStatusAction, bulkRemoveUsersAction, setAccountStatusAction, resetUserPasswordAction, revokeInviteAction, resendInviteAction, bulkCreateInvitesAction
 - `frontend/app/forgot-password/actions.ts`: ForgotPasswordState, forgotPasswordAction
 - `frontend/app/invitations/accept/actions.ts`: acceptGroupInvitationAction, declineGroupInvitationAction
@@ -1446,6 +1446,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `privacy-settings.tsx`: PrivacySettings
 - `sessions-card.tsx`: DeviceSession, SessionsCard
 - `settings-frame.tsx`: SettingsFrame
+- `step-up-dialog.tsx`: StepUpDialog
 - `tutor-memory-card.tsx`: TutorMemoryCard
 - `view-as-history-card.tsx`: ViewAsHistoryCard
 
@@ -1854,6 +1855,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 - `permissions.tsx`: PermissionProvider, usePermissions, useHasPermission, useHasAnyPermission, useHasAllPermissions
 - `role-icons.ts`: ROLE_ICONS, SystemRole, SYSTEM_ROLES, roleIcon
 - `role-name.ts`: roleNameSchema
+- `step-up.ts`: StepUp, StepUpFactors
 
 ### lib/billing/
 
@@ -2163,7 +2165,7 @@ Next.js app (`frontend/`). Server data helpers: `lib/server/`; route constants: 
 
 - `actions.ts`: listLibraryItemsAction, previewLibraryItemAction, tryLibraryItemAction, CoursePickerOption, SectionPickerOption, listCoursesForPickerAction, listSectionsForPickerAction, attachLibraryItemAction
 - `server.ts`: getLibraryItems
-- `types.ts`: LibraryKind, LibraryItem, LibraryItemPage, LibraryListFilter, AttachLibraryItemInput
+- `types.ts`: LibraryKind, LibraryKindFilter, LIBRARY_KIND_FILTERS, LibraryItem, LibraryItemPage, LibraryListFilter, AttachLibraryItemInput
 
 ### lib/
 

@@ -271,4 +271,41 @@ expect "prune-ghcr: --apply reports the image" "deleted app:bbbb2222" "$(prune -
 expect "prune-ghcr: --apply deletes that version only" "/users/me/packages/container/app/versions/2" "$(cat "$GH_LOG")"
 expect "prune-ghcr: a refused delete fails the run" "exit 1" "$(FAKE_DELETE_EXIT=1 prune --apply app)"
 
+mkdir "$tmp/k8sbin" "$tmp/dumps"
+cat >"$tmp/k8sbin/kubectl" <<'SH'
+#!/usr/bin/env bash
+input=""
+case "$*" in *"exec -i"*) input="$(cat)" ;; esac
+echo "$*" >>"$KUBE_LOG"
+case "$*" in
+  *current_database*) [[ "$*" == *pg_size* ]] && echo "10 MB" || echo mindforge ;;
+  *"config current-context"*) echo test ;;
+  *--single-transaction*) [[ -n "${FAKE_LOAD_FAIL:-}" ]] && exit 1; [[ "$input" == *"SELECT 'loaded '"* ]] && echo "loaded true" ;;
+  *jsonpath*) echo 2 ;;
+  *pg_dump*) printf -- '-- PostgreSQL database dump complete\n' | gzip ;;
+  *erased-ids*) printf '{"msg":"a log line"}\n00000000-0000-0000-0000-000000000001\n' ;;
+  *reerase*) echo "reerased $input" >>"$KUBE_LOG" ;;
+  *kept=*) echo "switched" >>"$KUBE_LOG" ;;
+esac
+exit 0
+SH
+chmod +x "$tmp/k8sbin/kubectl"
+export KUBE_LOG="$tmp/kube.log"
+printf -- 'CREATE TABLE t ();\n-- PostgreSQL database dump complete\n' | gzip >"$tmp/dumps/pg-20260101-000000.sql.gz"
+printf -- 'CREATE TABLE t ();\n' | gzip >"$tmp/cut.sql.gz"
+restore() {
+  : >"$KUBE_LOG"
+  PATH="$tmp/k8sbin:$PATH" BACKUP_DIR="$tmp/dumps" bash "$scripts/restore-k8s.sh" "$@" 2>&1 && echo "exit 0" || echo "exit 1"
+}
+steps() { grep -oE 'single-transaction|scale deployment/[a-z]+ --replicas=[0-9]|pg_dump|switched|reerased 00000000-0000-0000-0000-000000000001' "$KUBE_LOG" | sed 's/scale deployment.//; s/ --replicas=/:/' | uniq | tr '\n' ' '; }
+expect "restore-k8s: needs a namespace and a dump" "exit 1" "$(restore latest <<<"")"
+expect "restore-k8s: a wrong confirmation stops it" "[restore] not confirmed; nothing was changed." "$(restore mindforge latest <<<"yes")"
+expect "restore-k8s: nothing ran without the confirmation" "" "$(restore mindforge latest <<<"yes" >/dev/null; steps)"
+expect "restore-k8s: a cut-off dump is refused" "[restore] $tmp/cut.sql.gz is cut off: pg_dump's last line is missing." "$(restore mindforge "$tmp/cut.sql.gz" <<<"mindforge/mindforge")"
+expect "restore-k8s: a dump that does not load stops nothing" "single-transaction " "$(FAKE_LOAD_FAIL=1 restore mindforge latest <<<"mindforge/mindforge" >/dev/null; steps)"
+expect "restore-k8s: load, stop, dump, switch, erase again, start" \
+  "single-transaction labproxy:0 frontend:0 backend:0 pg_dump switched backend:2 reerased 00000000-0000-0000-0000-000000000001 frontend:2 labproxy:2 " \
+  "$(restore mindforge latest <<<"mindforge/mindforge" >/dev/null; steps)"
+expect "restore-k8s: the restored dump is not pruned" "pg-20260101-000000.sql.gz" "$(ls "$tmp/dumps")"
+
 exit "$fail"

@@ -293,7 +293,7 @@ func (r *Repo) ListTeamsNeedingSync(ctx context.Context) ([]ProjectTeam, error) 
 		 WHERE t.gitlab_project_id IS NOT NULL
 		   AND EXISTS (
 		     SELECT 1 FROM project_team_members m
-		     WHERE m.team_id = t.id AND m.sync_status <> 'synced'
+		     WHERE m.team_id = t.id AND m.sync_status NOT IN ('synced', 'suspended')
 		   )
 		 ORDER BY t.created_at`,
 	)
@@ -438,13 +438,13 @@ func (r *Repo) MarkTeamReady(ctx context.Context, teamID string) error {
 
 const memberColumns = `
 	team_id, user_id, assignment_id, role, gitlab_access_level,
-	sync_status, sync_error, synced_at, added_by, added_at`
+	sync_status, sync_error, synced_at, added_by, added_at, gitlab_user_id`
 
 func scanMember(row pgx.Row) (*ProjectTeamMember, error) {
 	var m ProjectTeamMember
 	err := row.Scan(
 		&m.TeamID, &m.UserID, &m.AssignmentID, &m.Role, &m.GitlabAccessLevel,
-		&m.SyncStatus, &m.SyncError, &m.SyncedAt, &m.AddedBy, &m.AddedAt,
+		&m.SyncStatus, &m.SyncError, &m.SyncedAt, &m.AddedBy, &m.AddedAt, &m.GitlabUserID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -537,13 +537,13 @@ func (r *Repo) ListMembersNeedingSync(ctx context.Context, teamID string) ([]Pro
 	return out, rows.Err()
 }
 
-func (r *Repo) ListMembersRemoving(ctx context.Context, teamID string) ([]ProjectTeamMember, error) {
+func (r *Repo) ListMembersToRevoke(ctx context.Context, teamID string) ([]ProjectTeamMember, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT `+memberColumns+` FROM project_team_members WHERE team_id = $1 AND sync_status = 'removing'`,
+		`SELECT `+memberColumns+` FROM project_team_members WHERE team_id = $1 AND sync_status IN ('removing', 'suspending')`,
 		teamID,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("gitlab: list members removing: %w", err)
+		return nil, fmt.Errorf("gitlab: list members to revoke: %w", err)
 	}
 	defer rows.Close()
 
@@ -551,7 +551,7 @@ func (r *Repo) ListMembersRemoving(ctx context.Context, teamID string) ([]Projec
 	for rows.Next() {
 		m, err := scanMember(rows)
 		if err != nil {
-			return nil, fmt.Errorf("gitlab.ListMembersRemoving: %w", err)
+			return nil, fmt.Errorf("gitlab.ListMembersToRevoke: %w", err)
 		}
 		out = append(out, *m)
 	}
@@ -575,13 +575,49 @@ func (r *Repo) MarkMemberRemoving(ctx context.Context, teamID, userID string) er
 func (r *Repo) UpdateMemberSyncResult(ctx context.Context, teamID, userID, status string, syncErr *string) error {
 	_, err := r.pool.Exec(ctx,
 		`UPDATE project_team_members
-		 SET sync_status = $3, sync_error = $4,
-		     synced_at = CASE WHEN $3 = 'synced' THEN now() ELSE synced_at END
-		 WHERE team_id = $1 AND user_id = $2`,
+		 SET sync_status = $3, sync_error = $4
+		 WHERE team_id = $1 AND user_id = $2 AND sync_status IN ('pending', 'failed')`,
 		teamID, userID, status, syncErr,
 	)
 	if err != nil {
 		return fmt.Errorf("gitlab: update member sync result: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) MarkMemberSynced(ctx context.Context, teamID, userID string, gitlabUserID int64) (bool, error) {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE project_team_members
+		 SET sync_status = 'synced', sync_error = NULL, synced_at = now(), gitlab_user_id = $3
+		 WHERE team_id = $1 AND user_id = $2 AND sync_status IN ('pending', 'failed')`,
+		teamID, userID, gitlabUserID,
+	)
+	if err != nil {
+		return false, fmt.Errorf("gitlab: mark member synced: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (r *Repo) RecordRevokeError(ctx context.Context, teamID, userID, syncErr string) error {
+	if _, err := r.pool.Exec(ctx,
+		`UPDATE project_team_members SET sync_error = $3
+		 WHERE team_id = $1 AND user_id = $2 AND sync_status IN ('removing', 'suspending')`,
+		teamID, userID, syncErr,
+	); err != nil {
+		return fmt.Errorf("gitlab: record revoke error: %w", err)
+	}
+	return nil
+}
+
+func (r *Repo) FinishRevoke(ctx context.Context, teamID, userID string) error {
+	for _, stmt := range []string{
+		`DELETE FROM project_team_members WHERE team_id = $1 AND user_id = $2 AND sync_status = 'removing'`,
+		`UPDATE project_team_members SET sync_status = 'suspended', sync_error = NULL
+		  WHERE team_id = $1 AND user_id = $2 AND sync_status = 'suspending'`,
+	} {
+		if _, err := r.pool.Exec(ctx, stmt, teamID, userID); err != nil {
+			return fmt.Errorf("gitlab: finish revoke: %w", err)
+		}
 	}
 	return nil
 }

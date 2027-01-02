@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mindforge/backend/internal/authz/sysrole"
+	"github.com/mindforge/backend/internal/gitlabaccess"
 	"github.com/mindforge/backend/internal/session"
 )
 
@@ -362,6 +363,9 @@ func (s *Service) UpdateUser(ctx context.Context, orgID, id string, c UserChange
 					return errLastOwner
 				}
 				return err
+			}
+			if err := gitlabaccess.SyncTx(ctx, tx, orgID, cur.userID, gitlabaccess.ForStatus(next)); err != nil {
+				return fmt.Errorf("scim: %w", err)
 			}
 			if err := session.RevokeUserSessions(ctx, tx, cur.userID); err != nil {
 				return fmt.Errorf("scim: revoke sessions: %w", err)

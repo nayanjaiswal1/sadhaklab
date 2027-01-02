@@ -504,7 +504,7 @@ func (h *Handler) findOrCreateSocialUser(ctx context.Context, provider string, p
 
 	email := p.Email
 	if email == "" {
-		email = fmt.Sprintf("%s+%s@noreply.invalid", provider, p.ProviderUID)
+		email = provider + "+" + p.ProviderUID + placeholderEmailSuffix
 	}
 
 	avatarURL := &p.AvatarURL

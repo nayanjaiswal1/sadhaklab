@@ -44,7 +44,8 @@ when Redis is down.
 A notification with List-Unsubscribe is marketing; everything else is transactional (unsubscribe never blocks it).
 
 ### `logSubject`
-The verification email logs a generic subject so the one-time code never lands in `email_log`.
+Emails with a one-time code log a generic subject so the code never lands in `email_log`. `scrubToken` removes it from the
+job after sending.
 
 ### `finishLog`
 Failures after the mail left are only logged: failing the job would resend it.

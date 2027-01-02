@@ -4,6 +4,7 @@ import { NomineeCard } from "@/components/settings/nominee-card";
 import { TutorMemoryCard } from "@/components/settings/tutor-memory-card";
 import { PrivacySettings } from "@/components/settings/privacy-settings";
 import { ProfileVisibilityForm } from "@/components/profile/profile-visibility-form";
+import type { StepUpFactors } from "@/lib/auth/step-up";
 import { fetchMyProfile } from "@/lib/profile/server";
 import ROUTES from "@/lib/routes";
 import { apiGet } from "@/lib/server/api";
@@ -12,10 +13,11 @@ import type { PrivacySettingsData, TutorMemory } from "./actions";
 export const metadata = { title: "Privacy" };
 
 export default async function SettingsPrivacyPage() {
-  const [profile, settings, tutorMemory] = await Promise.all([
+  const [profile, settings, tutorMemory, factors] = await Promise.all([
     fetchMyProfile(),
     apiGet<PrivacySettingsData>("/api/privacy/settings"),
     apiGet<TutorMemory>("/api/tutor/memory"),
+    apiGet<StepUpFactors>("/api/auth/step-up"),
   ]);
   if (!profile) redirect(ROUTES.LOGIN);
 
@@ -25,7 +27,7 @@ export default async function SettingsPrivacyPage() {
       <AiConsentCard initialConsent={settings.ai_consent} />
       <TutorMemoryCard memory={tutorMemory} />
       <NomineeCard nominee={settings.nominee} />
-      <PrivacySettings />
+      <PrivacySettings factors={factors} />
     </div>
   );
 }

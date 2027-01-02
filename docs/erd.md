@@ -1738,6 +1738,7 @@ erDiagram
         timestamp_with_time_zone synced_at 
         uuid added_by 
         timestamp_with_time_zone added_at 
+        bigint gitlab_user_id 
     }
     project_teams {
         uuid id PK

@@ -140,6 +140,10 @@ reference for limits and formulas.
 
 - Leaving and removal run in one transaction: membership, tracks, assignments on open items and led tracks are all cleared.
   GitLab access is revoked after the commit, best effort.
+- A person who leaves the organization, is suspended or deletes the account loses access to every provisioned repository:
+  `gitlabaccess` marks the roster row `removing` or `suspending` and queues `gitlab.sync_members` in the same transaction.
+  GitLab being down blocks nothing; the job retries and the sweep every 30 minutes picks up what is left. Reactivating a
+  suspended person gives the access back; a removed person is added to a team again by hand.
 - The owner cannot leave and must hand over first. Removing a person from the organization clears their workspaces too, but
   workspaces they own stay as they are, with a logged warning.
 

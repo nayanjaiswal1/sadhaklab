@@ -2,7 +2,7 @@ type ProjectVisibility = "private" | "internal";
 type ProjectAssignmentStatus = "draft" | "active" | "archived";
 type TeamProvisionStatus = "pending" | "provisioning" | "ready" | "failed";
 type TeamMemberRole = "lead" | "member";
-type TeamMemberSyncStatus = "pending" | "synced" | "failed" | "removing";
+type TeamMemberSyncStatus = "pending" | "synced" | "failed" | "removing" | "suspending" | "suspended";
 type GitlabAccessLevel = 20 | 30 | 40;
 
 export interface ProjectAssignment {

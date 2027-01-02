@@ -159,6 +159,9 @@ const (
 	SyncStatusSynced   = "synced"
 	SyncStatusFailed   = "failed"
 	SyncStatusRemoving = "removing"
+
+	SyncStatusSuspending = "suspending"
+	SyncStatusSuspended  = "suspended"
 )
 
 const (
@@ -233,6 +236,7 @@ type ProjectTeamMember struct {
 	Role              string     `json:"role"`
 	GitlabAccessLevel int        `json:"gitlab_access_level"`
 	SyncStatus        string     `json:"sync_status"`
+	GitlabUserID      *int64     `json:"-"`
 	SyncError         *string    `json:"sync_error,omitempty"`
 	SyncedAt          *time.Time `json:"synced_at,omitempty"`
 	AddedBy           *string    `json:"added_by,omitempty"`

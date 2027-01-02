@@ -20,6 +20,14 @@ Because content is cross-org, only platform super admins may moderate others' po
 
 ## service.go
 
+### `var voteTargets`
+The API says `qna` and `comment`; the table shares `target_type` with other features, so the stored names are longer.
+Every read and write goes through this map.
+
+### `func (Repo) Vote`
+Delete and insert in one transaction because the unique key includes `reaction`. The advisory lock keeps two quick clicks
+from leaving both an up and a down vote.
+
 ### `func (Service) CreateEntry`
 
 Any member may add a round to any post, not only its author.

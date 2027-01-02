@@ -12,6 +12,8 @@ import { MfaRecoveryCodes } from "@nayanjaiswal1/kit/ui/mfa-recovery-codes";
 import { Button } from "@nayanjaiswal1/kit/ui/button";
 import { Form } from "@nayanjaiswal1/kit/ui/form";
 import { FormInputField } from "@nayanjaiswal1/kit/ui/form-input-field";
+import { StepUpDialog } from "@/components/settings/step-up-dialog";
+import type { StepUp, StepUpFactors } from "@/lib/auth/step-up";
 import type { ActionResult } from "@/lib/server/api";
 import { mfaCodeSchema, type MfaCodeInput } from "@/lib/validation/auth";
 import { useI18n } from "@/lib/i18n/context";
@@ -27,7 +29,8 @@ interface EnrollResult {
 }
 
 interface MfaEnrollmentProps {
-  begin: () => Promise<ActionResult<TotpSetup>>;
+  begin: (stepUp: StepUp) => Promise<ActionResult<TotpSetup>>;
+  stepUpFactors?: StepUpFactors;
   finish: (code: string) => Promise<ActionResult<EnrollResult>>;
   onComplete: (redirectTo?: string) => void;
   startLabel: string;
@@ -36,6 +39,7 @@ interface MfaEnrollmentProps {
 
 export function MfaEnrollment({
   begin,
+  stepUpFactors,
   finish,
   onComplete,
   startLabel,
@@ -64,12 +68,11 @@ export function MfaEnrollment({
     defaultValues: { code: "" },
   });
 
-  function handleBegin() {
-    startTransition(async () => {
-      const res = await begin();
-      if (res.ok && res.data) setSetup(res.data);
-      else toast.error(text(res.error ?? "Couldn't start setup."));
-    });
+  async function handleBegin(stepUp: StepUp) {
+    const res = await begin(stepUp);
+    if (res.ok && res.data) setSetup(res.data);
+    else toast.error(text(res.error ?? "Couldn't start setup."));
+    return res.ok === true;
   }
 
   const handleConfirm = form.handleSubmit(({ code }) => {
@@ -90,9 +93,27 @@ export function MfaEnrollment({
     );
   }
 
+  if (!setup && stepUpFactors) {
+    return (
+      <StepUpDialog
+        confirmLabel={t("Continue")}
+        description={t("This changes how you sign in, so confirm your identity first.")}
+        factors={stepUpFactors}
+        title={t("Confirm it's you")}
+        trigger={<Button className="touch-target" type="button">{startLabel}</Button>}
+        onConfirm={handleBegin}
+      />
+    );
+  }
+
   if (!setup) {
     return (
-      <Button className="touch-target" disabled={pending} type="button" onClick={handleBegin}>
+      <Button
+        className="touch-target"
+        disabled={pending}
+        type="button"
+        onClick={() => startTransition(async () => { await handleBegin({ password: "", code: "" }); })}
+      >
         {pending && <Loader2 aria-hidden className="animate-spin" />}
         {startLabel}
       </Button>

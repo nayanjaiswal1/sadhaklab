@@ -81,6 +81,14 @@ func TestErasure_RemovesPersonalContentKeepsRetained(t *testing.T) {
 		}
 	}
 
+	if _, err := pool.Exec(ctx, `
+		WITH a AS (INSERT INTO project_assignments (org_id, title, slug, created_by) VALUES ($1, 'P', 'erase-p', $2) RETURNING id),
+		     t AS (INSERT INTO project_teams (org_id, assignment_id, name, slug, gitlab_project_id) SELECT $1, id, 'T', 't', 504 FROM a RETURNING id, assignment_id)
+		INSERT INTO project_team_members (team_id, user_id, assignment_id, gitlab_access_level, sync_status, gitlab_user_id)
+		SELECT id, $2, assignment_id, 30, 'synced', 77 FROM t`, orgID, userID); err != nil {
+		t.Fatalf("seed gitlab team: %v", err)
+	}
+
 	if err := repo.AnonymizeAndDeletePII(ctx, userID); err != nil {
 		t.Fatalf("erase: %v", err)
 	}
@@ -121,6 +129,10 @@ func TestErasure_RemovesPersonalContentKeepsRetained(t *testing.T) {
 	}
 	if n := count(`SELECT count(*) FROM jobs WHERE handler = 'subscriptions.cancel' AND payload ->> 'ref' = 'sub_erase' AND $1::uuid IS NOT NULL`); n != 1 {
 		t.Errorf("gateway cancel not queued: %d", n)
+	}
+	if n := count(`SELECT count(*) FROM project_team_members m JOIN jobs j ON j.payload ->> 'team_id' = m.team_id::text
+		WHERE m.user_id = $1 AND m.sync_status = 'removing' AND m.gitlab_user_id = 77 AND j.handler = 'gitlab.sync_members'`); n != 1 {
+		t.Errorf("gitlab revoke not queued: %d", n)
 	}
 	if len(store.deleted) != 1 || store.deleted[0] != "captures/u/abc.png" {
 		t.Errorf("capture blob not deleted: %v", store.deleted)

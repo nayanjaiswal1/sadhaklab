@@ -436,11 +436,34 @@ func (s *Service) CreateComment(ctx context.Context, orgID, userID string, acc A
 	if content == "" {
 		return Comment{}, ErrValidation
 	}
+	if req.ParentID != nil {
+		parent, err := s.repo.GetComment(ctx, *req.ParentID)
+		if errors.Is(err, ErrNotFound) {
+			return Comment{}, ErrValidation
+		}
+		if err != nil {
+			return Comment{}, err
+		}
+		if parent.PageID != pageID || parent.Deleted {
+			return Comment{}, ErrValidation
+		}
+	}
 	return s.repo.CreateComment(ctx, pageID, userID, content, req.ParentID)
 }
 
-func (s *Service) UpdateComment(ctx context.Context, userID string, acc Access, id, content string) (Comment, error) {
+func (s *Service) readableComment(ctx context.Context, orgID, userID string, acc Access, id string) (Comment, error) {
 	c, err := s.repo.GetComment(ctx, id)
+	if err != nil {
+		return Comment{}, err
+	}
+	if _, err := s.GetPage(ctx, orgID, userID, acc, c.PageID); err != nil {
+		return Comment{}, err
+	}
+	return c, nil
+}
+
+func (s *Service) UpdateComment(ctx context.Context, orgID, userID string, acc Access, id, content string) (Comment, error) {
+	c, err := s.readableComment(ctx, orgID, userID, acc, id)
 	if err != nil {
 		return Comment{}, err
 	}
@@ -454,8 +477,8 @@ func (s *Service) UpdateComment(ctx context.Context, userID string, acc Access, 
 	return s.repo.UpdateComment(ctx, id, trimmed)
 }
 
-func (s *Service) DeleteComment(ctx context.Context, userID string, acc Access, id string) error {
-	c, err := s.repo.GetComment(ctx, id)
+func (s *Service) DeleteComment(ctx context.Context, orgID, userID string, acc Access, id string) error {
+	c, err := s.readableComment(ctx, orgID, userID, acc, id)
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { apiAction, type ActionResult } from "@/lib/server/api";
 import { formString } from "@nayanjaiswal1/kit/lib/form-data";
 import { revalidatePath } from "next/cache";
+import type { StepUp } from "@/lib/auth/step-up";
 import ROUTES from "@/lib/routes";
 
 export interface Nominee {
@@ -25,11 +26,6 @@ export interface NomineeState {
   fieldErrors?: Partial<Record<keyof Nominee, string>>;
   values?: Nominee;
   saved?: boolean;
-}
-
-export interface StepUp {
-  password: string;
-  code: string;
 }
 
 export async function exportMyDataAction(stepUp: StepUp): Promise<ActionResult<Record<string, unknown>>> {

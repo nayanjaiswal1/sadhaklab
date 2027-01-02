@@ -38,8 +38,11 @@ import {
   passkeysSupported,
   prepareCreationOptions,
   serializeCreatedCredential,
+  type WebAuthnCreationOptions,
 } from "@nayanjaiswal1/kit/lib/webauthn";
+import { StepUpDialog } from "@/components/settings/step-up-dialog";
 import { formatOptionalDate } from "@/components/settings/format-optional-date";
+import type { StepUp, StepUpFactors } from "@/lib/auth/step-up";
 import { useI18n } from "@/lib/i18n/context";
 
 export interface PasskeyCredential {
@@ -52,6 +55,7 @@ export interface PasskeyCredential {
 
 interface PasskeyManagerProps {
   credentials: PasskeyCredential[];
+  factors: StepUpFactors;
 }
 
 type ActiveDialog =
@@ -59,27 +63,30 @@ type ActiveDialog =
   | { type: "delete"; credential: PasskeyCredential }
   | null;
 
-export function PasskeyManager({ credentials }: PasskeyManagerProps) {
+export function PasskeyManager({ credentials, factors }: PasskeyManagerProps) {
   const { t, text, formatDate } = useI18n();
   const [adding, setAdding] = useState(false);
   const [dialog, setDialog] = useState<ActiveDialog>(null);
 
-  async function handleAdd() {
+  async function handleAdd(stepUp: StepUp) {
     if (!passkeysSupported()) {
       toast.error(t("This browser doesn't support passkeys."));
-      return;
+      return false;
     }
+    const begin = await registerPasskeyBeginAction(stepUp);
+    if (!begin.ok || !begin.data) {
+      toast.error(text(begin.error ?? "Couldn't start passkey registration."));
+      return false;
+    }
+    void createPasskey(begin.data);
+    return true;
+  }
 
+  async function createPasskey({ handle, options }: { handle: string; options: WebAuthnCreationOptions }) {
     setAdding(true);
     try {
-      const begin = await registerPasskeyBeginAction();
-      if (!begin.ok || !begin.data) {
-        toast.error(text(begin.error ?? "Couldn't start passkey registration."));
-        return;
-      }
-
       const credential = (await navigator.credentials.create(
-        prepareCreationOptions(begin.data.options),
+        prepareCreationOptions(options),
       )) as PublicKeyCredential | null;
       if (!credential) {
         toast.error(t("Passkey registration was cancelled."));
@@ -87,7 +94,7 @@ export function PasskeyManager({ credentials }: PasskeyManagerProps) {
       }
 
       const finish = await registerPasskeyFinishAction(
-        begin.data.handle,
+        handle,
         "",
         serializeCreatedCredential(credential),
       );
@@ -138,10 +145,19 @@ export function PasskeyManager({ credentials }: PasskeyManagerProps) {
             {t("Sign in with Touch ID, Face ID, Windows Hello or a security key instead of a password.")}
           </p>
         </div>
-        <Button disabled={adding} size="sm" onClick={handleAdd}>
-          {adding ? <Loader2 aria-hidden className="animate-spin" /> : <KeyRound aria-hidden className="h-4 w-4" />}
-          {t("Add a passkey")}
-        </Button>
+        <StepUpDialog
+          confirmLabel={t("Continue")}
+          description={t("This changes how you sign in, so confirm your identity first.")}
+          factors={factors}
+          title={t("Confirm it's you")}
+          trigger={
+            <Button disabled={adding} size="sm">
+              {adding ? <Loader2 aria-hidden className="animate-spin" /> : <KeyRound aria-hidden className="h-4 w-4" />}
+              {t("Add a passkey")}
+            </Button>
+          }
+          onConfirm={handleAdd}
+        />
       </div>
 
       {credentials.length === 0 ? (

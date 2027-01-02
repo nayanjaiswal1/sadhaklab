@@ -55,6 +55,10 @@ Only checks keys it owns; leaves other notification keys alone.
 ponytail: one job per notification sends to all the user's subscriptions, so a retry after 429/5xx resends to ones
 that succeeded (the service worker `tag` replaces the shown message). Split per subscription if the load matters.
 
+### `func newPushClient`
+The endpoint comes from the browser, so calls go through the guarded client and follow no redirects. `publicHost` in
+`models.go` only gives an early, clear error; names are resolved and checked when the client connects.
+
 ### `func classifyPush`
 404/410 deactivates the subscription; 429/5xx and network errors retry; other 4xx are recorded, not retried.
 

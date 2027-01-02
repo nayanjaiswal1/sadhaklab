@@ -64,5 +64,8 @@ TipTap cannot load `{}`, so new pages start with a minimal valid document.
 ### `projectRoleRank`
 Mirrors `workspace.RoleAtLeast` (cannot import it). Keep in sync with `workspace/models.go`.
 
+### `Service.readableComment`
+A comment id says nothing about its organization, so changes load the page through the same check as reads.
+
 ### `Service.readableSpaceIDs`
 Search must filter by it, so excerpts from project-private or non-enrolled course spaces never surface.

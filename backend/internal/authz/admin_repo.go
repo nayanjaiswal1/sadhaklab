@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/mindforge/backend/internal/gitlabaccess"
 	"github.com/mindforge/backend/internal/middleware"
 	"github.com/mindforge/backend/internal/session"
 	"github.com/nayanjaiswal1/kit/db"
@@ -836,6 +837,9 @@ func (r *AdminRepo) SetMemberStatus(ctx context.Context, actorID, userID, orgID,
 		); err != nil {
 			return "", fmt.Errorf("admin: set member status: update: %w", err)
 		}
+		if err := gitlabaccess.SyncTx(ctx, tx, orgID, userID, gitlabaccess.ForStatus(status)); err != nil {
+			return "", fmt.Errorf("admin: set member status: %w", err)
+		}
 		if err := session.RevokeUserSessions(ctx, tx, userID); err != nil {
 			return "", fmt.Errorf("admin: set member status: %w", err)
 		}
@@ -900,6 +904,9 @@ func (r *AdminRepo) setUserStatus(ctx context.Context, userID, status, reason st
 	}
 
 	if previous != status {
+		if err = gitlabaccess.SyncAllTx(ctx, tx, userID, gitlabaccess.ForStatus(status)); err != nil {
+			return "", fmt.Errorf("admin: set user status: %w", err)
+		}
 		if err = session.RevokeAllTokens(ctx, tx, userID); err != nil {
 			return "", fmt.Errorf("admin: set user status: revoke refresh tokens: %w", err)
 		}

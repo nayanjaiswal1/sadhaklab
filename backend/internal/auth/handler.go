@@ -38,6 +38,9 @@ const (
 	emailTypeDuplicateRegistration = "duplicate_registration"
 	emailTypePasskeyCloneAlert     = "passkey_clone_alert"
 	emailTypeSessionEvicted        = "session_evicted"
+	emailTypeStepUpCode            = "step_up_code"
+
+	placeholderEmailSuffix = "@noreply.invalid"
 )
 
 var emailRE = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)

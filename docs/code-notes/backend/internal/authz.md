@@ -27,7 +27,8 @@ Only an owner may hand out `permissions.owner_only` codes; otherwise an admin co
 The `org_owner` role follows the member label (`authz/sysrole`) and is never assigned through RBAC.
 
 ### `func (AdminService) requireOutranks`
-Mirrors `orgs.outranks`. Acting on oneself is allowed because `requireHolds` still bounds grants.
+Mirrors `orgs.outranks`. Acting on oneself is allowed because `requireHolds` still bounds grants. A failed role lookup
+refuses the change; "no such member" and "could not read" must stay different (`middleware.LookupOrgRole`).
 
 ### `func (AdminService) requireHolds`
 Nobody may hand out a permission they do not hold.
@@ -43,7 +44,7 @@ their own org. Never on oneself.
 A failed flush does not fail the committed change; the stale entry lives at most `cacheTTL`.
 
 ### `func (AdminService) requireNotLastOwnerAdmin`
-Keeps at least one active owner holding `tenant_admin`.
+Keeps at least one active owner holding `tenant_admin`. A failed role lookup refuses the change.
 
 ## audit_repo.go
 

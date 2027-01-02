@@ -34,6 +34,16 @@ func SendVerification(cfg *config.Config, to, token, code string) error {
 	return sendSMTP(cfg, to, code+" is your MindForge verification code", body)
 }
 
+const StepUpCodeSubject = "Your MindForge confirmation code"
+
+func StepUpCodeMessage(code string) (subject, body string) {
+	return StepUpCodeSubject,
+		"Your MindForge confirmation code is:\n\n    " + code +
+			"\n\nEnter it to confirm a sensitive change to your account. It expires in 15 minutes and works once." +
+			"\n\nIf you did not ask for it, somebody may be signed in to your account: do not share the code, and " +
+			"sign out of all devices in your security settings."
+}
+
 func SendPasswordReset(cfg *config.Config, to, token string) error {
 	if !cfg.ShouldSendRealEmail(to) {
 		slog.Info("DEV EMAIL: password-reset email suppressed (dev)", "to", to)

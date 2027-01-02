@@ -5,7 +5,7 @@ Two setups: production is the k3s box (`values-ideapad.yaml`, sadhaklab.in); the
 
 ## Where it lives
 
-- k3s: `scripts/backup-db.sh`, `restore-drill-k8s.sh`, `lib-backup-k8s.sh`; timers in `deploy/host/`.
+- k3s: `scripts/backup-db.sh`, `restore-k8s.sh`, `restore-drill-k8s.sh`, `lib-backup-k8s.sh`; timers in `deploy/host/`.
 - Compose: `scripts/backup-prod.sh`, `restore-prod.sh`, `restore-drill.sh`, `lib-backup.sh`;
   `make prod-backup`, `prod-backup-full`, `prod-restore ts=...`, `prod-restore-drill`.
 - Every run is recorded in `backup_runs` (shown on `/platform`).
@@ -21,21 +21,40 @@ Two setups: production is the k3s box (`values-ideapad.yaml`, sadhaklab.in); the
   after changing one. An encrypted dump (`BACKUP_AGE_RECIPIENT`) needs `BACKUP_AGE_IDENTITY` for the drill.
 - **These dumps stay on the same machine**: they undo a bad migration or reset, not the loss of the box.
 - Off-site: the ideapad crontab runs `~/db-backup.sh` at 04:30 (source `bin/db-backup.sh`, private `ideapad-config`
-  repo): encrypted restic snapshots of the `mindforge`, `fms`, `shiplog` databases and object storage (`minio-0`, or
-  `rustfs-0` after [object-storage.md](object-storage.md)) to the Oracle server over SFTP; keeps 7 daily, 4 weekly,
-  6 monthly. A good run logs `done fail=0` in `~/.cache/db-backup.log`.
+  repo): encrypted restic snapshots of the `mindforge`, `fms`, `shiplog` databases and object storage to the Oracle server over SFTP; keeps
+  7 daily, 4 weekly, 6 monthly. A good run logs `done fail=0` in `~/.cache/db-backup.log`.
+- Object storage must be read from the store the site uses, folder `/data` of pod `rustfs-0`
+  ([object-storage.md](object-storage.md)). Nothing in this repo backs up files on k3s: the off-site job is the only copy.
 - **Keep a second copy of `~/.config/restic-pass` off the ideapad: without it the off-site snapshots cannot be opened.**
 
 ### Restore (k3s)
 
-Destructive on the target database.
+```
+bash scripts/restore-k8s.sh mindforge latest                 # newest file in ~/mindforge-db-backups
+bash scripts/restore-k8s.sh mindforge <file.sql.gz[.age]>    # .age needs BACKUP_AGE_IDENTITY
+# off-site snapshot to a file the script takes:
+restic -r sftp:<oracle>:/home/ubuntu/restic-ideapad dump --tag db,mindforge latest mindforge.sql | gzip > mindforge.sql.gz
+```
 
-```
-gunzip -c <file> | kubectl -n mindforge exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-# encrypted: age -d -i <identity> <file> | gunzip -c | kubectl ...
-# off-site, into an empty server:
-restic -r sftp:<oracle>:/home/ubuntu/restic-ideapad dump --tag db,mindforge latest mindforge.sql > mindforge.sql
-```
+What it does, in order:
+
+1. Checks that the dump can be read to its last line, shows cluster, namespace, database and dump, and waits for
+   `mindforge/<database>` to be typed.
+2. Loads the dump into a new database beside the live one. The site is still up; a dump that fails ends here.
+3. Saves the list of erased accounts (`server erased-ids`) as `erased-<time>.ids` beside the dumps.
+4. Stops labproxy, frontend and backend, and takes a fresh dump with `backup-db.sh`.
+5. Swaps the two databases by name. Everything written after the dump is gone from the site, but stays in
+   `<database>_before_<time>`.
+6. Starts the backend (its `migrate` step brings the schema up to date), erases the listed accounts again
+   (`server reerase`), then starts frontend and labproxy.
+
+- A failure before step 5 starts the app again on the unchanged data. After step 5 the script prints what is left to do.
+- To go back, run it again with the dump from step 4.
+- It needs free disk for a second copy of the database. Drop `<database>_before_<time>` with the printed command when the
+  site is checked.
+- If the backend cannot run, set `ERASURE_LEDGER=<file of ids>` (`/dev/null` when nobody was erased); otherwise it stops.
+- It restores the database only. Files are in the off-site snapshots: restore them to `/data` of `rustfs-0` while it is
+  stopped.
 
 ## Compose stack
 
@@ -62,7 +81,8 @@ RPO 24 h (daily dump), RTO 1 h (rehearsed by the drill).
 
 ## Rules: erased users after a restore
 
-- A restore brings back accounts erased after the backup. `restore-prod.sh` unions the live ledger, the backup's ledger
+- A restore brings back accounts erased after the backup. On k3s `restore-k8s.sh` replays them from the
+  live database. `restore-prod.sh` unions the live ledger, the backup's ledger
   and optional `ERASURE_LEDGER=<file>`, then runs `server reerase`.
 - If the host is lost, erasures newer than the latest ledger are unknown: keep a recent `backups/.state/erased_ids` off
   host and re-run privacy requests from support records for the gap.
@@ -101,8 +121,9 @@ hour; `make prod-backup` to start a fresh chain.
 
 ## Limits and open problems
 
-- k3s dumps carry no erasure ledger and no script replays erasures after a k3s restore: erase those accounts again by
-  hand (`server erased-ids` before restoring, `server reerase` after).
+- k3s dumps carry no erasure ledger. When the live database is lost, erasures newer than the dump are unknown: keep a copy
+  of `server erased-ids` off the host and pass it as `ERASURE_LEDGER`.
+- The weekly drill covers the database, not the files in object storage.
 
 ## Not built
 

@@ -137,9 +137,21 @@ func TestUserLifecycle(t *testing.T) {
 		t.Errorf("duplicate = %d, want 409", code)
 	}
 
+	var userID, teamID string
+	must(t, w.pool.QueryRow(context.Background(), `SELECT user_id FROM org_members WHERE id = $1`, id).Scan(&userID))
+	must(t, w.pool.QueryRow(context.Background(), `
+		WITH a AS (INSERT INTO project_assignments (org_id, title, slug, created_by) VALUES ($1, 'P', 'scim-p', $2) RETURNING id),
+		     t AS (INSERT INTO project_teams (org_id, assignment_id, name, slug, gitlab_project_id) SELECT $1, id, 'T', 't', 503 FROM a RETURNING id, assignment_id)
+		INSERT INTO project_team_members (team_id, user_id, assignment_id, gitlab_access_level, sync_status, gitlab_user_id)
+		SELECT id, $2, assignment_id, 30, 'synced', 77 FROM t RETURNING team_id`, w.a.id, userID).Scan(&teamID))
 	code, u := w.call(t, w.a.token, "PATCH", "/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":"False"}]}`)
 	if code != 200 || u["active"] != false || w.memberStatus(t, id) != "suspended" {
 		t.Fatalf("deactivate = %d %v status=%s", code, u, w.memberStatus(t, id))
+	}
+	var gitlabState string
+	must(t, w.pool.QueryRow(context.Background(), `SELECT sync_status FROM project_team_members WHERE team_id = $1`, teamID).Scan(&gitlabState))
+	if gitlabState != "suspending" {
+		t.Errorf("gitlab access after deactivation = %s, want suspending", gitlabState)
 	}
 
 	if code, u = w.call(t, w.a.token, "PUT", "/Users/"+id, `{"userName":"ada@acme.test","active":true}`); code != 200 || u["active"] != true {

@@ -30,6 +30,7 @@ const (
 	emailTypeDuplicateRegistration = "duplicate_registration"
 	emailTypePasskeyCloneAlert     = "passkey_clone_alert"
 	emailTypeSessionEvicted        = "session_evicted"
+	emailTypeStepUpCode            = "step_up_code"
 )
 
 const (
@@ -205,6 +206,8 @@ func logSubject(cfg *config.Config, p EmailPayload) string {
 	case emailTypeSessionEvicted:
 		subject, _ := auth.SessionEvictedMessage(cfg)
 		return subject
+	case emailTypeStepUpCode:
+		return auth.StepUpCodeSubject
 	}
 	subject, _ := p.TemplateData["subject"].(string)
 	return subject
@@ -258,7 +261,7 @@ func (h *EmailHandler) finishLog(ctx context.Context, logID, msgID string, sendE
 
 func (h *EmailHandler) scrubToken(ctx context.Context, jobID string) {
 	if _, err := h.pool.Exec(ctx,
-		`UPDATE jobs SET payload = payload #- '{template_data,token}' WHERE id = $1`, jobID,
+		`UPDATE jobs SET payload = payload #- '{template_data,token}' #- '{template_data,code}' WHERE id = $1`, jobID,
 	); err != nil {
 		slog.WarnContext(ctx, "handlers.email: scrub delivered token", "job_id", jobID, "error", err)
 	}
@@ -378,6 +381,15 @@ func (h *EmailHandler) deliver(ctx context.Context, p EmailPayload) (string, err
 
 	case emailTypeSessionEvicted:
 		return h.sendAccountNotice(ctx, p, "Session signed out", auth.SessionEvictedMessage)
+
+	case emailTypeStepUpCode:
+		code, _ := p.TemplateData["code"].(string)
+		if code == "" {
+			return "", fmt.Errorf("handlers.email: step_up_code requires template_data.code")
+		}
+		return h.sendAccountNotice(ctx, p, "Confirmation code", func(*config.Config) (string, string) {
+			return auth.StepUpCodeMessage(code)
+		})
 
 	default:
 		return "", fmt.Errorf("handlers.email: unknown email type: %s", p.Type)

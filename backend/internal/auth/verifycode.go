@@ -51,6 +51,10 @@ func consumeAuthToken(ctx context.Context, db rowQuerier, purpose, tokenHash str
 }
 
 func issueEmailVerification(ctx context.Context, db Execer, userID string, linkTTL time.Duration) (token, code string, err error) {
+	return issueEmailCode(ctx, db, "email_verify", userID, linkTTL, verifyCodeTTL)
+}
+
+func issueEmailCode(ctx context.Context, db Execer, purpose, userID string, linkTTL, codeTTL time.Duration) (token, code string, err error) {
 	token, tokenHash := authtoken.New()
 	code, err = newVerifyCode()
 	if err != nil {
@@ -58,7 +62,7 @@ func issueEmailVerification(ctx context.Context, db Execer, userID string, linkT
 	}
 	payload, err := json.Marshal(map[string]any{
 		"code_hash": verifyCodeHash(tokenHash, code),
-		"code_exp":  time.Now().Add(verifyCodeTTL).Unix(),
+		"code_exp":  time.Now().Add(codeTTL).Unix(),
 		"attempts":  0,
 	})
 	if err != nil {
@@ -66,15 +70,15 @@ func issueEmailVerification(ctx context.Context, db Execer, userID string, linkT
 	}
 	if _, err := db.Exec(ctx,
 		`UPDATE auth_tokens SET consumed_at = now()
-		 WHERE purpose = 'email_verify' AND user_id = $1 AND consumed_at IS NULL`,
-		userID,
+		 WHERE purpose = $2 AND user_id = $1 AND consumed_at IS NULL`,
+		userID, purpose,
 	); err != nil {
 		return "", "", fmt.Errorf("auth: supersede verification tokens: %w", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO auth_tokens (purpose, token_hash, user_id, expires_at, payload)
-		 VALUES ('email_verify', $1, $2, $3, $4)`,
-		tokenHash, userID, time.Now().Add(linkTTL), payload,
+		 VALUES ($5, $1, $2, $3, $4)`,
+		tokenHash, userID, time.Now().Add(linkTTL), payload, purpose,
 	); err != nil {
 		return "", "", fmt.Errorf("auth: insert verification token: %w", err)
 	}
@@ -82,6 +86,10 @@ func issueEmailVerification(ctx context.Context, db Execer, userID string, linkT
 }
 
 func checkVerifyCode(ctx context.Context, db rowQuerier, email, code string) (tokenHash, userID string, ok bool, err error) {
+	return checkEmailCode(ctx, db, "email_verify", email, code)
+}
+
+func checkEmailCode(ctx context.Context, db rowQuerier, purpose, email, code string) (tokenHash, userID string, ok bool, err error) {
 	var codeHash string
 	err = db.QueryRow(ctx,
 		`UPDATE auth_tokens t
@@ -89,13 +97,13 @@ func checkVerifyCode(ctx context.Context, db rowQuerier, email, code string) (to
 		                            to_jsonb(COALESCE((t.payload->>'attempts')::int, 0) + 1))
 		   FROM users u
 		  WHERE u.id = t.user_id AND u.email = $1
-		    AND t.purpose = 'email_verify'
+		    AND t.purpose = $3
 		    AND t.consumed_at IS NULL AND t.expires_at > now()
 		    AND t.payload ? 'code_hash'
 		    AND COALESCE((t.payload->>'code_exp')::bigint, 0) > extract(epoch FROM now())
 		    AND COALESCE((t.payload->>'attempts')::int, 0) < $2
 		RETURNING t.user_id, t.token_hash, t.payload->>'code_hash'`,
-		email, maxVerifyCodeAttempts,
+		email, maxVerifyCodeAttempts, purpose,
 	).Scan(&userID, &tokenHash, &codeHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", false, nil

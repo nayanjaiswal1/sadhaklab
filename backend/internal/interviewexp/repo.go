@@ -298,26 +298,33 @@ func (r *Repo) VoteScores(ctx context.Context, targetType string, targetIDs []st
 }
 
 func (r *Repo) Vote(ctx context.Context, userID, targetType, targetID string, value int) error {
-	if value == 0 {
-		_, err := r.pool.Exec(ctx,
-			`DELETE FROM content_reactions WHERE user_id = $1 AND target_type = $2 AND target_id = $3`,
-			userID, targetType, targetID)
-		if err != nil {
-			return fmt.Errorf("interviewexp: clear vote: %w", err)
-		}
-		return nil
-	}
-	reaction := "up"
-	if value < 0 {
-		reaction = "down"
-	}
-	_, err := r.pool.Exec(ctx,
-		`INSERT INTO content_reactions (user_id, target_type, target_id, reaction)
-		 VALUES ($1,$2,$3,$4)
-		 ON CONFLICT (user_id, target_type, target_id, reaction) DO UPDATE SET created_at = EXCLUDED.created_at`,
-		userID, targetType, targetID, reaction)
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("interviewexp: upsert vote: %w", err)
+		return fmt.Errorf("interviewexp: vote: begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text || $2::text || $3::text, 0))`, userID, targetType, targetID); err != nil {
+		return fmt.Errorf("interviewexp: vote: lock: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM content_reactions WHERE user_id = $1 AND target_type = $2 AND target_id = $3`,
+		userID, targetType, targetID); err != nil {
+		return fmt.Errorf("interviewexp: clear vote: %w", err)
+	}
+	if value != 0 {
+		reaction := "up"
+		if value < 0 {
+			reaction = "down"
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO content_reactions (user_id, target_type, target_id, reaction) VALUES ($1,$2,$3,$4)`,
+			userID, targetType, targetID, reaction); err != nil {
+			return fmt.Errorf("interviewexp: insert vote: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("interviewexp: vote: commit: %w", err)
 	}
 	return nil
 }

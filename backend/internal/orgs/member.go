@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mindforge/backend/internal/authz/sysrole"
+	"github.com/mindforge/backend/internal/gitlabaccess"
 	"github.com/mindforge/backend/internal/middleware"
 	"github.com/mindforge/backend/internal/session"
 	"github.com/nayanjaiswal1/kit/pagination"
@@ -214,6 +215,11 @@ func (s *MemberService) Update(ctx context.Context, orgID, actorUserID, actorRol
 			return nil, fmt.Errorf("orgs: update member: bump session_version: %w", err)
 		}
 	}
+	if statusChanged {
+		if err := gitlabaccess.SyncTx(ctx, tx, orgID, updated.UserID, gitlabaccess.ForStatus(updated.Status)); err != nil {
+			return nil, fmt.Errorf("orgs: update member: %w", err)
+		}
+	}
 	if statusChanged && updated.Status != MemberActive {
 		if err := session.RevokeMCPConnections(ctx, tx, updated.UserID, orgID); err != nil {
 			return nil, fmt.Errorf("orgs: update member: %w", err)
@@ -285,6 +291,9 @@ func (s *MemberService) Remove(ctx context.Context, orgID, actorUserID, actorRol
 
 	if err := removeFromOrgWorkspaces(ctx, tx, orgID, target.UserID); err != nil {
 		return err
+	}
+	if err := gitlabaccess.SyncTx(ctx, tx, orgID, target.UserID, gitlabaccess.Removed); err != nil {
+		return fmt.Errorf("orgs: remove member: %w", err)
 	}
 
 	if _, err := tx.Exec(ctx, `DELETE FROM user_roles WHERE user_id = $1 AND org_id = $2`, target.UserID, orgID); err != nil {

@@ -54,6 +54,18 @@ func (r *Repo) ListComments(ctx context.Context, db DBTX, subjectType, subjectID
 	return out, rows.Err()
 }
 
+func (r *Repo) CommentOnSubject(ctx context.Context, db DBTX, subjectType, subjectID, commentID string) (bool, error) {
+	var ok bool
+	if err := db.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM comments
+		                WHERE id::text = $3 AND subject_type = $1 AND subject_id = $2 AND deleted_at IS NULL)`,
+		subjectType, subjectID, commentID,
+	).Scan(&ok); err != nil {
+		return false, fmt.Errorf("workspace: check parent comment: %w", err)
+	}
+	return ok, nil
+}
+
 func (r *Repo) InsertComment(ctx context.Context, db DBTX, subjectType, subjectID, authorID, content string, parentID *string) (*Comment, error) {
 	row := db.QueryRow(ctx,
 		`WITH ins AS (

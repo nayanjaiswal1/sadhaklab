@@ -303,7 +303,8 @@ Put an existing lab, quiz or note into another course section. API in `backend/i
 - **L4. Catalog:** `GET /api/labs/catalog` lists published labs of the org and the platform to users with `courses.edit`
   or `labauthor.compose`.
 - **L5. UI:** the section menu and picker dialog in the course editor, and the `/library` page. The UI always appends;
-  the API accepts a position. "Create debug lab here" opens the builder with course and section filled in.
+  the API accepts a position. "Labs" includes debug labs and "Debug labs" shows only them (`type=debug`). `stack`, `category`
+  and `difficulty` match the lab's catalog data; the pages do not offer them yet. "Create debug lab here" opens the builder with course and section filled in.
 
 ## Limits and open problems
 
@@ -315,7 +316,6 @@ Put an existing lab, quiz or note into another course section. API in `backend/i
   upload fails. Only `lab.build_gc` fills `lab_bundle_retired`.
 - The variant is picked from the lab's current build before the task version is pinned. A republish in between can pin a
   build without that variant.
-- `GET /api/library` accepts `stack`, `category` and `difficulty` but ignores them, and `type=debug` returns nothing.
 - Test sessions (library Try, builder Preview) skip every cap: see H5 in [labs-audit.md](labs-audit.md).
 
 ## Not built

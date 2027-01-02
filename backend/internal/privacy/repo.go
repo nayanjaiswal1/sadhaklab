@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mindforge/backend/internal/entitlements/accounttier"
+	"github.com/mindforge/backend/internal/gitlabaccess"
 	"github.com/mindforge/backend/internal/session"
 	"github.com/mindforge/backend/internal/subscriptions/ending"
 	"github.com/nayanjaiswal1/kit/storage"
@@ -198,6 +199,10 @@ func (r *Repo) AnonymizeAndDeletePII(ctx context.Context, userID string) error {
 	}
 
 	if err := ending.AccountTx(ctx, tx, accounttier.KindUser, userID); err != nil {
+		return fmt.Errorf("privacy: %w", err)
+	}
+
+	if err := gitlabaccess.SyncAllTx(ctx, tx, userID, gitlabaccess.Removed); err != nil {
 		return fmt.Errorf("privacy: %w", err)
 	}
 
