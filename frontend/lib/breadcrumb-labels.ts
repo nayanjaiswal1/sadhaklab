@@ -42,8 +42,6 @@ const NO_PAGE = [
   "/workspaces/[^/]+/members/[^/]+",
 ].map((pattern) => new RegExp(`^${pattern}$`));
 
-export const CRUMB_META = "crumb";
-
 const SECTION_SUFFIX = / · (Settings|सेटिंग्स|Dashboard|डैशबोर्ड|Platform|Organization settings)$/;
 
 const VERBATIM_UNDER = ["/learning/subjects/"];

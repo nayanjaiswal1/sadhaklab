@@ -2,7 +2,7 @@ import { getI18n } from "@/lib/server/i18n";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation"
 import { Badge } from "@nayanjaiswal1/kit/ui/badge";
-import { getMyPermissions } from "@/lib/server/permissions"
+import { getMyPermissions, permissionDenied } from "@/lib/server/permissions"
 import { apiGet } from "@/lib/server/api"
 import { getAllOrgMembers, getOrgInvites } from "@/lib/orgs/server";
 import Link from "next/link";
@@ -78,7 +78,7 @@ export default async function UsersPage({
   const myPerms = await getMyPermissions()
   const canViewMembers = myPerms.includes(PERMISSIONS.ADMIN.VIEW_MEMBERS)
   const canManageMembers = myPerms.includes(PERMISSIONS.ADMIN.MANAGE_MEMBERS)
-  if (!canViewMembers && !canManageMembers) notFound()
+  if (!canViewMembers && !canManageMembers) permissionDenied()
 
   const orgId = await getCurrentOrgId()
   if (!orgId) redirect(ROUTES.ORG_SELECT)

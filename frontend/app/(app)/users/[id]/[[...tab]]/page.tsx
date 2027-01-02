@@ -4,7 +4,7 @@ import { humanizeKey } from "@/lib/humanize";
 import { notFound, redirect } from "next/navigation"
 import { Badge } from "@nayanjaiswal1/kit/ui/badge"
 import { Breadcrumb } from "@/components/shared/breadcrumb"
-import { getMyPermissions } from "@/lib/server/permissions"
+import { getMyPermissions, permissionDenied } from "@/lib/server/permissions"
 import { apiGet } from "@/lib/server/api"
 import { getCurrentOrgId } from "@/lib/server/claims"
 import { PERMISSIONS } from "@/lib/auth/permission-codes"
@@ -56,12 +56,12 @@ export default async function UserDetailPage({ params }: PageProps) {
 
   const myPerms = await getMyPermissions()
   const canView = myPerms.includes(PERMISSIONS.ADMIN.VIEW_MEMBERS) || myPerms.includes(PERMISSIONS.ADMIN.MANAGE_MEMBERS)
-  if (!canView) notFound()
+  if (!canView) permissionDenied()
 
   const { VIEW_AUDIT_LOG, MANAGE_ROLES, MANAGE_PERMISSIONS } = PERMISSIONS.ADMIN
   const canViewAudit = myPerms.includes(VIEW_AUDIT_LOG)
   const canReadCatalog = canViewAudit || myPerms.includes(MANAGE_ROLES) || myPerms.includes(MANAGE_PERMISSIONS)
-  if (activeTab === "audit" && !canViewAudit) notFound()
+  if (activeTab === "audit" && !canViewAudit) permissionDenied()
 
   const orgId = await getCurrentOrgId()
   if (!orgId) redirect(ROUTES.ORG_SELECT)
