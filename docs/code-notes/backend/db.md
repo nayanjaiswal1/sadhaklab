@@ -108,6 +108,12 @@ TestSeedFixturesEmbedded is a smoke check that every fixture file this
 package expects to auto-load actually matches one of the go:embed patterns
 — the exact class of bug this file was rewritten to make impossible.
 
+## migrations/044_course_permanent_delete.sql
+
+Instructors hold `courses.delete`, which also opened the permanent delete, even for courses they did not create. The new
+code goes to `tenant_admin` only. Custom roles do not get it, because the permanent delete was a day old and nobody had
+chosen to give it; an admin can add it.
+
 ## migrations/040_booking_policy_permission.sql
 
 Instructors held `mentoring.manage_session_booking`, which also opened the org-wide policy, packs and credits. The new

@@ -129,6 +129,7 @@ const ROLES = {
     "contests.manage",
     "courses.create",
     "courses.delete",
+    "courses.delete_permanently",
     "courses.edit",
     "courses.enroll",
     "courses.publish",
